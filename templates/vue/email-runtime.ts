@@ -1,4 +1,5 @@
 import { inject } from "vue";
+import { configuredClientBaseUrl } from "./server/client-base-url.mjs";
 
 export interface EmailRuntimeConfig {
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the email app config is the application's own, which a template reads and the runtime does not shape
@@ -15,7 +16,7 @@ export function useDmsAppConfig(): Record<string, unknown> {
 
 export function useDmsRuntimeConfig(): EmailRuntimeConfig {
   return inject<EmailRuntimeConfig>("dmsEmailRuntimeConfig", {
-    public: { dms: { clientBaseUrl: process.env.DMS_CLIENT_BASE_URL ?? "" } },
+    public: { dms: { clientBaseUrl: configuredClientBaseUrl() ?? "" } },
   });
 }
 

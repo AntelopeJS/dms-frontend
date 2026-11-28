@@ -36,6 +36,7 @@ import { documentStyleTags } from "./server/dev-styles.mjs";
 import { watchEmailBundle } from "./server/email.mjs";
 import { withFaviconPlaceholder } from "./server/favicon.mjs";
 import { DEV_FS_DENY, denyPrivateFiles } from "./server/dev-private-files.mjs";
+import { clientAllowedHosts } from "./server/client-base-url.mjs";
 import {
   ownerLabel,
   reachesBackend,
@@ -133,6 +134,7 @@ async function developmentServer() {
       const serverOptions = {
         middlewareMode: true,
         fs: { deny: DEV_FS_DENY },
+        allowedHosts: clientAllowedHosts(),
       };
       if (frontendHttpServer) serverOptions.ws = { server: frontendHttpServer };
       return createViteServer({

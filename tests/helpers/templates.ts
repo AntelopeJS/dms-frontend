@@ -16,6 +16,10 @@ export function copyEmailRendererFiles(workspace: string): void {
       name === "vite.email.config.ts",
   ))
     cpSync(join(TEMPLATE, file), join(workspace, file));
+  cpSync(
+    join(TEMPLATE, "server/client-base-url.mjs"),
+    join(workspace, "server/client-base-url.mjs"),
+  );
 }
 
 /** The pnpm settings of the generated workspace that a test reads. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, get, type Server } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -38,10 +38,18 @@ async function listen(server: Server): Promise<string> {
 async function startDevServer(
   context: TestContext,
   root: string,
+  env: NodeJS.ProcessEnv = {},
 ): Promise<number> {
   const server = spawn(process.execPath, [SERVER], {
     cwd: root,
-    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", DMS_DEV: "true" },
+    env: {
+      ...process.env,
+      DMS_CLIENT_BASE_URL: undefined,
+      ...env,
+      PORT: "0",
+      HOST: "127.0.0.1",
+      DMS_DEV: "true",
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const exited = new Promise((settle) => server.once("exit", settle));
@@ -87,6 +95,73 @@ function hmrHandshake(port: number): Promise<string> {
     socket.on("error", fail);
   });
 }
+
+/** The status Vite answers its client script with, asked for on `host`. */
+function viteClientStatus(port: number, host: string): Promise<number> {
+  return new Promise((settle, fail) => {
+    const request = get(
+      { host: "127.0.0.1", port, path: "/@vite/client", headers: { host } },
+      (response) => {
+        response.resume();
+        settle(response.statusCode ?? 0);
+      },
+    );
+    request.on("error", fail);
+  });
+}
+
+const PUBLIC_HOST = "dashboard.example.com";
+const OTHER_HOST = "elsewhere.example.com";
+const NO_WATCH_CONFIG = (server: string) =>
+  `export default { logLevel: 'silent', optimizeDeps: { noDiscovery: true }, server: { watch: null, ws: false, ${server} } };`;
+
+void describe("the hosts the development server answers", () => {
+  void it(
+    "serves the client scripts on the host of DMS_CLIENT_BASE_URL, port and all, and still refuses any other host (fails on no allowedHosts, and on allowedHosts: true)",
+    { timeout: 30_000 },
+    async (context) => {
+      const port = await startDevServer(
+        context,
+        projectRoot(NO_WATCH_CONFIG("")),
+        {
+          DMS_CLIENT_BASE_URL: `https://${PUBLIC_HOST}:8443`,
+        },
+      );
+      assert.equal(await viteClientStatus(port, `${PUBLIC_HOST}:8443`), 200);
+      assert.equal(await viteClientStatus(port, PUBLIC_HOST), 200);
+      assert.equal(await viteClientStatus(port, `localhost:${port}`), 200);
+      assert.equal(await viteClientStatus(port, OTHER_HOST), 403);
+    },
+  );
+
+  void it(
+    "keeps the hosts a Vite config allows beside the configured one (fails when the configured host replaces them)",
+    { timeout: 30_000 },
+    async (context) => {
+      const root = projectRoot(
+        NO_WATCH_CONFIG("allowedHosts: ['.corp.example']"),
+      );
+      const port = await startDevServer(context, root, {
+        DMS_CLIENT_BASE_URL: `http://${PUBLIC_HOST}`,
+      });
+      assert.equal(await viteClientStatus(port, PUBLIC_HOST), 200);
+      assert.equal(await viteClientStatus(port, "app.corp.example"), 200);
+      assert.equal(await viteClientStatus(port, OTHER_HOST), 403);
+    },
+  );
+
+  void it(
+    "keeps allowedHosts: true when a Vite config sets it (fails when the configured host narrows it)",
+    { timeout: 30_000 },
+    async (context) => {
+      const root = projectRoot(NO_WATCH_CONFIG("allowedHosts: true"));
+      const port = await startDevServer(context, root, {
+        DMS_CLIENT_BASE_URL: `https://${PUBLIC_HOST}`,
+      });
+      assert.equal(await viteClientStatus(port, OTHER_HOST), 200);
+    },
+  );
+});
 
 void describe("the development server's Vite instance", () => {
   void it(

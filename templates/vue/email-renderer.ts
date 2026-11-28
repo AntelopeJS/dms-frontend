@@ -8,6 +8,7 @@ import { loadEmailLocaleMessages } from "./email-locales";
 import { stripSsrMarkers } from "./email-markup";
 import type { DmsAppConfig } from "./frontend-runtime/types";
 import { parsePublicOptions } from "./public-options";
+import { configuredClientBaseUrl } from "./server/client-base-url.mjs";
 
 interface EmailModule {
   default: Component;
@@ -174,11 +175,10 @@ export async function renderEmail(
       (module) => runtimeOptions?.[module.id] ?? module.options,
     ),
   );
+  const clientBaseUrl = configuredClientBaseUrl();
   app.provide("dmsEmailRuntimeConfig", {
     public: defu(
-      process.env.DMS_CLIENT_BASE_URL
-        ? { dms: { clientBaseUrl: process.env.DMS_CLIENT_BASE_URL } }
-        : {},
+      clientBaseUrl ? { dms: { clientBaseUrl } } : {},
       publicConfig,
       { dms: { clientBaseUrl: "" } },
     ),
