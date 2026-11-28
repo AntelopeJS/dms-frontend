@@ -96,7 +96,9 @@ export async function refreshDmsPageData(): Promise<void> {
  * entry, never the data of the previous one. Moving to another scope drops
  * the data of every key, aborting its runs; the components on screen show
  * their default while the data they showed is read again in the new scope,
- * and the data they wait to `execute()` stays unread. Call it on both sides
+ * and the data they wait to `execute()` stays unread. Moving to no scope, a
+ * sign-out, reads nothing again: the page being left has no session to read
+ * it with. Call it on both sides
  * before the page renders, with the same value, so the browser finds the data
  * the server transferred; the scope is written in the page with each key, so
  * a digest rather than an identifier. Call it from a plugin registered with
@@ -121,7 +123,7 @@ export function setDmsAsyncDataScope(scope: string | undefined): void {
     const key = entry.result.key.value;
     if (key !== undefined)
       runtime.asyncData.set(scopedKey(runtime, key), entry.result);
-    if (loaded) void entry.load();
+    if (loaded && scope !== undefined) void entry.load();
   }
 }
 
