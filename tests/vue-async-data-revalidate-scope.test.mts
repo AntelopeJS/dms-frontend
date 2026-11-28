@@ -153,6 +153,27 @@ void describe("Async data on a scope move", () => {
   });
 });
 
+void describe("Async data on a sign-out", () => {
+  void it("drops the data on screen without reading it again on a sign-out", async () => {
+    let calls = 0;
+    const { shown, root } = toggled("plan", async () => {
+      calls++;
+      return "plan of a";
+    });
+    const runtime = createDmsFrontendRuntime();
+    runtime.asyncDataScope = "account-a";
+    const app = mountRuntime(runtime, root);
+    await settle();
+    assert.equal(calls, 1);
+
+    app.runWithContext(() => runtimeModule.setDmsAsyncDataScope(undefined));
+    await settle();
+    assert.equal(calls, 1, "no read without a session");
+    assert.equal(shown.at(-1), "idle:null");
+    app.unmount();
+  });
+});
+
 void describe("Async data scope from the server", () => {
   void it("finds the data the server transferred under the same scope", async () => {
     const Plan = defineComponent({
