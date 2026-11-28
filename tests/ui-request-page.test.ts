@@ -24,7 +24,7 @@ interface RenderProbe {
 /**
  * Nuxt UI as the generated workspace installs it, reduced to what matters
  * here: its Inertia Link and route stub, which read Inertia's page, and its
- * `useState`, with the very lines Nuxt UI 4.10 ships, and a component stub
+ * `useState`, with the very lines Nuxt UI 4.13 ships, and a component stub
  * for everything else.
  */
 const NUXT_UI_FILES = {

@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 import { uiRequestState } from "../templates/vue/ui-request-state.mjs";
 
 const STUB =
-  "/w/node_modules/.pnpm/@nuxt+ui@4.10.0/node_modules/@nuxt/ui/dist/runtime/vue/stubs/base.js";
+  "/w/node_modules/.pnpm/@nuxt+ui@4.13.1/node_modules/@nuxt/ui/dist/runtime/vue/stubs/base.js";
 
-/** Nuxt UI 4.10's `useState`, verbatim, between two of its neighbours. */
+/** Nuxt UI 4.13's `useState`, verbatim, between two of its neighbours. */
 const NUXT_UI_4_10 = `import { ref, onScopeDispose } from "vue";
 export const useCookie = (_name, _options = {}) => {
   const value = ref(_options?.default?.() ?? null);

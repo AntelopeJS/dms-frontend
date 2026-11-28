@@ -1,8 +1,8 @@
 diff --git a/dist/runtime/vue/overrides/inertia/Link.vue b/dist/runtime/vue/overrides/inertia/Link.vue
-index 5af1e3e..6cf09e1 100644
+index 7a3b0deb73e457e4015c5d122c98858891ef1a9d..767930aeb3e5cee7bed493cc486707c289ba6ae3 100644
 --- a/dist/runtime/vue/overrides/inertia/Link.vue
 +++ b/dist/runtime/vue/overrides/inertia/Link.vue
-@@ -106,20 +106,32 @@ const rel = computed(() => {
+@@ -105,20 +105,32 @@ const rel = computed(() => {
    }
    return null;
  });

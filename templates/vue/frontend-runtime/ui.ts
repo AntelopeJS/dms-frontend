@@ -220,18 +220,18 @@ interface NuxtUiKbd {
 }
 
 /**
- * Nuxt UI's `useKbd` as the DMS runs it (`ui-kbd.mjs` routes it here): a hint
- * renders the same on the server and in the hydrating browser. Nuxt UI prints
- * `meta`, `ctrl` and `alt` from a map shared by every hint and filled by the
- * first one's `onMounted`, so a hint hydrating after that (in an async
- * component) printed "⌘" over the server's blank. Each hint now keeps the
- * server's value until its own `onMounted`; with a platform provided
- * (`provideDmsKbdPlatform`), that value is the platform's from the start.
+ * Nuxt UI's `useKbd` as the DMS runs it (`ui-kbd.mjs` routes it here, `shared`
+ * being Nuxt UI's platform detection): a hint renders the same on the server
+ * and in the hydrating browser. Nuxt UI prints `meta`, `ctrl` and `alt` blank
+ * until each hint mounts. A hydrating hint keeps the server's value until its
+ * own `onMounted`, a hint mounted outside a hydration prints the browser's
+ * platform at once, and with a platform provided (`provideDmsKbdPlatform`),
+ * every hint prints the platform's from the start.
  *
  * @internal
  */
 export function useDmsKbd(
-  shared: () => NuxtUiKbd,
+  shared: () => Pick<NuxtUiKbd, "macOS">,
   keys: Readonly<Record<string, string>>,
 ): NuxtUiKbd {
   const { macOS } = shared();

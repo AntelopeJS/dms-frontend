@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { uiLazyIcons } from "../templates/vue/ui-lazy-icons.mjs";
 
 const ICONS_PLUGIN =
-  "/w/node_modules/.pnpm/@nuxt+ui@4.10.0/node_modules/@nuxt/ui/dist/runtime/vue/plugins/icons.js";
+  "/w/node_modules/.pnpm/@nuxt+ui@4.13.1/node_modules/@nuxt/ui/dist/runtime/vue/plugins/icons.js";
 
 const NUXT_UI_4_10 = `import { addIcon } from "@iconify/vue";
 import { init } from "virtual:nuxt-ui-icons";
