@@ -103,19 +103,6 @@ const LOCAL_ROUTES = [[icons.isIconRequest, icons.handleIcons]];
 const CLIENT_ROOT = join(PROJECT_ROOT, "dist/client");
 const SOURCE_TEMPLATE_PATH = join(PROJECT_ROOT, "index.html");
 
-/**
- * The SSR bundle keeps vue-i18n external, so Node loads its esm-bundler build,
- * which reads compile-time flags only a bundler replaces. Vite inlines them in
- * the client bundle; without the same value here, installing vue-i18n under
- * NODE_ENV=production throws a ReferenceError on the first render.
- */
-function defineVueCompileFlags() {
-  /** @type {typeof globalThis & { __VUE_PROD_DEVTOOLS__?: boolean }} */
-  const vueGlobals = globalThis;
-  vueGlobals.__VUE_PROD_DEVTOOLS__ ??= false;
-}
-
-defineVueCompileFlags();
 /** @type {ViteDevServer | undefined} */
 let vite;
 /** @type {Promise<ViteDevServer> | undefined} */
