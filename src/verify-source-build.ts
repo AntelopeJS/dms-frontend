@@ -188,19 +188,18 @@ async function typeCheck(context: VerificationContext): Promise<void> {
     "--noEmit",
     "--pretty",
   ];
-  const isWindows = process.platform === "win32";
-  const command = isWindows ? process.execPath : "env";
-  const commandArguments = isWindows
-    ? typecheckArguments
-    : ["-u", "NODE_OPTIONS", process.execPath, ...typecheckArguments];
   await getProcessTasks().run(
     "Type checking",
     async (task) => {
-      const result = await runFramedCommand(command, commandArguments, {
-        name: "vue-tsc",
-        cwd: context.workspace,
-        mapLine: context.mapLine,
-      });
+      const result = await runFramedCommand(
+        process.execPath,
+        typecheckArguments,
+        {
+          name: "vue-tsc",
+          cwd: context.workspace,
+          mapLine: context.mapLine,
+        },
+      );
       if (result.code === 0) return;
       const report = parseTypeCheckOutput(result.lines);
       const count = report.count > 0 ? [pluralize(report.count, "error")] : [];

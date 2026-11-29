@@ -6,6 +6,7 @@ import {
 } from "@antelopejs/core/cli";
 import { reapChildrenOnDeath } from "./child-reaper";
 import { CancelledError } from "./common";
+import { workspaceNodeOptions } from "./node-options";
 import { exitOnBrokenPipe, reportStopped } from "./output";
 
 /** What a source runner sends the CLI that started it when it fails. */
@@ -41,7 +42,8 @@ function exitWithoutCli(): void {
 
 /**
  * Runs a source runner under the error boundary: `run` on the workspace
- * tools' own Node options, not those the runner was started with.
+ * tools' own Node options, which keep only the heap size the runner was
+ * started with.
  * The children it starts die with it, even when it is killed with SIGKILL.
  *
  * Started by a CLI command, the runner sends its result over IPC for the CLI
@@ -55,7 +57,9 @@ export function startSourceRunner<Success extends { ok: true }>(
   async function main(): Promise<void> {
     exitOnBrokenPipe();
     const startedAt = Date.now();
-    delete process.env.NODE_OPTIONS;
+    const nodeOptions = workspaceNodeOptions(process.env.NODE_OPTIONS);
+    if (nodeOptions === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = nodeOptions;
     reapChildrenOnDeath();
     process.once("disconnect", exitWithoutCli);
     let result: Success | FailedRun;
