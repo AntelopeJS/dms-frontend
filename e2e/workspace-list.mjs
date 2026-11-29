@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { listedWorkspaces } from "./cli-json.mjs";
 import { docsPage, exampleOutput } from "./cli-docs.mjs";
 import { observe, runCli, runCliOnTerminal, sameText, scratch } from "./cli-run.mjs";
-import { META_FILE, humanSize, sha256, workspacesRoot, writeForeign, writeWorkspace } from "./workspace-fixtures.mjs";
+import { META_FILE, humanSize, sha256, writeForeign, writeWorkspace } from "./workspace-fixtures.mjs";
 import { cliOnly } from "./standalone.mjs";
 
 /** @typedef {import("./cli-run.mjs").Context} Context */
@@ -57,8 +57,6 @@ export const journeys = [
       const badDate = writeWorkspace(home, { key: "http://127.0.0.1:5120", backendUrl: "http://127.0.0.1:5120", updatedAt: "not a date", padTo: 300, modified: new Date(Date.now() - 4 * DAY) });
       const foreign = writeForeign(home, "not-a-workspace", { "readme.txt": "mine" });
       const halfMeta = writeForeign(home, "no-backend-url", { [META_FILE]: JSON.stringify({ workspaceKey: "x" }) });
-      const rootFile = join(workspacesRoot(home), "update-check.json");
-      void rootFile;
 
       const order = [newest, urlKeyed, withLinks, hours, lastHour, oneDay, twoDays, noDate, badDate];
       const piped = await runCli(ctx, ["workspaces"], { home });

@@ -14,6 +14,12 @@ void describe("generated workspace pnpm config", () => {
   });
 
   void it("pins a pnpm that knows minimumReleaseAge, which predates 10.16", () => {
-    assert.equal(readWorkspacePackageManager(), "pnpm@10.33.0");
+    const [, major = "", minor = ""] =
+      /^pnpm@(\d+)\.(\d+)\.\d+$/.exec(readWorkspacePackageManager() ?? "") ??
+      [];
+    assert.ok(
+      Number(major) > 10 || (Number(major) === 10 && Number(minor) >= 16),
+      readWorkspacePackageManager(),
+    );
   });
 });
