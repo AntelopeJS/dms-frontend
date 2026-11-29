@@ -101,6 +101,26 @@ const compilerFs = {
   realpath: (file: string) => realpathSync(file),
 };
 
+/** Each global type the declarations alias, mapped to `<export> from <source>`. */
+function globalAliases(declarations: string): Map<string, string> {
+  const sources = new Map<string, string>();
+  for (const [
+    ,
+    exported = "",
+    local = "",
+    source = "",
+  ] of declarations.matchAll(
+    /^import type \{ (\S+) as (\S+) \} from (".*");$/gm,
+  ))
+    sources.set(local, `${exported} from ${source}`);
+  const aliases = new Map<string, string>();
+  for (const [, name = "", local = ""] of declarations.matchAll(
+    /^ {2}type (\S+) = (\S+);$/gm,
+  ))
+    aliases.set(name, sources.get(local) ?? "");
+  return aliases;
+}
+
 /** The runtime props, as `@vitejs/plugin-vue` compiles them. */
 function compiledProps(
   component: string,
@@ -147,16 +167,13 @@ void describe("the auto-imported types, declared for the SFC compiler", () => {
 
   void it("declares what the auto-imports expose, and only that", async () => {
     const { root, dirs } = workspace();
-    const declarations = await sfcGlobalTypes(dirs, root);
+    const declarations = globalAliases(await sfcGlobalTypes(dirs, root));
     assert.match(
-      declarations,
-      /^declare type ActionRule = import\(".*\/frontend-modules\/acme\/app\/types\/action"\)\.ActionRule;$/m,
+      declarations.get("ActionRule") ?? "",
+      /^ActionRule from ".*\/frontend-modules\/acme\/app\/types\/action"$/,
     );
-    assert.match(
-      declarations,
-      /^declare type Component = import\("vue"\)\.Component;$/m,
-    );
-    assert.doesNotMatch(declarations, /InternalRule/);
+    assert.equal(declarations.get("Component"), 'Component from "vue"');
+    assert.ok(!declarations.has("InternalRule"));
   });
 
   void it("lets a module's type shadow Vue's of the same name, as the auto-imports do", async () => {
@@ -166,12 +183,15 @@ void describe("the auto-imported types, declared for the SFC compiler", () => {
       "app/types/component.ts",
       "export interface Component { slot: string }\n",
     );
-    const declarations = await sfcGlobalTypes(dirs, root);
+    const output = await sfcGlobalTypes(dirs, root);
     assert.match(
-      declarations,
-      /^declare type Component = import\(".*\/frontend-modules\/acme\/app\/types\/component"\)\.Component;$/m,
+      globalAliases(output).get("Component") ?? "",
+      /^Component from ".*\/frontend-modules\/acme\/app\/types\/component"$/,
     );
-    assert.doesNotMatch(declarations, /import\("vue"\)\.Component;/);
+    assert.doesNotMatch(
+      output,
+      /^import type \{ Component as \S+ \} from "vue";$/m,
+    );
   });
 
   void it("follows a type file added to a dev server's workspace", async () => {
@@ -196,7 +216,7 @@ void describe("the auto-imported types, declared for the SFC compiler", () => {
       server.watcher.emit("add", added);
       await delay(400);
 
-      assert.match(readText(file), /declare type LaterRule = /);
+      assert.ok(globalAliases(readText(file)).has("LaterRule"));
     } finally {
       await server.close();
       invalidateTypeCache(file);

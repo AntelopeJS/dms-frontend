@@ -78,7 +78,7 @@ export const journeys = [
        */
       const hint = async (platform) => {
         const answer = await get(ctx, "/settings", { cookie: `${cookie}; dms-keyboard-platform=${platform}`, headers: HTML });
-        return /Search…<\/span>[\s\S]*?<kbd[^>]*>(?:<!--\[-->)?([^<]*)/.exec(answer.text)?.[1] ?? "no hint found";
+        return /Search…<\/span>[\s\S]*?<kbd[^>]*>(?:<!--\[-->)*([^<]*)/.exec(answer.text)?.[1] ?? "no hint found";
       };
       await ctx.verify("a Mac cookie draws the command key and any other draws Ctrl", [
         ctx.equal("mac hint", await hint("mac"), "⌘K"),

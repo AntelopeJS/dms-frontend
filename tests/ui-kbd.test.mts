@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { afterEach, describe, it } from "node:test";
 import { renderToString } from "@vue/server-renderer";
 import {
@@ -14,40 +15,17 @@ import {
 } from "vue";
 import { uiKbd } from "../templates/vue/ui-kbd.mjs";
 import * as runtimeModule from "../templates/vue/frontend-module.ts";
+import { readText } from "./helpers/files";
 
 const USE_KBD =
-  "/w/node_modules/.pnpm/@nuxt+ui@4.10.0/node_modules/@nuxt/ui/dist/runtime/composables/useKbd.js";
+  "/w/node_modules/.pnpm/@nuxt+ui@4.13.1/node_modules/@nuxt/ui/dist/runtime/composables/useKbd.js";
 
-/** Nuxt UI 4.10's useKbd.js, verbatim but for the key map, shortened. */
-const NUXT_UI_4_10 = `import { reactive, computed, onMounted } from "vue";
-import { createSharedComposable } from "@vueuse/core";
-export const kbdKeysMap = {
-  meta: "",
-  ctrl: "",
-  alt: "",
-  command: "\\u2318",
-  shift: "\\u21E7"
-};
-const _useKbd = () => {
-  const macOS = computed(() => import.meta.client && navigator && navigator.userAgent && navigator.userAgent.match(/Macintosh;/));
-  const kbdKeysSpecificMap = reactive({
-    meta: " ",
-    alt: " ",
-    ctrl: " "
-  });
-  onMounted(() => {
-    kbdKeysSpecificMap.meta = macOS.value ? kbdKeysMap.command : "Ctrl";
-  });
-  function getKbdKey(value) {
-    return kbdKeysSpecificMap[value] ?? kbdKeysMap[value] ?? value;
-  }
-  return {
-    macOS,
-    getKbdKey
-  };
-};
-export const useKbd = /* @__PURE__ */ createSharedComposable(_useKbd);
-`;
+/** The useKbd.js of the installed Nuxt UI, the release the template pins. */
+const NUXT_UI = readText(
+  createRequire(import.meta.url).resolve(
+    "nuxt-ui-auto-imports/runtime/composables/useKbd.js",
+  ),
+);
 
 function transform(code: string, id = USE_KBD) {
   const plugin = uiKbd((file: string) =>
@@ -63,19 +41,19 @@ function transform(code: string, id = USE_KBD) {
 
 void describe("Nuxt UI's useKbd", () => {
   void it("is routed to the DMS runtime, the shared one kept for the platform", () => {
-    const code = transform(NUXT_UI_4_10)?.code ?? "";
+    const code = transform(NUXT_UI)?.code ?? "";
     assert.match(
       code,
-      /import \{ useDmsKbd \} from "#dms\/frontend-module";\nconst useSharedKbd = \/\* @__PURE__ \*\/ createSharedComposable\(_useKbd\);\nexport const useKbd = \(\) => useDmsKbd\(useSharedKbd, kbdKeysMap\);/,
+      /const useSharedKbd = \/\* @__PURE__ \*\/ createSharedComposable\(_useKbd\);\nimport \{ useDmsKbd \} from "#dms\/frontend-module";\nexport const useKbd = \(\) => useDmsKbd\(useSharedKbd, kbdKeysMap\);/,
     );
-    assert.doesNotMatch(code, /export const useKbd = \/\* @__PURE__ \*\//);
+    assert.doesNotMatch(code, /export function useKbd/);
   });
 
   void it("fails the build in a form the rewrite does not know", () => {
     assert.throws(
       () =>
         transform(
-          NUXT_UI_4_10.replace(
+          NUXT_UI.replace(
             "createSharedComposable(_useKbd)",
             "createGlobalState(_useKbd)",
           ),
@@ -85,7 +63,7 @@ void describe("Nuxt UI's useKbd", () => {
   });
 
   void it("leaves other files alone", () => {
-    assert.equal(transform(NUXT_UI_4_10, "/w/src/useKbd.js"), null);
+    assert.equal(transform(NUXT_UI, "/w/src/useKbd.js"), null);
     assert.equal(
       transform(
         "export const x = 1;\n",
