@@ -45,7 +45,6 @@ function printedOutput(cause: unknown): string | undefined {
  * own to run, so only a run that printed nothing fails.
  */
 async function explainFiles(workspace: string): Promise<string> {
-  const { NODE_OPTIONS: _nodeOptions, ...env } = process.env;
   try {
     const { stdout } = await runFile(
       process.execPath,
@@ -58,7 +57,7 @@ async function explainFiles(workspace: string): Promise<string> {
         "--listFilesOnly",
         "--explainFiles",
       ],
-      { cwd: workspace, env, maxBuffer: EXPLANATION_BUFFER },
+      { cwd: workspace, maxBuffer: EXPLANATION_BUFFER },
     );
     return stdout;
   } catch (error) {
@@ -185,18 +184,11 @@ export async function emitVueDeclarations(
     DECLARATIONS_CONFIG,
     "--noCheck",
   ];
-  const isWindows = process.platform === "win32";
-  const result = await runFramedCommand(
-    isWindows ? process.execPath : "env",
-    isWindows
-      ? typecheckArguments
-      : ["-u", "NODE_OPTIONS", process.execPath, ...typecheckArguments],
-    {
-      name: "vue-tsc",
-      cwd: workspace,
-      mapLine: context.mapLine,
-    },
-  );
+  const result = await runFramedCommand(process.execPath, typecheckArguments, {
+    name: "vue-tsc",
+    cwd: workspace,
+    mapLine: context.mapLine,
+  });
   const sources = table.map(({ source }) => source);
   let explanation: string;
   let components: string[];
