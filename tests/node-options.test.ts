@@ -44,12 +44,12 @@ void describe("the NODE_OPTIONS of a source runner's workspace tools", () => {
     );
   });
 
-  void it("keeps the last heap size, the one Node applies", () => {
+  void it("keeps every heap size option in order, so the one Node applies last still wins", () => {
     assert.equal(
       workspaceNodeOptions(
-        "--max-old-space-size=4096  --max-old-space-size=10240",
+        "--max-old-space-size=4096  --max-heap-size=10240 --max-old-space-size-percentage=50",
       ),
-      "--max-old-space-size=10240",
+      "--max-old-space-size=4096 --max-heap-size=10240 --max-old-space-size-percentage=50",
     );
   });
 
