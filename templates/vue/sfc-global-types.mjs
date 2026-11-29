@@ -93,7 +93,7 @@ const HEADER =
 const withoutExtension = (path) => path.replace(/\.[cm]?[jt]sx?$/, "");
 
 /**
- * The ambient aliases of the auto-imported types: one per name, in the order
+ * The global aliases of the auto-imported types: one per name, in the order
  * the auto-import plugin reads them (Vue's preset, then the scanned
  * directories), the last one winning, as unimport's own deduplication keeps
  * the last of two imports of the same name. A module that exports its own
@@ -106,8 +106,10 @@ const withoutExtension = (path) => path.replace(/\.[cm]?[jt]sx?$/, "");
  * the compiler, which drops it from the prop without a word: `boolean |
  * RowActionConfig` became `{ type: Boolean }` in a production build. The
  * compiler does read ambient declarations from `script.globalTypeFiles`, but
- * not the `export type { ... } from` re-exports auto-imports.d.ts is made of.
- * These types are therefore written as ambient aliases it can follow, from the
+ * Vue 3.5.25 skips the `export type { ... } from` re-exports auto-imports.d.ts
+ * is made of.
+ * These types are therefore written as `declare global` aliases of type-only
+ * imports, which it follows as it follows a component's own imports, from the
  * same directories and through the same scanner as the auto-imports, before
  * Vite compiles anything, and rewritten when a dev server sees a module's
  * declared directories change.
@@ -128,17 +130,21 @@ export async function sfcGlobalTypes(dirs, cwd) {
     cwd,
     types: true,
   });
-  /** @type {Map<string, string>} */
+  /** @type {Map<string, ImportedName>} */
   const aliases = new Map();
-  for (const entry of [...typeNames(vue), ...typeNames(scanned)]) {
-    const name = entry.as ?? entry.name;
+  for (const entry of [...typeNames(vue), ...typeNames(scanned)])
+    aliases.set(entry.as ?? entry.name, entry);
+  /** @type {string[]} */
+  const imports = [];
+  /** @type {string[]} */
+  const globals = [];
+  for (const [name, entry] of aliases) {
+    const local = `__dms_${imports.length}`;
     const source = JSON.stringify(withoutExtension(entry.from));
-    aliases.set(
-      name,
-      `declare type ${name} = import(${source}).${entry.name};`,
-    );
+    imports.push(`import type { ${entry.name} as ${local} } from ${source};`);
+    globals.push(`  type ${name} = ${local};`);
   }
-  return `${HEADER}${[...aliases.values()].join("\n")}\n`;
+  return `${HEADER}${imports.join("\n")}\ndeclare global {\n${globals.join("\n")}\n}\n`;
 }
 
 /**
