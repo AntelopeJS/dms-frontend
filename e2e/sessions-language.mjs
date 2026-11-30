@@ -46,7 +46,7 @@ export const journeys = [
       let chosen = false;
       for (let attempt = 0; attempt < 15 && !chosen; attempt += 1) {
         await select.first().click({ timeout: 3000 }).catch(() => undefined);
-        chosen = await tab.page.getByRole("option", { name: "français", exact: true }).first().click({ timeout: 2000 }).then(() => true, () => false);
+        chosen = await tab.page.getByRole("option", { name: "Français", exact: true }).first().click({ timeout: 2000 }).then(() => true, () => false);
       }
       await tab.snapshot("after choosing");
       await tab.page.waitForFunction(() => document.cookie.includes("dms_locale"), undefined, { timeout: 15_000 }).catch(() => undefined);

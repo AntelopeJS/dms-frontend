@@ -98,7 +98,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.24.0",
+    "@antelopejs/core": "~1.25.0",
     "@antelopejs/dms": ">=0.25.6 <0.26.0",
     "@antelopejs/interface-dms": ">=0.17.3 <0.18.0",
     "@antelopejs/tooling-configs": ">=0.10.15 <0.11.0",
