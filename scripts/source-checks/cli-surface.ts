@@ -86,12 +86,21 @@ function manifestPublishesOnlyTheDiscoverableExecutable(): Problem[] {
 function manifestRequiresTheAntelopeJsCli(): Problem[] {
   const manifest = readManifestFields();
   const peers = manifest.get("peerDependencies");
+  const devDependencies = manifest.get("devDependencies");
+  const corePeer: unknown =
+    isJsonObject(peers) && "@antelopejs/core" in peers
+      ? peers["@antelopejs/core"]
+      : undefined;
+  const coreDev: unknown =
+    isJsonObject(devDependencies) && "@antelopejs/core" in devDependencies
+      ? devDependencies["@antelopejs/core"]
+      : undefined;
   return [
-    ...(isJsonObject(peers) &&
-    "@antelopejs/core" in peers &&
-    peers["@antelopejs/core"] === "~1.24.0"
+    ...(corePeer !== undefined && corePeer === coreDev
       ? []
-      : ["package.json must require @antelopejs/core ~1.24.0 as a peer"]),
+      : [
+          `package.json must require the @antelopejs/core line it develops against (${JSON.stringify(coreDev)}) as a peer, found ${JSON.stringify(corePeer)}`,
+        ]),
     ...(manifest.get("peerDependenciesMeta") === undefined
       ? []
       : ["package.json must not make a peer dependency optional"]),
