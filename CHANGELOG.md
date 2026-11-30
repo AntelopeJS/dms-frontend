@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.11.15
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.14...v0.11.15)
+
+### 🩹 Fixes
+
+- **templates:** Stop pre-bundling json-schema-to-zod, which no module installs ([#415](https://github.com/AntelopeJS/dms-frontend/pull/415))
+- **vue:** Read nothing again when a sign-out drops the async data scope ([#424](https://github.com/AntelopeJS/dms-frontend/pull/424))
+- **verify-source:** Give vue-tsc and the builds the caller's heap size ([#426](https://github.com/AntelopeJS/dms-frontend/pull/426))
+- **deps:** Update non-major dependencies ([#409](https://github.com/AntelopeJS/dms-frontend/pull/409))
+- **deps:** Depend on the stable @antelopejs/dms
+
+### 📦 Build
+
+- **deps:** Move to tooling-configs 0.10.15 and pick the CI runner by repo visibility ([#422](https://github.com/AntelopeJS/dms-frontend/pull/422))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#425](https://github.com/AntelopeJS/dms-frontend/pull/425))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+
 ## v0.11.14
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.13...v0.11.14)

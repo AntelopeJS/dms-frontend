@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/dms-frontend",
-  "version": "0.11.14",
+  "version": "0.11.15",
   "description": "Frontend-agnostic loader for AntelopeJS DMS, shipping the Vue 3 renderer (Vite, Inertia, SSR)",
   "keywords": [
     "antelope",
@@ -99,7 +99,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.24.0",
-    "@antelopejs/dms": "0.25.6-next.1105.g9b73018",
+    "@antelopejs/dms": ">=0.25.6 <0.26.0",
     "@antelopejs/interface-dms": ">=0.17.3 <0.18.0",
     "@antelopejs/tooling-configs": ">=0.10.15 <0.11.0",
     "@iconify/utils": "^3.1.0",
