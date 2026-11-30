@@ -343,9 +343,13 @@ export interface DmsLocale {
   code: string;
   name?: string;
 }
+export interface DmsSetLocaleOptions {
+  /** Write the `dms_locale` cookie so the device keeps the language. Defaults to `true`; a preview passes `false`. */
+  remember?: boolean;
+}
 export type DmsI18n = Composer & {
   locales: ComputedRef<DmsLocale[]>;
-  setLocale(locale: string): Promise<void>;
+  setLocale(locale: string, options?: DmsSetLocaleOptions): Promise<void>;
 };
 export type DmsPluginSetup = (context: DmsAppContext) => void | Promise<void>;
 export interface DmsMiddlewareRegistrationOptions {
