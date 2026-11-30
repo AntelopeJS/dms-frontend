@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { subset, validRange } from "semver";
 import { ENVIRONMENT_VARIABLES } from "../../src/help";
 import {
   isJsonObject,
@@ -96,10 +97,12 @@ function manifestRequiresTheAntelopeJsCli(): Problem[] {
       ? devDependencies["@antelopejs/core"]
       : undefined;
   return [
-    ...(corePeer !== undefined && corePeer === coreDev
+    ...(validRange(String(corePeer)) !== null &&
+    validRange(String(coreDev)) !== null &&
+    subset(String(coreDev), String(corePeer))
       ? []
       : [
-          `package.json must require the @antelopejs/core line it develops against (${JSON.stringify(coreDev)}) as a peer, found ${JSON.stringify(corePeer)}`,
+          `package.json must require a @antelopejs/core peer range covering the line it develops against (${JSON.stringify(coreDev)}), found ${JSON.stringify(corePeer)}`,
         ]),
     ...(manifest.get("peerDependenciesMeta") === undefined
       ? []

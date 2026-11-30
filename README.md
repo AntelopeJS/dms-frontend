@@ -51,9 +51,9 @@ pnpm exec ajs dms start -b https://api.example.com -p 3001
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package            | Supported | Tested with |
-| ------------------ | --------- | ----------- |
-| `@antelopejs/core` | `~1.25.0` | `1.25.0`    |
+| Package            | Supported          | Tested with |
+| ------------------ | ------------------ | ----------- |
+| `@antelopejs/core` | `>=1.24.0 <1.26.0` | `1.25.0`    |
 
 <!-- antelopejs-docs-compat:end -->
 
