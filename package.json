@@ -138,7 +138,7 @@
     "vue-tsc": "3.3.14"
   },
   "peerDependencies": {
-    "@antelopejs/core": "~1.24.0"
+    "@antelopejs/core": "~1.25.0"
   },
   "optionalDependencies": {
     "@oxc-parser/binding-darwin-arm64": "^0.160.0",
