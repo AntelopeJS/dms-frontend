@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.11.16
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.15...v0.11.16)
+
+### 🩹 Fixes
+
+- **deps:** Move the @antelopejs/core peer to ~1.25.0 ([#430](https://github.com/AntelopeJS/dms-frontend/pull/430))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to ~1.25.0 ([#427](https://github.com/AntelopeJS/dms-frontend/pull/427))
+- **deps:** Update dependency @types/node to ^24.19.4 ([#428](https://github.com/AntelopeJS/dms-frontend/pull/428))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.15
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.14...v0.11.15)
