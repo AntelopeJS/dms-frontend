@@ -33,6 +33,7 @@ import {
   type DmsComponentPreloader,
   type DmsI18n,
   type DmsLocaleLoader,
+  type DmsSetLocaleOptions,
   type PublicRuntimeConfig,
 } from "./types";
 import {
@@ -222,11 +223,18 @@ export async function installDmsPlugins(
   loadLocaleMessages: DmsLocaleLoader,
   supportedLocales: string[],
 ): Promise<() => Promise<void>> {
-  const setLocale = async (locale: string) => {
+  const setLocale = async (
+    locale: string,
+    options: DmsSetLocaleOptions = {},
+  ) => {
     const messages = await loadLocaleMessages(locale);
     i18n.setLocaleMessage(locale, messages);
     i18n.locale.value = locale;
-    if (typeof document !== "undefined" && supportedLocales.includes(locale))
+    if (
+      options.remember !== false &&
+      typeof document !== "undefined" &&
+      supportedLocales.includes(locale)
+    )
       writeCookie(LOCALE_COOKIE, locale, {
         maxAge: LOCALE_COOKIE_MAX_AGE,
         sameSite: "lax",
