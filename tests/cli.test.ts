@@ -227,12 +227,12 @@ void describe("help environment", () => {
 });
 
 void describe("verify-source CLI", () => {
-  void it("publishes source and local package options", () => {
+  void it("publishes source, local package and include options", () => {
     const command = cmdVerifySource().exitOverride();
     assert.equal(command.name(), "verify-source");
     assert.deepEqual(
       command.options.map((option) => option.attributeName()),
-      ["layer", "module", "localPackage"],
+      ["layer", "module", "localPackage", "include"],
     );
   });
 
