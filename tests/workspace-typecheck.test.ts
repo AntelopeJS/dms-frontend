@@ -98,6 +98,10 @@ function shippedRuntimeWorkspace(moduleFiles: Record<string, string>): string {
     join(workspace, "frontend-modules.generated.ts"),
     'import type { DmsFrontendModuleRegistration } from "./frontend-module";\n\nexport const frontendModules: DmsFrontendModuleRegistration[] = [];\n',
   );
+  writeFileSync(
+    join(workspace, "auto-imports.d.ts"),
+    "export {};\n\ndeclare global {\n  const defineDmsAppConfig: typeof import('./frontend-module')['defineDmsAppConfig'];\n}\n",
+  );
   writeAppConfigs(workspace, {
     modules: [
       { id: "fixture", root: join(workspace, "frontend-modules", "fixture") },
@@ -192,6 +196,19 @@ void describe("generated workspace typecheck", () => {
     });
 
     assert.deepEqual(typecheck(workspace), []);
+  });
+
+  void it("declares each auto-imported global once, declaration files checked", () => {
+    const workspace = shippedRuntimeWorkspace({ "probe.ts": "export {};\n" });
+    writeFileSync(
+      join(workspace, "tsconfig.json"),
+      '{ "extends": "./frontend-paths.generated.json", "compilerOptions": { "strict": true, "noEmit": true, "skipLibCheck": false, "module": "ESNext", "moduleResolution": "Bundler", "allowImportingTsExtensions": true, "moduleDetection": "force", "types": [] }, "files": ["globals.d.ts", "auto-imports.d.ts"] }\n',
+    );
+
+    assert.deepEqual(
+      typecheck(workspace).filter((line) => line.includes("TS2451")),
+      [],
+    );
   });
 
   void it("covers Vue single-file components too", () => {
