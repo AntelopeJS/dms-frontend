@@ -17,8 +17,8 @@ export interface DmsVitePluginContext {
   /**
    * The absolute path of the AntelopeJS project the application is built
    * for: the project `ajs dms build` reads, or the one `ajs dms dev` reads its
-   * modules from. `ajs dms prepare` and `ajs dms verify-source` give the
-   * directory they run in.
+   * modules from. `ajs dms prepare`, `ajs dms prepare-types` and
+   * `ajs dms verify-source` give the directory they run in.
    */
   readonly projectRoot: string;
 }
