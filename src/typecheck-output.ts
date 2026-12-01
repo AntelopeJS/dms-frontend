@@ -70,6 +70,20 @@ export function parseTypeCheckOutput(lines: string[]): TypeCheckReport {
   return { errors, count: Math.max(count ?? 0, errors.length) };
 }
 
+/** `:17:7` at the end of a location. */
+const LINE_AND_COLUMN = /:\d+:\d+$/;
+
+/** The errors of `report` located in one of `files`, paths as shown. */
+export function errorsInFiles(
+  report: TypeCheckReport,
+  files: ReadonlySet<string>,
+): TypeCheckReport {
+  const errors = report.errors.filter((error) =>
+    files.has(error.location.replace(LINE_AND_COLUMN, "")),
+  );
+  return { errors, count: errors.length };
+}
+
 /**
  * The type errors as one problem. A single error is the problem itself:
  * where it is, its message and its code frame. Several are listed under

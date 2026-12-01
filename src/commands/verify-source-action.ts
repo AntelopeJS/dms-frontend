@@ -27,6 +27,11 @@ export interface VerifySourceOptions {
    * auto-imports.
    */
   include?: string[];
+  /**
+   * A tsconfig of the project whose compiler options the included files are
+   * checked with, and whose files are included when `include` is empty.
+   */
+  includeTsconfig?: string;
 }
 
 /** Where `=` splits a `name=path` value, or -1 when it is malformed. */
@@ -64,6 +69,11 @@ function directoryProblem(path: string, label: string): CliProblem | undefined {
   return { title: `${label} not found: ${path}`, fixes: [LAYER_PATH_FIX] };
 }
 
+function fileProblem(path: string, label: string): CliProblem | undefined {
+  if (statSync(path, { throwIfNoEntry: false })?.isFile()) return undefined;
+  return { title: `${label} not found: ${path}` };
+}
+
 /** Every problem with the options of a run, in the order they were given. */
 export function usageProblems(options: VerifySourceOptions): CliProblem[] {
   const problems = [
@@ -74,6 +84,9 @@ export function usageProblems(options: VerifySourceOptions): CliProblem[] {
       directoryProblem(path, "Module path"),
     ),
     ...(options.localPackage ?? []).map(localPackageProblem),
+    options.includeTsconfig === undefined
+      ? undefined
+      : fileProblem(options.includeTsconfig, "tsconfig"),
   ];
   return problems.filter((problem) => problem !== undefined);
 }
@@ -236,6 +249,10 @@ async function verify(options: VerifySourceOptions): Promise<void> {
       DMS_TYPECHECK_INCLUDES: JSON.stringify(
         (options.include ?? []).map((glob) => toPosixPath(resolve(glob))),
       ),
+      DMS_TYPECHECK_TSCONFIG:
+        options.includeTsconfig === undefined
+          ? ""
+          : toPosixPath(resolve(options.includeTsconfig)),
     },
   );
   reportVerification(

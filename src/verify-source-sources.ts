@@ -93,9 +93,25 @@ export function readSourceOptions(): SourceOptions {
   };
 }
 
-/** The absolute `--include` globs `ajs dms verify-source` starts the runner with. */
-export function readTypeCheckIncludes(): string[] {
-  return readTextList("DMS_TYPECHECK_INCLUDES");
+/**
+ * Files of the project that `verify-source` type-checks in a program of their
+ * own, with the modules' generated types and auto-imports.
+ */
+export interface IncludedFiles {
+  /** Absolute TypeScript include globs; empty to take those of `tsconfig`. */
+  globs: string[];
+  /** The absolute path of the project tsconfig they are checked with. */
+  tsconfig?: string;
+}
+
+/**
+ * The files `--include` and `--include-tsconfig` add, as `ajs dms
+ * verify-source` starts the runner with them, or undefined when it adds none.
+ */
+export function readIncludedFiles(): IncludedFiles | undefined {
+  const globs = readTextList("DMS_TYPECHECK_INCLUDES");
+  const tsconfig = readVariable("DMS_TYPECHECK_TSCONFIG") || undefined;
+  return globs.length > 0 || tsconfig ? { globs, tsconfig } : undefined;
 }
 
 /** The text fields of a package.json that verify-source reads; any other value of them reads as absent. */

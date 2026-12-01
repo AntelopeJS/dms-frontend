@@ -135,7 +135,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   [WORKSPACE_TSCONFIG_TEMPLATE, "tsconfig.json"],
   ["typecheck-loader.mjs", "typecheck-loader.mjs"],
   ["workspace-writes.mjs", "workspace-writes.mjs"],
-  ["vue-components.mjs", "vue-components.mjs"],
+  ["tsconfig-files.mjs", "tsconfig-files.mjs"],
   ["prepare-types.mjs", "prepare-types.mjs"],
   ["app-config-stub.mjs", "app-config-stub.mjs"],
   ["DmsDynamicPage.vue", "DmsDynamicPage.vue"],

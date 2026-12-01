@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { VERBOSE_OUTPUT_HINT } from "../src/child-output";
 import {
   describeTypeCheckErrors,
+  errorsInFiles,
   parseTypeCheckOutput,
 } from "../src/typecheck-output";
 
@@ -120,5 +121,20 @@ void describe("vue-tsc output", () => {
     ]);
     assert.deepEqual(report, { errors: [], count: 0 });
     assert.equal(describeTypeCheckErrors(report, RERUN), undefined);
+  });
+
+  void it("keeps the errors of the listed files, counted again, and none of the files they import", () => {
+    const report = errorsInFiles(
+      parseTypeCheckOutput(THREE_ERRORS),
+      new Set(["./frontend-vue/app/pages/index.vue"]),
+    );
+    assert.deepEqual(
+      report.errors.map((error) => error.location),
+      [
+        "./frontend-vue/app/pages/index.vue:3:7",
+        "./frontend-vue/app/pages/index.vue:9:1",
+      ],
+    );
+    assert.equal(report.count, 2);
   });
 });
