@@ -194,6 +194,33 @@ export const journeys = [
     },
   },
   {
+    id: "verify-source-include",
+    title: "--include adds files of the project to the type check, with the module's auto-imports and Node.js types: a correct CommonJS test passes and one with a type error fails naming its file",
+    entryPoint: "ajs dms verify-source --include 'tests/*.cjs' from a project whose tests require Node.js modules and use an auto-import",
+    ...standalone,
+    async run(/** @type {Context} */ ctx) {
+      /**
+       * @param {string} name The project folder
+       * @param {Record<string, string>} tests The files of its tests folder
+       */
+      const withTests = (name, tests) => {
+        const fixture = writeProject(projectFolder(ctx, name));
+        mkdirSync(join(fixture.project, "tests"), { recursive: true });
+        for (const [file, text] of Object.entries(tests)) writeFileSync(join(fixture.project, "tests", file), text);
+        return fixture;
+      };
+      const correct = 'const { join } = require("node:path");\nconst count = ref(1);\nmodule.exports = { file: join("a", "b"), doubled: () => count.value * 2 };\n';
+      const wrong = "/** @type {string} */\nconst label = ref(1).value;\nmodule.exports = { label };\n";
+      const pass = await verify(ctx, withTests("include-pass", { "correct.test.cjs": correct }).project, ["--include", "tests/*.cjs"]);
+      const fail = await verify(ctx, withTests("include-fail", { "correct.test.cjs": correct, "wrong.test.cjs": wrong }).project, ["--include", "tests/*.cjs"]);
+      observe(ctx, "included files", { pass, fail }, [
+        ctx.equal("a correct test passes the type check", [pass.code, pass.stderr.includes("✔ Type check passed")], [0, true]),
+        ctx.equal("a test with a type error fails the run", [fail.code, fail.stderr.includes("✖ Type check failed · 1 error")], [1, true]),
+        ctx.holds("the failure names the test from the project, with line and column, and what is wrong", fail.stderr.includes("✖ ./tests/wrong.test.cjs:2:7  TS2322") && fail.stderr.includes("Type 'number' is not assignable to type 'string'."), fail.stderr),
+      ]);
+    },
+  },
+  {
     id: "verify-source-email-limit",
     title: "verify-source keeps the e-mail bundle under 256 KiB of JavaScript: a module that stays under passes and one that goes over fails naming the size and the limit",
     entryPoint: "ajs dms verify-source -m <module> with a dms.email.ts that carries about 90 KB and about 140 KB of JavaScript",
