@@ -60,14 +60,20 @@ function malformedVariable(variable: string, expected: string): UsageError {
   });
 }
 
+function readVariable(variable: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(process.env, variable)
+    ? process.env[variable]
+    : undefined;
+}
+
 function readTextList(variable: string): string[] {
-  const value: unknown = JSON.parse(process.env[variable] ?? "[]");
+  const value: unknown = JSON.parse(readVariable(variable) ?? "[]");
   if (Array.isArray(value) && value.every(isText)) return value;
   throw malformedVariable(variable, "a JSON list of paths");
 }
 
 function readTextRecord(variable: string): Record<string, string> {
-  const value: unknown = JSON.parse(process.env[variable] ?? "{}");
+  const value: unknown = JSON.parse(readVariable(variable) ?? "{}");
   if (isPlainObject(value)) {
     const entries = Object.entries(value);
     if (entries.every((entry): entry is [string, string] => isText(entry[1]))) {
