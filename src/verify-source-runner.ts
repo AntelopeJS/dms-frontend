@@ -266,7 +266,7 @@ async function verifySources(): Promise<VerificationResult> {
   await generateTypeDeclarations(context);
   snapshotTypeDeclarations(workspace);
   const included = readIncludedFiles();
-  if (included) writeIncludedFilesConfig(workspace, included);
+  if (included) await writeIncludedFilesConfig(workspace, included);
   await buildAndTypeCheck(context, included !== undefined);
   await tasks.run(
     "Checking the client bundle",

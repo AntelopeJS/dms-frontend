@@ -137,4 +137,21 @@ void describe("vue-tsc output", () => {
     );
     assert.equal(report.count, 2);
   });
+
+  void it("keeps a syntax error of an imported file when the listed files have none, since it hides their type errors", () => {
+    const output = parseTypeCheckOutput([
+      "./lib/helper.js:3:1 - error TS1005: ',' expected.",
+      "",
+      "./lib/other.ts:1:7 - error TS2322: Type 'number' is not assignable to type 'string'.",
+      "",
+    ]);
+    const locations = (files: string[]) =>
+      errorsInFiles(output, new Set(files)).errors.map(
+        (error) => error.location,
+      );
+    assert.deepEqual(locations(["./tests/a.test.cjs"]), [
+      "./lib/helper.js:3:1",
+    ]);
+    assert.deepEqual(locations(["./lib/other.ts"]), ["./lib/other.ts:1:7"]);
+  });
 });

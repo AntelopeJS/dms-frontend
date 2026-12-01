@@ -73,14 +73,30 @@ export function parseTypeCheckOutput(lines: string[]): TypeCheckReport {
 /** `:17:7` at the end of a location. */
 const LINE_AND_COLUMN = /:\d+:\d+$/;
 
-/** The errors of `report` located in one of `files`, paths as shown. */
+/**
+ * Syntax and option errors are numbered TS1xxx and TS5xxx: while one is
+ * reported, TypeScript reports no type error in any file.
+ */
+const SYNTAX_OR_OPTION_ERROR = /^TS[15]\d{3}$/;
+
+/**
+ * The errors of `report` located in one of `files`, paths as shown. When
+ * there is none, the syntax and option errors anywhere, which may be what
+ * kept TypeScript from reporting theirs.
+ */
 export function errorsInFiles(
   report: TypeCheckReport,
   files: ReadonlySet<string>,
 ): TypeCheckReport {
-  const errors = report.errors.filter((error) =>
+  const own = report.errors.filter((error) =>
     files.has(error.location.replace(LINE_AND_COLUMN, "")),
   );
+  const errors =
+    own.length > 0
+      ? own
+      : report.errors.filter((error) =>
+          SYNTAX_OR_OPTION_ERROR.test(error.code),
+        );
   return { errors, count: errors.length };
 }
 

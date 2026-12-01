@@ -111,7 +111,7 @@ interface IncludedFilesConfig {
   extends: string[];
   compilerOptions: object;
   files: string[];
-  include?: string[];
+  include: string[];
 }
 
 /**
@@ -123,11 +123,13 @@ interface IncludedFilesConfig {
  * the workspace for JavaScript, with the workspace's path aliases, global
  * declarations and auto-imports. It emits nothing, so the options that place
  * or keep output (`rootDir`, `composite`, `incremental`) are reset.
+ * Without globs, its files are those the project tsconfig includes, listed
+ * one by one, since its `files` give way to the workspace declarations.
  */
-export function writeIncludedFilesConfig(
+export async function writeIncludedFilesConfig(
   workspace: string,
   included: IncludedFiles,
-): void {
+): Promise<void> {
   const checkOnly = {
     noEmit: true,
     rootDir: null,
@@ -140,8 +142,11 @@ export function writeIncludedFilesConfig(
       ? checkOnly
       : { ...workspaceOptionsForJavaScript(workspace), ...checkOnly },
     files: INCLUDED_FILES_DECLARATIONS,
+    include:
+      included.globs.length > 0 || !included.tsconfig
+        ? included.globs
+        : await listTsconfigFiles(workspace, included.tsconfig),
   };
-  if (included.globs.length > 0) config.include = included.globs;
   writeFileSync(
     join(workspace, INCLUDED_FILES_CONFIG),
     `${JSON.stringify(config, null, 2)}\n`,
@@ -325,6 +330,13 @@ async function readProgramFiles(
   const shown = files
     .map((file) => toPosixPath(relative(context.workspace, file)))
     .filter((file) => !INCLUDED_FILES_DECLARATIONS.includes(file));
+  if (shown.length === 0)
+    throw new CliError({
+      title: "--include and --include-tsconfig select no file to type-check",
+      fixes: [
+        "Pass --include a glob that matches files of the project, or --include-tsconfig a tsconfig that includes some",
+      ],
+    });
   return new Set(shown.map((file) => context.mapLine(file)));
 }
 
