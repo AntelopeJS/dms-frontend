@@ -7,6 +7,7 @@ import {
   copyStaticTemplates,
   materializeLayers,
   writeFrontendModuleRegistry,
+  writeProjectRoot,
 } from "../src/materialize";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 
@@ -23,7 +24,7 @@ function moduleRegisteringProbe(): string {
     [
       'import { defineDmsFrontendBuild } from "#dms/frontend-build";',
       "export default defineDmsFrontendBuild((build) => {",
-      `  build.registerVitePlugins(() => [{ name: "probe", enforce: "pre", resolveId(id: string) { Reflect.get(globalThis, "${PROBE}").push(id); return null; } }]);`,
+      `  build.registerVitePlugins(({ projectRoot }) => { Reflect.get(globalThis, "${PROBE}").push(\`root:\${projectRoot}\`); return [{ name: "probe", enforce: "pre", resolveId(id: string) { Reflect.get(globalThis, "${PROBE}").push(id); return null; } }]; });`,
       "});",
       "",
     ].join("\n"),
@@ -45,8 +46,9 @@ function projectSpawningWorker(): string {
   return root;
 }
 
-void it("applies a module's registered Vite plugins to a worker's imports", async () => {
+void it("applies a module's registered Vite plugins to a worker's imports, with the recorded project root", async () => {
   const module = moduleRegisteringProbe();
+  const projectDir = temporaryDirectory("dms-worker-plugins-root-");
   const layers = [
     {
       path: module,
@@ -63,6 +65,7 @@ void it("applies a module's registered Vite plugins to a worker's imports", asyn
     writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
     writeFrontendModuleRegistry(workspace, layers);
     materializeLayers(workspace, layers);
+    writeProjectRoot(workspace, projectDir);
     const nuxtUi = join(workspace, "node_modules", "@nuxt", "ui");
     mkdirSync(nuxtUi, { recursive: true });
     writeFileSync(
@@ -97,6 +100,7 @@ void it("applies a module's registered Vite plugins to a worker's imports", asyn
       seen.some((id) => id.endsWith("dep.js")),
       `the probe saw no import of dep.js, only: ${seen.join(", ")}`,
     );
+    assert.ok(seen.includes(`root:${projectDir}`), seen.join(", "));
   } finally {
     Reflect.deleteProperty(globalThis, PROBE);
     rmSync(workspace, { recursive: true, force: true });
