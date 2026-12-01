@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { exchange, rawExchange } from "./proxy-http.mjs";
-import { observe, sleep, startSatellite, withSatellite } from "./proxy-satellite.mjs";
+import { observe, sleep, startSatellite, within, withSatellite } from "./proxy-satellite.mjs";
 import { rendererVersion } from "./cli-json.mjs";
 import { standalone } from "./standalone.mjs";
 
@@ -116,7 +116,7 @@ export const journeys = [
       for (const [signal, exitCode, message] of [["SIGINT", 130, "Stopped the production server · ran"], ["SIGTERM", 143, "Stopped the production server (SIGTERM) · ran"]]) {
         const server = await startSatellite(ctx, {});
         server.child.kill(signal);
-        const code = await Promise.race([server.exited, sleep(15_000).then(() => "running")]);
+        const code = await within(server.exited, 15_000, "running");
         const log = server.log();
         await server.stop();
         observe(ctx, `${signal} stops the server`, { code, log: log.slice(-300) }, [
@@ -126,11 +126,11 @@ export const journeys = [
       }
 
       const noSecret = await startSatellite(ctx, { env: { DMS_SESSION_SECRET: undefined }, expectExit: true });
-      const noSecretCode = await Promise.race([noSecret.exited, sleep(30_000).then(() => "running")]);
+      const noSecretCode = await within(noSecret.exited, 30_000, "running");
       const noSecretLog = noSecret.log();
       await noSecret.stop();
       const shortSecret = await startSatellite(ctx, { env: { DMS_SESSION_SECRET: "x".repeat(31) }, expectExit: true });
-      const shortCode = await Promise.race([shortSecret.exited, sleep(30_000).then(() => "running")]);
+      const shortCode = await within(shortSecret.exited, 30_000, "running");
       const shortLog = shortSecret.log();
       await shortSecret.stop();
       const edgeSecret = await startSatellite(ctx, { env: { DMS_SESSION_SECRET: "y".repeat(32) } });
@@ -143,7 +143,7 @@ export const journeys = [
       ]);
 
       const bare = await startSatellite(ctx, { emptyWorkspace: true, expectExit: true });
-      const bareCode = await Promise.race([bare.exited, sleep(30_000).then(() => "running")]);
+      const bareCode = await within(bare.exited, 30_000, "running");
       const bareLog = bare.log();
       await bare.stop();
       observe(ctx, "start without a build", { code: bareCode, log: bareLog }, [

@@ -34,6 +34,30 @@ export function sleep(ms) {
 }
 
 /**
+ * Waits for `promise`, at most `ms`, and clears its timer when `promise` wins, so a race left behind keeps
+ * no process alive.
+ *
+ * @template T, U
+ * @param {Promise<T>} promise What to wait for
+ * @param {number} ms Milliseconds
+ * @param {U} timedOut What it resolves to when `ms` runs out first
+ * @returns {Promise<T | U>} The value of `promise`, or `timedOut`
+ */
+export async function within(promise, ms, timedOut) {
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer;
+  try {
+    /** @type {Promise<U>} */
+    const expired = new Promise((resolve) => {
+      timer = setTimeout(resolve, ms, timedOut);
+    });
+    return await Promise.race([promise, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * @param {import("node:net").Server} server A listening server
  * @returns {number} The port it listens on
  */
@@ -360,7 +384,7 @@ export async function startSatellite(ctx, options = {}) {
       stopped = true;
       if (child.exitCode === null) {
         child.kill("SIGTERM");
-        await Promise.race([exited, sleep(STOP_TIMEOUT_MS)]);
+        await within(exited, STOP_TIMEOUT_MS, undefined);
         if (child.exitCode === null) child.kill("SIGKILL");
       }
       if (!options.sharedBackend) await backend.close();
