@@ -93,6 +93,11 @@ export function readSourceOptions(): SourceOptions {
   };
 }
 
+/** The absolute `--include` globs `ajs dms verify-source` starts the runner with. */
+export function readTypeCheckIncludes(): string[] {
+  return readTextList("DMS_TYPECHECK_INCLUDES");
+}
+
 /** The text fields of a package.json that verify-source reads; any other value of them reads as absent. */
 function readManifest(packagePath: string): PackageManifest {
   const parsed: unknown = JSON.parse(readFileSync(packagePath, "utf8"));

@@ -75,11 +75,34 @@ const AUTO_IMPORTS_SNAPSHOT = "auto-imports.verify.d.ts";
 const TYPECHECK_CONFIG = "tsconfig.verify.json";
 
 /**
+ * The compiler options the files of `--include` add: they are often
+ * JavaScript, such as CommonJS tests that `require` the module, so the type
+ * check reads and checks JavaScript, with the Node.js types.
+ */
+function withIncludedFileOptions(options: unknown) {
+  const compilerOptions = isPlainObject(options) ? options : {};
+  const types = isTextList(compilerOptions.types) ? compilerOptions.types : [];
+  return {
+    ...compilerOptions,
+    allowJs: true,
+    checkJs: true,
+    types: [...types, "node"],
+  };
+}
+
+/**
  * The client and SSR builds rewrite auto-imports.d.ts while the type check
  * reads it: the type check reads a copy taken before they start, through a
  * tsconfig of its own, so it never sees a half-written file.
+ *
+ * `includes`, absolute TypeScript include globs, add files outside the
+ * workspace to that type check, which reads them with the modules' generated
+ * types and auto-imports.
  */
-export function snapshotTypeDeclarations(workspace: string): void {
+export function snapshotTypeDeclarations(
+  workspace: string,
+  includes: string[],
+): void {
   cpSync(
     join(workspace, AUTO_IMPORTS_DECLARATIONS),
     join(workspace, AUTO_IMPORTS_SNAPSHOT),
@@ -100,6 +123,15 @@ export function snapshotTypeDeclarations(workspace: string): void {
     throw new CliError({
       title: `The workspace tsconfig.json does not list ${AUTO_IMPORTS_DECLARATIONS}`,
     });
+  if (includes.length > 0) {
+    if (!isTextList(config.include))
+      throw new CliError({
+        title:
+          "The workspace tsconfig.json does not list its includes as globs",
+      });
+    config.include = [...config.include, ...includes];
+    config.compilerOptions = withIncludedFileOptions(config.compilerOptions);
+  }
   writeFileSync(
     join(workspace, TYPECHECK_CONFIG),
     `${JSON.stringify(config, null, 2)}\n`,

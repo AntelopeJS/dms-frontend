@@ -8,6 +8,7 @@ import {
   type Ui,
 } from "@antelopejs/core/cli";
 import { runCommand, UsageError } from "../common";
+import { toPosixPath } from "../fs-sync";
 import { lockVerification } from "../verify-source-lock";
 import {
   LAYER_PATH_FIX,
@@ -20,6 +21,12 @@ export interface VerifySourceOptions {
   layer?: string;
   localPackage?: string[];
   module?: string[];
+  /**
+   * TypeScript include globs, relative to the current directory, of more
+   * files the type check reads with the modules' generated types and
+   * auto-imports.
+   */
+  include?: string[];
 }
 
 /** Where `=` splits a `name=path` value, or -1 when it is malformed. */
@@ -225,6 +232,11 @@ async function verify(options: VerifySourceOptions): Promise<void> {
   const { result, code } = await runSourceRunner<VerificationResult>(
     "verify-source-runner",
     options,
+    {
+      DMS_TYPECHECK_INCLUDES: JSON.stringify(
+        (options.include ?? []).map((glob) => toPosixPath(resolve(glob))),
+      ),
+    },
   );
   reportVerification(
     result ?? {

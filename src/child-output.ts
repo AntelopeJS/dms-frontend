@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { relative } from "node:path";
 import {
   type CliProblem,
   detectCapabilities,
@@ -125,6 +126,12 @@ export interface PathMapperOptions {
   showSource?: (path: string) => string;
   /** How the workspace directory itself is shown. */
   shownWorkspace?: string;
+  /**
+   * The directory the command runs from, the cwd by default. A path relative
+   * to the workspace that goes through it, such as one `vue-tsc` prints for a
+   * file of `verify-source --include`, is shown from it.
+   */
+  projectDir?: string;
   platform?: NodeJS.Platform;
 }
 
@@ -209,6 +216,7 @@ export function createPathMapper(
     showSource = showPath,
     shownWorkspace = showWorkspace(workspaceDir),
     platform = process.platform,
+    projectDir = process.cwd(),
   } = options;
   const flags = platform === "win32" ? "gi" : "g";
   const layerRules = layers
@@ -224,6 +232,13 @@ export function createPathMapper(
     });
   const rules: PathRule[] = [
     ...layerRules,
+    {
+      pattern: new RegExp(
+        `${RELATIVE_START}${pathPattern(relative(workspaceDir, projectDir))}${PATH_END}`,
+        flags,
+      ),
+      shown: showSource(projectDir),
+    },
     {
       pattern: new RegExp(`${pathPattern(workspaceDir)}${PATH_END}`, flags),
       shown: shownWorkspace,

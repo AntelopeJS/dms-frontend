@@ -34,7 +34,11 @@ import {
   reportVerification,
   type VerificationResult,
 } from "./verify-source-result";
-import { readSourceOptions, readSources } from "./verify-source-sources";
+import {
+  readSourceOptions,
+  readSources,
+  readTypeCheckIncludes,
+} from "./verify-source-sources";
 import {
   VITE_LOG_LEVEL_VARIABLE,
   viteLogLevel,
@@ -259,7 +263,7 @@ async function verifySources(): Promise<VerificationResult> {
   );
   await installDeps(workspace, context.mapLine, ["--ignore-scripts"]);
   await generateTypeDeclarations(context);
-  snapshotTypeDeclarations(workspace);
+  snapshotTypeDeclarations(workspace, readTypeCheckIncludes());
   await buildAndTypeCheck(context);
   await tasks.run(
     "Checking the client bundle",
