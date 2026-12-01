@@ -300,6 +300,7 @@ export function parsePort(value: string): number {
  * silently ENABLE offline mode.
  */
 function booleanFromEnv(name: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(process.env, name)) return false;
   const value = process.env[name];
   if (value === undefined) return false;
   return !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase());
