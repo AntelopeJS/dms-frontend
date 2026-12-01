@@ -44,7 +44,6 @@ const GENERATED_PATHS = "frontend-paths.generated.json";
 const WORKSPACE_TSCONFIG = "tsconfig.json";
 const AUTO_IMPORTS = "auto-imports.d.ts";
 const WORKSPACE_PACKAGE = "package.json";
-/** The files the workspace build writes that name the removed copies or the project by their absolute path, which no type check reads. */
 const MACHINE_PATH_FILES = [
   "generated-frontend-modules.json",
   "generated-project.json",

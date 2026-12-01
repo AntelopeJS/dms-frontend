@@ -318,10 +318,6 @@ export function vitePlugins(
   });
 }
 
-/**
- * The file in which the workspace setup records the project the workspace is
- * built for. `ajs dms` writes it at every setup.
- */
 const PROJECT_ROOT_FILE = "generated-project.json";
 
 function isProjectRecord(value: unknown): value is { root: string } {
@@ -338,8 +334,7 @@ function isProjectRecord(value: unknown): value is { root: string } {
  * What the modules' plugin factories receive in the workspace at
  * `workspaceDir`: the project root its setup recorded. A workspace that no
  * `ajs dms` command set up has no record, and its project is the current
- * directory, as for `ajs dms dev` when it is given no project and discovers
- * none.
+ * directory.
  */
 export function vitePluginContext(workspaceDir: string): DmsVitePluginContext {
   const file = join(workspaceDir, PROJECT_ROOT_FILE);
