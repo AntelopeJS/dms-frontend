@@ -2,7 +2,7 @@ import { networkInterfaces } from "node:os";
 import { createServer } from "node:net";
 import { at, keysOf, numberAt, rowAt, textAt } from "./json.mjs";
 import { bodyJson, exchange } from "./proxy-http.mjs";
-import { freePort, observe, sleep, startSatellite, withSatellite } from "./proxy-satellite.mjs";
+import { freePort, observe, startSatellite, within, withSatellite } from "./proxy-satellite.mjs";
 import { cookieHeader, setCookies } from "./proxy-signin.mjs";
 import { noBrowser, standalone } from "./standalone.mjs";
 
@@ -177,7 +177,7 @@ export const journeys = [
       await new Promise((resolve) => holder.listen(taken, "0.0.0.0", resolve));
       try {
         const server = await startSatellite(ctx, { port: taken, expectExit: true });
-        const code = await Promise.race([server.exited, sleep(30_000).then(() => "still running")]);
+        const code = await within(server.exited, 30_000, "still running");
         const log = server.log();
         await server.stop();
         observe(ctx, "a port another process holds", { code, log }, [

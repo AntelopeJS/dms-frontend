@@ -29,7 +29,7 @@ const PRELOADS = [
   "typecheck-loader.mjs",
   "app-config-stub.mjs",
   "workspace-writes.mjs",
-  "vue-components.mjs",
+  "tsconfig-files.mjs",
 ];
 
 const roots: string[] = [];

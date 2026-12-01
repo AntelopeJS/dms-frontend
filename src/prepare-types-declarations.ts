@@ -7,12 +7,13 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
 import { isObjectLike, isText } from "./internal/guards";
 import { runFramedCommand } from "./common";
+import { listTsconfigFiles } from "./tsconfig-files";
 import type { ResolvedLayer } from "./common";
 import {
   declarationsRoot,
@@ -26,7 +27,6 @@ import {
 import type { VerificationContext } from "./verify-source-build";
 
 const DECLARATIONS_CONFIG = "tsconfig.vue-declarations.json";
-const COMPONENTS_SCRIPT = "./vue-components.mjs";
 const DECLARATION_SUFFIX = ".d.ts";
 /** Room for the output of `--explainFiles`, a few lines per file of the program. */
 const EXPLANATION_BUFFER = 512 * 1024 * 1024;
@@ -77,35 +77,6 @@ function listFiles(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
-}
-
-/**
- * The absolute path of every `.vue` file the declarations config of
- * `workspace` includes, as TypeScript reads that config.
- */
-async function listComponents(workspace: string): Promise<string[]> {
-  const unlisted = (reason: string) =>
-    new CliError({
-      title: "The .vue files of the sources could not be listed",
-      reason,
-    });
-  let stdout: string;
-  try {
-    ({ stdout } = await runFile(
-      process.execPath,
-      [COMPONENTS_SCRIPT, DECLARATIONS_CONFIG],
-      { cwd: workspace },
-    ));
-  } catch (error) {
-    throw unlisted(error instanceof Error ? error.message : String(error));
-  }
-  const files: unknown = JSON.parse(stdout);
-  if (
-    !Array.isArray(files) ||
-    !files.every((file): file is string => typeof file === "string")
-  )
-    throw unlisted(`${COMPONENTS_SCRIPT} printed no list of paths.`);
-  return files.map((file) => resolve(file));
 }
 
 /** Where the declaration of `component` lies under `emitted`, laid out from `rootDir`. */
@@ -194,7 +165,9 @@ export async function emitVueDeclarations(
   let components: string[];
   try {
     explanation = await explainFiles(workspace);
-    components = await listComponents(workspace);
+    components = (
+      await listTsconfigFiles(workspace, DECLARATIONS_CONFIG)
+    ).filter((file) => file.endsWith(".vue"));
   } finally {
     rmSync(config, { force: true });
   }

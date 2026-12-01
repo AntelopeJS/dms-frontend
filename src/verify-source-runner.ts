@@ -29,6 +29,7 @@ import {
   generateTypeDeclarations,
   snapshotTypeDeclarations,
   type VerificationContext,
+  writeIncludedFilesConfig,
 } from "./verify-source-build";
 import {
   reportVerification,
@@ -37,7 +38,7 @@ import {
 import {
   readSourceOptions,
   readSources,
-  readTypeCheckIncludes,
+  readIncludedFiles,
 } from "./verify-source-sources";
 import {
   VITE_LOG_LEVEL_VARIABLE,
@@ -263,8 +264,10 @@ async function verifySources(): Promise<VerificationResult> {
   );
   await installDeps(workspace, context.mapLine, ["--ignore-scripts"]);
   await generateTypeDeclarations(context);
-  snapshotTypeDeclarations(workspace, readTypeCheckIncludes());
-  await buildAndTypeCheck(context);
+  snapshotTypeDeclarations(workspace);
+  const included = readIncludedFiles();
+  if (included) await writeIncludedFilesConfig(workspace, included);
+  await buildAndTypeCheck(context, included !== undefined);
   await tasks.run(
     "Checking the client bundle",
     async () => checkClientBundle(workspace),
