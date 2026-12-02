@@ -99,9 +99,20 @@ export function ruleRejection(pattern, rule) {
 }
 
 /**
- * The rules that apply to `pathname`, merged from the least to the most
- * specific pattern: a more specific rule overrides `ssr`, `cache` and each
- * header it sets.
+ * The page `pathname` names: slashes at its start collapse to one and
+ * trailing slashes go, so `//x/` is the page `/x`.
+ *
+ * @param {string} pathname
+ */
+function pagePath(pathname) {
+  return `/${pathname.replace(/^\/+|\/+$/g, "")}`;
+}
+
+/**
+ * The rules that apply to the page `pathname` names, merged from the least to
+ * the most specific pattern: a more specific rule overrides `ssr`, `cache` and
+ * each header it sets, whatever the case of the header's name. Header names
+ * come out in lower case.
  *
  * @param {readonly ResolvedRouteRule[]} rules The resolved rules, `{ pattern, rule }` each
  * @param {string} pathname The page's path
@@ -110,15 +121,17 @@ export function ruleRejection(pattern, rule) {
 export function routeRuleFor(rules, pathname) {
   /** @type {MergedRouteRule} */
   const merged = { headers: {} };
+  const page = pagePath(pathname);
   const matching = rules
-    .filter(({ pattern }) => pattern.test(pathname))
+    .filter(({ pattern }) => pattern.test(page))
     .sort(
       (left, right) => left.pattern.specificity - right.pattern.specificity,
     );
   for (const { rule } of matching) {
     if (rule.ssr !== undefined) merged.ssr = rule.ssr;
     if (rule.cache !== undefined) merged.cache = rule.cache;
-    Object.assign(merged.headers, rule.headers);
+    for (const [name, value] of Object.entries(rule.headers ?? {}))
+      merged.headers[name.toLowerCase()] = value;
   }
   return merged;
 }
