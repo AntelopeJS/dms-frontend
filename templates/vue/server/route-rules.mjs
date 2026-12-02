@@ -54,12 +54,13 @@ function isSeconds(value) {
  * @param {string} policy
  */
 function hasFrameAncestors(policy) {
-  return policy
-    .split(/[;,]/)
-    .some(
-      (directive) =>
-        directive.trim().split(/\s+/)[0].toLowerCase() === "frame-ancestors",
-    );
+  return policy.split(/[;,]/).some(
+    (directive) =>
+      directive
+        .replace(/^[ \t]+/, "")
+        .split(/[ \t]+/)[0]
+        .toLowerCase() === "frame-ancestors",
+  );
 }
 
 /** @param {unknown} headers */
