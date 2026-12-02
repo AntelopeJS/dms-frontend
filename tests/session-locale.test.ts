@@ -58,7 +58,7 @@ function page(language: string, updatedAt: number, accountId = "account-a") {
 }
 
 interface LocaleSetter {
-  setLocale(locale: string): Promise<void>;
+  setLocale(locale: string, options?: { remember?: boolean }): Promise<void>;
 }
 
 type AppI18n = App["config"]["globalProperties"]["$i18n"];
@@ -317,6 +317,34 @@ void it("remembers the language a visitor picks, for the next page load", async 
 
       await i18n.setLocale("xx");
       assert.equal(written.length, 1);
+    } finally {
+      Reflect.deleteProperty(globalThis, "document");
+      app.unmount();
+    }
+  });
+});
+
+void it("switches a preview frame's language without remembering it", async () => {
+  await withRuntime(async (fixture) => {
+    const app = await configuredApp(fixture, ref(anonymousPage()));
+    const written: string[] = [];
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        get cookie() {
+          return "";
+        },
+        set cookie(value: string) {
+          written.push(value);
+        },
+      },
+    });
+    try {
+      const i18n = app.config.globalProperties.$i18n;
+      assert.ok(canSetLocale(i18n), "the app carries the DMS's i18n");
+      await i18n.setLocale("fr", { remember: false });
+      assert.equal(localeOf(app), "fr");
+      assert.deepEqual(written, []);
     } finally {
       Reflect.deleteProperty(globalThis, "document");
       app.unmount();
