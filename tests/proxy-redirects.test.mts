@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { after, before, beforeEach, describe, it } from "node:test";
+import { isOffSite } from "../templates/vue/server/inertia.mjs";
 import { relayedLocation } from "../templates/vue/server/proxy-redirects.mjs";
 import "./fixtures/dms-backend-proxies.mts";
 import { addressOf } from "./helpers/net";
@@ -434,5 +435,24 @@ void describe("relayedLocation", () => {
       relayedLocation("https://maps.test/place", fetched, () => true),
       "https://maps.test/place",
     );
+  });
+});
+
+void describe("isOffSite", () => {
+  void it("reads a location naming any host, in any scheme, as another site; a check against one fixed origin lets that origin's own name through", () => {
+    for (const location of [
+      "http://frontend.local/x",
+      "http://evil@frontend.local/x",
+      "HTTP://FRONTEND.LOCAL:80/x",
+      "https://frontend.local/x",
+      "http:evil.com",
+      "//evil.com/x",
+    ])
+      assert.equal(isOffSite(location), true, location);
+  });
+
+  void it("keeps paths, queries and fragments on this site", () => {
+    for (const location of ["/x", "x", "?q=1", "#h", "/%2F%2Fevil", ""])
+      assert.equal(isOffSite(location), false, location);
   });
 });
