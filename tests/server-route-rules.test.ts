@@ -204,6 +204,14 @@ void describe("Route rule framing policies", () => {
                   "default-src 'self', FRAME-ANCESTORS 'none'",
               },
             },
+            "/f": {
+              headers: {
+                "content-security-policy": "\u00a0frame-ancestors 'self'",
+              },
+            },
+            "/g": {
+              headers: { "content-security-policy": "frame-ancestors\u00a0*" },
+            },
           }),
       },
     ]);
@@ -213,7 +221,7 @@ void describe("Route rule framing policies", () => {
       ),
       ["/d", "/e"],
     );
-    assert.equal(warnings.length, 3);
+    assert.equal(warnings.length, 5);
     assert.match(
       warnings[1],
       /"Content-Security-Policy" has no frame-ancestors/,
