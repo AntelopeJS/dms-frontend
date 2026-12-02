@@ -184,6 +184,24 @@ export function handleAssetVersionMismatch(request, response) {
   return true;
 }
 
+const SITE = "http://frontend.local";
+
+/**
+ * Whether `location`, read against this site, leads to another origin: the
+ * router follows a redirect with its own request, so only one on this site
+ * is the router's to follow.
+ *
+ * @param {string} location
+ * @returns {boolean}
+ */
+export function isOffSite(location) {
+  try {
+    return new URL(location, SITE).origin !== SITE;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * A page visit: a document or Inertia request, as opposed to an API call.
  *
@@ -210,10 +228,7 @@ export function redirectFrontendVisit(request, response, location) {
       ...vary,
       location,
     });
-  } else if (
-    new URL(location, "http://frontend.local").origin !==
-    "http://frontend.local"
-  ) {
+  } else if (isOffSite(location)) {
     response.writeHead(409, { ...vary, "x-inertia-location": location });
   } else if (location.includes("#") && !request.headers["x-inertia-prefetch"]) {
     response.writeHead(409, { ...vary, "x-inertia-redirect": location });

@@ -193,6 +193,14 @@ void describe("A DmsLink to another site", () => {
     assert.deepEqual(requests, []);
   });
 
+  void it("leaves a blob URL of this site to the browser", async () => {
+    const href = `blob:${SITE.origin}/0b1d`;
+    const link = linkTo(href);
+    assert.equal(link.href, href);
+    assert.equal(await isLeftToBrowserOnHoverAndClick(link), true);
+    assert.deepEqual(requests, []);
+  });
+
   void it("still sends a link of this site through the router", async () => {
     const link = linkTo("/orders/2");
     assert.equal(await isLeftToBrowserOnHoverAndClick(link), false);
@@ -222,6 +230,17 @@ void describe("A programmatic navigation to another site", () => {
     await settle();
     assert.deepEqual(departures, []);
     assert.deepEqual(requests, []);
+  });
+
+  void it("keeps a path that starts with // on this site", async () => {
+    void routerOf().push({ path: "/.//other.test/h" });
+    await settle();
+    assert.deepEqual(departures, []);
+    assert.deepEqual(offSiteRequests(), []);
+    assert.ok(
+      requests.includes(`GET ${SITE.origin}//other.test/h`),
+      requests.join(),
+    );
   });
 
   void it("still navigates through the router on this site", async () => {

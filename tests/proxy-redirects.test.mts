@@ -16,6 +16,7 @@ const BACKEND_COOKIE = "backend=1; Path=/";
 const ICON_URLS = ["/api/_dms/icons", "/api/_dms/icons/lucide.json?icons=x"];
 /** A URL the backend serves itself, on a path no proxy covers. */
 const UNPROXIED_URL = "/exports/report.pdf?token=signed";
+const ROUTER_VISIT = { "x-inertia": "true" };
 
 async function listen(server: Server): Promise<string> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -65,6 +66,36 @@ function registerProxiedRedirectTests(
         assert.deepEqual(response.headers.getSetCookie(), [BACKEND_COOKIE]);
       });
     }
+
+    void it("hands a router visit's redirect off the site to the browser", async () => {
+      for (const [path, location] of [
+        ["/api/maps", `${state.thirdPartyUrl}/maps/place?q=1`],
+        ["/api/unproxied", `${state.backendUrl}${UNPROXIED_URL}`],
+      ]) {
+        const response = await visit(path, { headers: ROUTER_VISIT });
+        assert.equal(response.status, 409);
+        assert.equal(response.headers.get("x-inertia-location"), location);
+        assert.equal(response.headers.get("location"), null);
+        assert.deepEqual(response.headers.getSetCookie(), [BACKEND_COOKIE]);
+      }
+      assert.equal(state.thirdPartyCalls, 0);
+    });
+
+    void it("relays a router visit's redirect on the site as it is", async () => {
+      const response = await visit("/api/internal", { headers: ROUTER_VISIT });
+      assert.equal(response.status, 302);
+      assert.equal(
+        response.headers.get("location"),
+        "/api/target?from=internal#top",
+      );
+      assert.equal(response.headers.get("x-inertia-location"), null);
+    });
+
+    void it("tells caches a relayed redirect depends on the router's header", async () => {
+      const response = await visit("/api/maps");
+      assert.equal(response.status, 302);
+      assert.match(response.headers.get("vary") ?? "", /\bX-Inertia\b/i);
+    });
 
     void it("relays a relative Location, which already names the frontend's path", async () => {
       const response = await visit("/api/relative");
@@ -116,6 +147,36 @@ function registerProxiedRedirectTests(
       assert.equal(response.headers.get("location"), null);
       assert.deepEqual(await response.json(), { reached: "/api/target" });
     });
+  });
+}
+
+function registerModuleRouterVisitTests(
+  state: RedirectState,
+  servedUrl: () => string | undefined,
+): void {
+  const routerVisit = (path: string) =>
+    fetch(`${servedUrl()}${path}`, {
+      redirect: "manual",
+      headers: ROUTER_VISIT,
+    });
+
+  void it("hands a router visit's redirect off the site to the browser", async () => {
+    const response = await routerVisit("/api/_relay/own");
+    assert.equal(response.status, 409);
+    assert.equal(
+      response.headers.get("x-inertia-location"),
+      `${state.backendUrl}/api/target`,
+    );
+    assert.equal(response.headers.get("location"), null);
+  });
+
+  void it("relays a router visit's redirect on the site as it is", async () => {
+    const response = await routerVisit("/api/_relay/raw");
+    assert.equal(response.status, 303);
+    assert.equal(
+      response.headers.get("location"),
+      "/api/target?from=internal#top",
+    );
   });
 }
 
@@ -218,6 +279,8 @@ function registerModuleRouteTests(state: RedirectState): void {
       assert.equal(response.status, 200);
       assert.deepEqual(response.headers.getSetCookie(), []);
     });
+
+    registerModuleRouterVisitTests(state, () => served?.url);
 
     void it("leaves a Location the route wrote itself as it is", async () => {
       const response = await fetch(`${served?.url}/api/_relay/own`, {

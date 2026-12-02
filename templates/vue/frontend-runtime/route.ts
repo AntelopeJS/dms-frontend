@@ -118,7 +118,8 @@ const BROWSER_SCHEMES = new Set(["http:", "https:", "mailto:", "tel:"]);
 /**
  * Where `href` leads from the page at `base`, read with the browser's own URL
  * parser: tabs and newlines are dropped, and `//host`, `/\host` and `\\host`
- * name another site like `https://host` does.
+ * name another site like `https://host` does. A blob of this site is a file
+ * the browser opens, not a page the router can ask for.
  */
 export function linkDestination(
   href: string,
@@ -126,7 +127,8 @@ export function linkDestination(
 ): DmsLinkDestination {
   if (!URL.canParse(href, base)) return "refused";
   const url = new URL(href, base);
-  if (url.origin === new URL(base).origin) return "router";
+  if (url.origin === new URL(base).origin)
+    return url.protocol === "blob:" ? "browser" : "router";
   return BROWSER_SCHEMES.has(url.protocol) ? "browser" : "refused";
 }
 
@@ -174,7 +176,8 @@ export function locationToUrl(
       .join("&");
   }
   parsed.hash = to.hash ?? "";
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  return path.startsWith("//") ? `/.${path}` : path;
 }
 
 /**
