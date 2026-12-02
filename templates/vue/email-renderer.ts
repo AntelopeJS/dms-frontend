@@ -171,7 +171,10 @@ export async function renderEmail(
   const publicConfig = defu(
     {},
     ...moduleRegistry.modules.map(
-      (module) => runtimeOptions?.[module.id] ?? module.options,
+      (module) =>
+        (runtimeOptions && Object.hasOwn(runtimeOptions, module.id)
+          ? runtimeOptions[module.id]
+          : undefined) ?? module.options,
     ),
   );
   app.provide("dmsEmailRuntimeConfig", {

@@ -46,7 +46,10 @@ export function publicOptionsOf(registry) {
   return Object.fromEntries(
     registry.modules.map((module) => [
       module.id,
-      RUNTIME_PUBLIC_OPTIONS?.[module.id] ?? module.options,
+      (RUNTIME_PUBLIC_OPTIONS &&
+      Object.hasOwn(RUNTIME_PUBLIC_OPTIONS, module.id)
+        ? RUNTIME_PUBLIC_OPTIONS[module.id]
+        : undefined) ?? module.options,
     ]),
   );
 }

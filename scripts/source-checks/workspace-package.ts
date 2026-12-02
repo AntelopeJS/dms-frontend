@@ -136,7 +136,10 @@ function vueuseMatchesTheInstalledPatchTarget(): Problem[] {
 
 function buildScriptRunsTheBuildSteps(): Problem[] {
   const { scripts } = workspaceManifest();
-  const chained = BUILD_STEPS.map((step) => scripts[step.script]).join(" && ");
+  const byName = new Map(Object.entries(scripts));
+  const chained = BUILD_STEPS.map((step) => byName.get(step.script)).join(
+    " && ",
+  );
   return chained === scripts["build"]
     ? []
     : [
