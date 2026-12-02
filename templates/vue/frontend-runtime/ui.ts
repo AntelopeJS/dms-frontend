@@ -138,6 +138,11 @@ function isClickHandler(value: unknown): value is (event: MouseEvent) => void {
   return typeof value === "function";
 }
 
+/**
+ * A link of the dashboard. A link of this site goes through the router; a
+ * link to another site ({@link linkDestination}) is a plain anchor the
+ * browser follows, and a link that leads nowhere has no `href`.
+ */
 export const DmsLink: Component = defineComponent({
   name: "DmsLink",
   inheritAttrs: false,

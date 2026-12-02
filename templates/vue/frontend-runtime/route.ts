@@ -118,8 +118,7 @@ const BROWSER_SCHEMES = new Set(["http:", "https:", "mailto:", "tel:"]);
 /**
  * Where `href` leads from the page at `base`, read with the browser's own URL
  * parser: tabs and newlines are dropped, and `//host`, `/\host` and `\\host`
- * name another site like `https://host` does. The router only ever reaches
- * this site.
+ * name another site like `https://host` does.
  */
 export function linkDestination(
   href: string,
@@ -134,9 +133,9 @@ export function linkDestination(
 /**
  * Keeps Inertia's router on this site, whoever calls it (a link, a prefetch
  * on hover, a module, a server's redirect): a visit or prefetch of another
- * origin is cancelled before any request, so the router never draws another
- * site's answer nor follows its redirect. Leaving the site is the browser's:
- * a DmsLink to another site is a plain anchor, and `visit` loads it.
+ * origin is cancelled before any request, and nothing loads in its place;
+ * DmsLink and `visit` hand another site to the browser. Returns the function
+ * that removes the guard.
  */
 export function keepDmsRouterOnSite(): () => void {
   return inertiaRouter.on(
@@ -295,6 +294,9 @@ function visitInBrowser(
  * Like Vue Router, a navigation that only changes the query or hash keeps the
  * page mounted: without preserveState, Inertia remounts the page component on
  * every visit and its local state (open tabs, selection, inputs) is lost.
+ * Another site ({@link linkDestination}) is loaded by the browser, or by the
+ * server's redirect, without running the middlewares; a URL that leads
+ * nowhere is not followed.
  */
 export async function visit(
   runtime: DmsFrontendRuntime,

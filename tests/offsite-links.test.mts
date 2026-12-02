@@ -82,8 +82,9 @@ const OFF_SITE = [
   ["a newline between the slashes", "/\n/other.test/f"],
 ] as const;
 
-/** Longer than Inertia's hover delay before a prefetch, and its async sends. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+const PAST_HOVER_PREFETCH_MS = 150;
+const settle = () =>
+  new Promise((resolve) => setTimeout(resolve, PAST_HOVER_PREFETCH_MS));
 
 const offSiteRequests = () =>
   requests.filter((request) => !request.includes(SITE.origin));
@@ -95,7 +96,6 @@ interface Element {
   children: Element[];
 }
 
-/** Mounts a component without a DOM and returns the first element it draws. */
 function mount(root: Component): Element {
   const element = (tag: string): Element => ({
     tag,
@@ -128,7 +128,6 @@ function mount(root: Component): Element {
   return first;
 }
 
-/** A plain left click, or mouse move, on the element, as the browser sends it. */
 function pointerEvent(target: Element) {
   return {
     button: 0,
@@ -144,8 +143,9 @@ function pointerEvent(target: Element) {
   };
 }
 
-/** Hovers then clicks the element; true when the browser's own navigation was kept. */
-async function hoverAndClick(target: Element): Promise<boolean> {
+async function isLeftToBrowserOnHoverAndClick(
+  target: Element,
+): Promise<boolean> {
   const handlers = ["onMouseenter", "onMousedown", "onMouseup", "onClick"];
   const events = handlers.map((name) => {
     const event = pointerEvent(target);
@@ -182,20 +182,20 @@ void describe("A DmsLink to another site", () => {
     void it(`leaves ${form} to the browser, with no router request`, async () => {
       const link = linkTo(href);
       assert.equal(link.href, href);
-      assert.equal(await hoverAndClick(link), true);
+      assert.equal(await isLeftToBrowserOnHoverAndClick(link), true);
       assert.deepEqual(offSiteRequests(), []);
     });
 
   void it("never draws a script URL as a link", async () => {
     const link = linkTo("javascript:alert(1)");
     assert.equal(link.href, undefined);
-    await hoverAndClick(link);
+    await isLeftToBrowserOnHoverAndClick(link);
     assert.deepEqual(requests, []);
   });
 
   void it("still sends a link of this site through the router", async () => {
     const link = linkTo("/orders/2");
-    assert.equal(await hoverAndClick(link), false);
+    assert.equal(await isLeftToBrowserOnHoverAndClick(link), false);
     assert.ok(
       requests.includes(`GET ${SITE.origin}/orders/2`),
       requests.join(),
