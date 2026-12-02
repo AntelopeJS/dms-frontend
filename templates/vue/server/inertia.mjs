@@ -19,7 +19,8 @@ let productionAssetVersion;
  * page of a dashboard people navigate constantly.
  */
 export const PRIVATE_CACHE_CONTROL = "private, no-cache";
-const SAME_ORIGIN_FRAMING = "frame-ancestors 'self'";
+/** Only the dashboard frames what this server sends; a page's route rule may widen it. */
+export const SAME_ORIGIN_FRAMING = "frame-ancestors 'self'";
 
 export function assetVersion() {
   if (process.env.DMS_DEV === "true" || !existsSync(CLIENT_MANIFEST_PATH))

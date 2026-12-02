@@ -46,6 +46,22 @@ function isSeconds(value) {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0;
 }
 
+/**
+ * Whether a policy holds a `frame-ancestors` directive. A rule's policy
+ * replaces the default `frame-ancestors 'self'`, so one without it would let
+ * any site frame the page.
+ *
+ * @param {string} policy
+ */
+function hasFrameAncestors(policy) {
+  return policy
+    .split(/[;,]/)
+    .some(
+      (directive) =>
+        directive.trim().split(/\s+/)[0].toLowerCase() === "frame-ancestors",
+    );
+}
+
 /** @param {unknown} headers */
 function headersRejection(headers) {
   if (headers === undefined) return undefined;
@@ -61,6 +77,8 @@ function headersRejection(headers) {
       return `"${name}" is not a header with a text value`;
     if (RESERVED_HEADERS.has(lower))
       return `the server sets "${name}" itself (use cache for cache-control)`;
+    if (lower === "content-security-policy" && !hasFrameAncestors(value))
+      return `"${name}" has no frame-ancestors directive, which would let any site frame the page`;
   }
   return undefined;
 }
