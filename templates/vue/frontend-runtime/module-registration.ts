@@ -99,7 +99,10 @@ export function withPublicOptions(
 ): DmsFrontendModuleRegistration[] {
   if (!byId) return registrations;
   return registrations.map((registration) => {
-    const options = registration.id ? byId[registration.id] : undefined;
+    const options =
+      registration.id && Object.hasOwn(byId, registration.id)
+        ? byId[registration.id]
+        : undefined;
     return options
       ? {
           ...registration,
