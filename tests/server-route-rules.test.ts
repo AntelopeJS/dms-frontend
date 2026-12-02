@@ -175,6 +175,52 @@ void describe("Route rule declarations", () => {
   });
 });
 
+void describe("Route rule framing policies", () => {
+  void it("ignore a framing policy that would drop frame-ancestors", () => {
+    const { rules, warnings } = resolved([
+      {
+        id: "site",
+        setup: (server) =>
+          server.registerRouteRules({
+            "/a": { headers: { "content-security-policy": "" } },
+            "/b": {
+              headers: { "Content-Security-Policy": "default-src 'self'" },
+            },
+            "/c": {
+              headers: {
+                "content-security-policy":
+                  "frame-ancestors-x https://docs.test",
+              },
+            },
+            "/d": {
+              headers: {
+                "content-security-policy":
+                  "default-src 'self'; frame-ancestors https://docs.test",
+              },
+            },
+            "/e": {
+              headers: {
+                "Content-Security-Policy":
+                  "default-src 'self', FRAME-ANCESTORS 'none'",
+              },
+            },
+          }),
+      },
+    ]);
+    assert.deepEqual(
+      rules.map(
+        (rule: { pattern: { pattern: string } }) => rule.pattern.pattern,
+      ),
+      ["/d", "/e"],
+    );
+    assert.equal(warnings.length, 3);
+    assert.match(
+      warnings[1],
+      /"Content-Security-Policy" has no frame-ancestors/,
+    );
+  });
+});
+
 void describe("Route rule headers", () => {
   const rule = { cache: PUBLIC_CACHE, headers: { "x-section": "legal" } };
   const anonymous = requestOf({ method: "GET" });
