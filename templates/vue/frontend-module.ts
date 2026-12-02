@@ -73,6 +73,7 @@ export {
   useDmsInertiaPage,
   useDmsRouter,
   navigateDms,
+  keepDmsRouterOnSite,
 } from "./frontend-runtime/route";
 export { $fetch, dmsRequestKey, useDmsFetch } from "./frontend-runtime/fetch";
 export type { DmsRequestKeyOptions } from "./frontend-runtime/fetch";

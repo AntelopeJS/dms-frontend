@@ -27,7 +27,7 @@ import {
   type DmsPluginSetup,
 } from "./types";
 import { useDmsRuntime } from "./state";
-import { locationToUrl, visit } from "./route";
+import { currentUrl, linkDestination, locationToUrl, visit } from "./route";
 
 /**
  * What Vue's development build passes `errorHandler` for an error thrown by a
@@ -158,17 +158,21 @@ export const DmsLink: Component = defineComponent({
       event.preventDefault();
       void visit(runtime, props.to, dmsLinkNavigationOptions(attrs));
     };
-    return (): ReturnType<typeof h> =>
-      h(
+    return (): ReturnType<typeof h> => {
+      const href = locationToUrl(runtime, props.to);
+      const destination = linkDestination(href, currentUrl(runtime));
+      if (destination !== "router")
+        return h(
+          "a",
+          { ...attrs, href: destination === "browser" ? href : undefined },
+          slots,
+        );
+      return h(
         InertiaLink,
-        {
-          ...attrs,
-          href: locationToUrl(runtime, props.to),
-          onClick,
-          prefetch: prefetch ?? "hover",
-        },
+        { ...attrs, href, onClick, prefetch: prefetch ?? "hover" },
         slots,
       );
+    };
   },
 });
 

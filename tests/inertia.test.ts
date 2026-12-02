@@ -126,6 +126,13 @@ function registerVisitTests(): void {
         "x-inertia-location": "https://docs.example.test/articles",
       },
     });
+    assert.deepEqual(capture("https://docs.example.test/articles#details"), {
+      status: 409,
+      headers: {
+        vary: "X-Inertia",
+        "x-inertia-location": "https://docs.example.test/articles#details",
+      },
+    });
   });
 
   void it("keeps shared navigation data on regular Inertia visits", async () => {

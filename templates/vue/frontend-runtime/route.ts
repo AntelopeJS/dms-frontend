@@ -89,7 +89,7 @@ const URL_BASE = "http://frontend.local";
  * The URL the browser shows: it may be ahead of the route, which follows
  * Inertia's page, when a component wrote it in place (history.replaceState).
  */
-function currentUrl(runtime: DmsFrontendRuntime): string {
+export function currentUrl(runtime: DmsFrontendRuntime): string {
   if (runtime.isServer || typeof window === "undefined")
     return new URL(runtime.route.fullPath, URL_BASE).href;
   return window.location.href;
@@ -104,6 +104,58 @@ function normalizeUrl(url: string, base: string): string {
   const parsed = new URL(url, base);
   const search = parsed.searchParams.toString();
   return `${parsed.origin}${parsed.pathname}${search ? `?${search}` : ""}${parsed.hash}`;
+}
+
+/**
+ * Where a link leads: this site's router, the browser (a page, mail or call
+ * address of another site), or nowhere (a scheme that runs code, a URL the
+ * browser cannot read).
+ */
+type DmsLinkDestination = "router" | "browser" | "refused";
+
+const BROWSER_SCHEMES = new Set(["http:", "https:", "mailto:", "tel:"]);
+
+/**
+ * Where `href` leads from the page at `base`, read with the browser's own URL
+ * parser: tabs and newlines are dropped, and `//host`, `/\host` and `\\host`
+ * name another site like `https://host` does. The router only ever reaches
+ * this site.
+ */
+export function linkDestination(
+  href: string,
+  base: string,
+): DmsLinkDestination {
+  if (!URL.canParse(href, base)) return "refused";
+  const url = new URL(href, base);
+  if (url.origin === new URL(base).origin) return "router";
+  return BROWSER_SCHEMES.has(url.protocol) ? "browser" : "refused";
+}
+
+/** Leaves the site: a full page load in the browser, or the server's redirect. */
+function leaveSite(
+  runtime: DmsFrontendRuntime,
+  url: string,
+  replace: boolean | undefined,
+): void {
+  if (runtime.isServer) runtime.serverRedirect = url;
+  else if (replace) window.location.replace(url);
+  else window.location.assign(url);
+}
+
+/**
+ * Keeps Inertia's router on this site, whoever calls it (a link, a prefetch
+ * on hover, a module, a server's redirect): a visit or prefetch of another
+ * origin is cancelled before any request, so the router never draws another
+ * site's answer nor follows its redirect. Leaving the site is the browser's:
+ * a DmsLink to another site is a plain anchor, and `visit` loads it.
+ */
+export function keepDmsRouterOnSite(): () => void {
+  return inertiaRouter.on(
+    "before",
+    (event) =>
+      linkDestination(event.detail.visit.url.href, window.location.href) ===
+      "router",
+  );
 }
 
 function isLocationUrl(to: RouteLocationRaw): to is string {
@@ -209,17 +261,13 @@ const SERVER_VISIT_OPTIONS = [
  * Whether a visit to another query or hash of the page on screen can stay in
  * the browser. The page props depend on the path alone: the server would
  * answer with the same page, the site layout included. An error page is left
- * through the server, which renders the page in its place, and so is the
- * same path on another site.
+ * through the server, which renders the page in its place.
  */
 function staysOnPage(
   runtime: DmsFrontendRuntime,
-  url: string,
   options: DmsNavigationOptions,
 ): boolean {
   return (
-    new URL(url, currentUrl(runtime)).origin ===
-      new URL(currentUrl(runtime)).origin &&
     !runtime.pageKey?.startsWith("error:") &&
     runtime.currentError.value === null &&
     SERVER_VISIT_OPTIONS.every((name) => options[name] === undefined)
@@ -265,6 +313,12 @@ export async function visit(
   options: DmsNavigationOptions = {},
 ): Promise<void> {
   const url = locationToUrl(runtime, to);
+  const destination = linkDestination(url, currentUrl(runtime));
+  if (destination === "refused") return;
+  if (destination === "browser") {
+    leaveSite(runtime, url, options.replace);
+    return;
+  }
   const target = parseRoute(runtime, url);
   const result = await runMiddleware(runtime, target);
   if (result === false) return;
@@ -274,7 +328,7 @@ export async function visit(
     return;
   }
   const samePath = target.path === runtime.route.path;
-  if (samePath && staysOnPage(runtime, url, options)) {
+  if (samePath && staysOnPage(runtime, options)) {
     await visitInBrowser(url, options);
     return;
   }

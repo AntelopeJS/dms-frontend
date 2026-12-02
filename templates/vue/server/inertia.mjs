@@ -210,13 +210,13 @@ export function redirectFrontendVisit(request, response, location) {
       ...vary,
       location,
     });
-  } else if (location.includes("#") && !request.headers["x-inertia-prefetch"]) {
-    response.writeHead(409, { ...vary, "x-inertia-redirect": location });
   } else if (
     new URL(location, "http://frontend.local").origin !==
     "http://frontend.local"
   ) {
     response.writeHead(409, { ...vary, "x-inertia-location": location });
+  } else if (location.includes("#") && !request.headers["x-inertia-prefetch"]) {
+    response.writeHead(409, { ...vary, "x-inertia-redirect": location });
   } else {
     response.writeHead(request.method === "GET" ? 302 : 303, {
       ...vary,
