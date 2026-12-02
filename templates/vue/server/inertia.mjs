@@ -184,19 +184,20 @@ export function handleAssetVersionMismatch(request, response) {
   return true;
 }
 
-const SITE = "http://frontend.local";
+const SITES = ["http://a.invalid", "https://b.invalid"];
 
 /**
  * Whether `location`, read against this site, leads to another origin: the
  * router follows a redirect with its own request, so only one on this site
- * is the router's to follow.
+ * is the router's to follow. Read against two unrelated origins, a location
+ * stays on both only when it names no host and no scheme of its own.
  *
  * @param {string} location
  * @returns {boolean}
  */
 export function isOffSite(location) {
   try {
-    return new URL(location, SITE).origin !== SITE;
+    return SITES.some((site) => new URL(location, site).origin !== site);
   } catch {
     return true;
   }
