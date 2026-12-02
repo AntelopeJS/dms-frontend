@@ -131,17 +131,6 @@ export function linkDestination(
   return BROWSER_SCHEMES.has(url.protocol) ? "browser" : "refused";
 }
 
-/** Leaves the site: a full page load in the browser, or the server's redirect. */
-function leaveSite(
-  runtime: DmsFrontendRuntime,
-  url: string,
-  replace: boolean | undefined,
-): void {
-  if (runtime.isServer) runtime.serverRedirect = url;
-  else if (replace) window.location.replace(url);
-  else window.location.assign(url);
-}
-
 /**
  * Keeps Inertia's router on this site, whoever calls it (a link, a prefetch
  * on hover, a module, a server's redirect): a visit or prefetch of another
@@ -314,11 +303,11 @@ export async function visit(
 ): Promise<void> {
   const url = locationToUrl(runtime, to);
   const destination = linkDestination(url, currentUrl(runtime));
-  if (destination === "refused") return;
   if (destination === "browser") {
-    leaveSite(runtime, url, options.replace);
-    return;
+    if (runtime.isServer) runtime.serverRedirect = url;
+    else window.location[options.replace ? "replace" : "assign"](url);
   }
+  if (destination !== "router") return;
   const target = parseRoute(runtime, url);
   const result = await runMiddleware(runtime, target);
   if (result === false) return;
