@@ -227,12 +227,12 @@ void describe("help environment", () => {
 });
 
 void describe("verify-source CLI", () => {
-  void it("publishes source and local package options", () => {
+  void it("publishes source, local package, include and include tsconfig options", () => {
     const command = cmdVerifySource().exitOverride();
     assert.equal(command.name(), "verify-source");
     assert.deepEqual(
       command.options.map((option) => option.attributeName()),
-      ["layer", "module", "localPackage"],
+      ["layer", "module", "localPackage", "include", "includeTsconfig"],
     );
   });
 
@@ -254,6 +254,13 @@ void describe("verify-source CLI", () => {
       usageProblems({ localPackage: ["foo"] }).map((problem) => problem.title),
       ["Invalid local package 'foo'"],
     );
+    assert.deepEqual(
+      usageProblems({ includeTsconfig: "./no-such-tsconfig.json" }).map(
+        (problem) => problem.title,
+      ),
+      ["tsconfig not found: ./no-such-tsconfig.json"],
+    );
+    assert.deepEqual(usageProblems({ includeTsconfig: "./tsconfig.json" }), []);
 
     const output = memoryUi();
     assert.throws(

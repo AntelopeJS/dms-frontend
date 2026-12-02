@@ -110,11 +110,11 @@ function slotOf(target, path) {
  */
 function fillPath(target, path, value) {
   const slot = slotOf(target, path);
-  if (
-    slot &&
-    (slot.holder[slot.key] === undefined || slot.holder[slot.key] === "")
-  )
-    slot.holder[slot.key] = value;
+  if (!slot) return;
+  const current = Object.hasOwn(slot.holder, slot.key)
+    ? slot.holder[slot.key]
+    : undefined;
+  if (current === undefined || current === "") slot.holder[slot.key] = value;
 }
 
 /**

@@ -204,6 +204,22 @@ void describe("workspace paths in child output", () => {
     );
   });
 
+  void it("shows a path relative to the workspace that goes through the project from the project", () => {
+    const project = "/home/user/repo";
+    const map = createPathMapper(WORKSPACE, layers, {
+      showSource: (path) => (path === project ? "." : path),
+      projectDir: project,
+    });
+    assert.equal(
+      map("../../../repo/tests/bad.cjs:2:7  TS2322"),
+      "./tests/bad.cjs:2:7  TS2322",
+    );
+    assert.equal(
+      map("../../../repository/a.cjs:1:1"),
+      "../../../repository/a.cjs:1:1",
+    );
+  });
+
   void it("shortens any other path into the workspace", () => {
     assert.equal(
       mapper()(`> vite build ${WORKSPACE}/node_modules/.pnpm/vite/index.js`),

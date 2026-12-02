@@ -89,7 +89,11 @@ function declaredRange(
   return {
     module: moduleLabel(layer),
     shown: shownModule(layer),
-    range: isPlainObject(engines) ? engines[rendererName] : undefined,
+    range:
+      isPlainObject(engines) &&
+      Object.prototype.hasOwnProperty.call(engines, rendererName)
+        ? engines[rendererName]
+        : undefined,
   };
 }
 

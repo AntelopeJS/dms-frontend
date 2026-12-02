@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { sleep } from "./proxy-satellite.mjs";
+import { sleep, within } from "./proxy-satellite.mjs";
 
 const READY_TIMEOUT_MS = 240_000;
 const STOP_TIMEOUT_MS = 15_000;
@@ -76,7 +76,7 @@ export async function startDev(ctx, extra = {}, shell = "", cwd = ctx.state.runP
     async stop() {
       if (child.exitCode === null) {
         child.kill("SIGTERM");
-        await Promise.race([exited, sleep(STOP_TIMEOUT_MS)]);
+        await within(exited, STOP_TIMEOUT_MS, undefined);
         if (child.exitCode === null) child.kill("SIGKILL");
       }
     },

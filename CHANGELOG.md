@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.11.17
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.16...v0.11.17)
+
+### 🚀 Enhancements
+
+- **verify-source:** Type-check project files given with --include ([#434](https://github.com/AntelopeJS/dms-frontend/pull/434))
+
+### 🩹 Fixes
+
+- **lint:** Guard inherited-key lookups on process.env and engines ([#433](https://github.com/AntelopeJS/dms-frontend/pull/433))
+- **verify-source:** Type-check included files in a program of their own ([#436](https://github.com/AntelopeJS/dms-frontend/pull/436))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.16
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.15...v0.11.16)

@@ -50,7 +50,7 @@ function installedDms(ctx) {
  * @param {Record<string, string | undefined>} [env] More variables
  * @returns {Promise<import("./cli-run.mjs").CliResult & { tmp: string }>} The run and the temporary directory it used
  */
-async function verify(ctx, cwd, args, env = {}) {
+export async function verify(ctx, cwd, args, env = {}) {
   const tmp = scratch(ctx, `tmp-${ctx.steps.length}-${Math.random().toString(16).slice(2, 8)}`);
   const result = await runCli(ctx, ["verify-source", ...args], { cwd, home: ctx.state.home, env: { TMPDIR: tmp, ...env }, timeoutMs: TIMEOUT_MS });
   return { ...result, tmp };

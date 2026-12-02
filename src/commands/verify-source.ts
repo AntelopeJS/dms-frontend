@@ -22,6 +22,14 @@ const VERIFY_SOURCE_EXAMPLES: HelpExample[] = [
       "An unpublished DMS core layer, with a local build of @antelopejs/dms",
     command: "ajs dms verify-source -l . --local-package @antelopejs/dms=..",
   },
+  {
+    description: "Also type-check the project's tests that import the module",
+    command: "ajs dms verify-source --include 'tests/**/*.cjs'",
+  },
+  {
+    description: "Type-check them with the compiler options of their tsconfig",
+    command: "ajs dms verify-source --include-tsconfig tests/tsconfig.json",
+  },
 ];
 
 /**
@@ -50,6 +58,15 @@ export function cmdVerifySource(): Command {
       "--local-package <name=path>",
       "Bind a local package into the generated workspace (repeatable)",
       collectOption,
+    )
+    .option(
+      "--include <glob>",
+      "Files of this project to add to the type check, a TypeScript include glob relative to the current directory (repeatable)",
+      collectOption,
+    )
+    .option(
+      "--include-tsconfig <path>",
+      "A tsconfig of this project whose compiler options the included files are checked with, and whose files are included without --include",
     )
     .action(async (options: VerifySourceOptions) =>
       (await import("./verify-source-action")).runVerifySource(options),

@@ -252,15 +252,16 @@ void describe("backend redirects", () => {
   const backend = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://backend.local");
     const status = Number(url.searchParams.get("status") ?? 302);
-    const location = {
-      "/api/maps": `${state.thirdPartyUrl}/maps/place?q=1`,
-      "/api/public/hook": `${state.thirdPartyUrl}/maps/place?q=1`,
-      "/api/internal": `${state.backendUrl}/api/target?from=internal#top`,
-      "/api/relative": "target?from=relative",
-      "/api/climbing": `${state.backendUrl}//elsewhere.test/x`,
-      "/api/unproxied": `${state.backendUrl}${UNPROXIED_URL}`,
-      "/api/to-icons": `${state.backendUrl}${url.searchParams.get("to")}`,
-    }[url.pathname];
+    const locations = new Map([
+      ["/api/maps", `${state.thirdPartyUrl}/maps/place?q=1`],
+      ["/api/public/hook", `${state.thirdPartyUrl}/maps/place?q=1`],
+      ["/api/internal", `${state.backendUrl}/api/target?from=internal#top`],
+      ["/api/relative", "target?from=relative"],
+      ["/api/climbing", `${state.backendUrl}//elsewhere.test/x`],
+      ["/api/unproxied", `${state.backendUrl}${UNPROXIED_URL}`],
+      ["/api/to-icons", `${state.backendUrl}${url.searchParams.get("to")}`],
+    ]);
+    const location = locations.get(url.pathname);
     if (location) {
       response.writeHead(status, { location, "set-cookie": BACKEND_COOKIE });
       response.end();

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { VERBOSE_OUTPUT_HINT } from "../src/child-output";
 import {
   describeTypeCheckErrors,
+  errorsInFiles,
   parseTypeCheckOutput,
 } from "../src/typecheck-output";
 
@@ -120,5 +121,37 @@ void describe("vue-tsc output", () => {
     ]);
     assert.deepEqual(report, { errors: [], count: 0 });
     assert.equal(describeTypeCheckErrors(report, RERUN), undefined);
+  });
+
+  void it("keeps the errors of the listed files, counted again, and none of the files they import", () => {
+    const report = errorsInFiles(
+      parseTypeCheckOutput(THREE_ERRORS),
+      new Set(["./frontend-vue/app/pages/index.vue"]),
+    );
+    assert.deepEqual(
+      report.errors.map((error) => error.location),
+      [
+        "./frontend-vue/app/pages/index.vue:3:7",
+        "./frontend-vue/app/pages/index.vue:9:1",
+      ],
+    );
+    assert.equal(report.count, 2);
+  });
+
+  void it("keeps a syntax error of an imported file when the listed files have none, since it hides their type errors", () => {
+    const output = parseTypeCheckOutput([
+      "./lib/helper.js:3:1 - error TS1005: ',' expected.",
+      "",
+      "./lib/other.ts:1:7 - error TS2322: Type 'number' is not assignable to type 'string'.",
+      "",
+    ]);
+    const locations = (files: string[]) =>
+      errorsInFiles(output, new Set(files)).errors.map(
+        (error) => error.location,
+      );
+    assert.deepEqual(locations(["./tests/a.test.cjs"]), [
+      "./lib/helper.js:3:1",
+    ]);
+    assert.deepEqual(locations(["./lib/other.ts"]), ["./lib/other.ts:1:7"]);
   });
 });

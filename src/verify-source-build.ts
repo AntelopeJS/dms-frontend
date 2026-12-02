@@ -1,5 +1,5 @@
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   CliError,
   getProcessTasks,
@@ -8,14 +8,22 @@ import {
 } from "@antelopejs/core/cli";
 import { describeChildFailure, type PathMapper } from "./child-output";
 import { BUILD_STEPS, buildStepFailure } from "./commands/build-action";
-import { runFramedCommand, runWorkspacePnpm } from "./common";
+import {
+  type FramedCommandResult,
+  runFramedCommand,
+  runWorkspacePnpm,
+} from "./common";
+import { toPosixPath } from "./fs-sync";
 import { isTextList } from "./internal/text-list";
 import { isPlainObject } from "./internal/plain-object";
 import {
   describeTypeCheckErrors,
+  errorsInFiles,
   parseTypeCheckOutput,
 } from "./typecheck-output";
+import { listTsconfigFiles } from "./tsconfig-files";
 import { VERIFY_SOURCE_COMMAND } from "./verify-source-result";
+import type { IncludedFiles } from "./verify-source-sources";
 import { reportViteWarnings, ViteWarnings } from "./vite-output";
 
 export interface VerificationContext {
@@ -73,6 +81,77 @@ export async function generateTypeDeclarations(
 const AUTO_IMPORTS_DECLARATIONS = "auto-imports.d.ts";
 const AUTO_IMPORTS_SNAPSHOT = "auto-imports.verify.d.ts";
 const TYPECHECK_CONFIG = "tsconfig.verify.json";
+
+const INCLUDED_FILES_CONFIG = "tsconfig.include.json";
+const WORKSPACE_CONFIG = "./tsconfig.json";
+const WORKSPACE_PATHS = "./frontend-paths.generated.json";
+/**
+ * The global declarations and auto-imports the included files are read with:
+ * files of their program, but the workspace's, not theirs.
+ */
+const INCLUDED_FILES_DECLARATIONS = ["globals.d.ts", AUTO_IMPORTS_SNAPSHOT];
+
+/**
+ * The compiler options of the included files without a project tsconfig:
+ * those of the workspace, reading and checking JavaScript, such as CommonJS
+ * tests that `require` the module, with the Node.js types.
+ */
+function workspaceOptionsForJavaScript(workspace: string) {
+  const config: unknown = JSON.parse(
+    readFileSync(join(workspace, "tsconfig.json"), "utf8"),
+  );
+  const options = isPlainObject(config) ? config.compilerOptions : undefined;
+  const types =
+    isPlainObject(options) && isTextList(options.types) ? options.types : [];
+  return { allowJs: true, checkJs: true, types: [...types, "node"] };
+}
+
+/** The tsconfig `writeIncludedFilesConfig` writes. */
+interface IncludedFilesConfig {
+  extends: string[];
+  compilerOptions: object;
+  files: string[];
+  include: string[];
+}
+
+/**
+ * Writes the tsconfig of the program that type-checks `included`, apart from
+ * the modules: a test that stubs an auto-import (`globalThis.useI18n = …`)
+ * declares that global in the program it belongs to.
+ *
+ * The program has the compiler options of the project tsconfig, or those of
+ * the workspace for JavaScript, with the workspace's path aliases, global
+ * declarations and auto-imports. It emits nothing, so the options that place
+ * or keep output (`rootDir`, `composite`, `incremental`) are reset.
+ * Without globs, its files are those the project tsconfig includes, listed
+ * one by one, since its `files` give way to the workspace declarations.
+ */
+export async function writeIncludedFilesConfig(
+  workspace: string,
+  included: IncludedFiles,
+): Promise<void> {
+  const checkOnly = {
+    noEmit: true,
+    rootDir: null,
+    composite: false,
+    incremental: false,
+  };
+  const config: IncludedFilesConfig = {
+    extends: [included.tsconfig ?? WORKSPACE_CONFIG, WORKSPACE_PATHS],
+    compilerOptions: included.tsconfig
+      ? checkOnly
+      : { ...workspaceOptionsForJavaScript(workspace), ...checkOnly },
+    files: INCLUDED_FILES_DECLARATIONS,
+    include:
+      included.globs.length > 0 || !included.tsconfig
+        ? included.globs
+        : await listTsconfigFiles(workspace, included.tsconfig),
+  };
+  writeFileSync(
+    join(workspace, INCLUDED_FILES_CONFIG),
+    `${JSON.stringify(config, null, 2)}\n`,
+  );
+}
 
 /**
  * The client and SSR builds rewrite auto-imports.d.ts while the type check
@@ -154,21 +233,19 @@ async function buildBundle(
  */
 export async function buildAndTypeCheck(
   context: VerificationContext,
+  checksIncludedFiles: boolean,
 ): Promise<void> {
   const stepWarnings = VERIFY_BUILD_STEPS.map(() => new ViteWarnings());
-  const builds = async (): Promise<PromiseSettledResult<void>[]> => {
-    const settled: PromiseSettledResult<void>[] = [];
-    for (const [index, step] of VERIFY_BUILD_STEPS.entries()) {
-      const [outcome] = await Promise.allSettled([
-        buildBundle(context, step, stepWarnings[index]),
-      ]);
-      settled.push(outcome);
-    }
-    return settled;
-  };
+  const programs = checksIncludedFiles
+    ? [MODULES_PROGRAM, INCLUDED_FILES_PROGRAM]
+    : [MODULES_PROGRAM];
   const [bundles, typeChecked] = await Promise.all([
-    builds(),
-    Promise.allSettled([typeCheck(context)]),
+    settleInOrder(
+      VERIFY_BUILD_STEPS.map(
+        (step, index) => () => buildBundle(context, step, stepWarnings[index]),
+      ),
+    ),
+    settleInOrder(programs.map((program) => () => typeCheck(context, program))),
   ]);
   const outcomes = [...bundles, ...typeChecked];
   for (const warnings of stepWarnings)
@@ -178,38 +255,122 @@ export async function buildAndTypeCheck(
   reportViteWarnings(context.warnings, context.isVerbose, getProcessUi());
 }
 
-async function typeCheck(context: VerificationContext): Promise<void> {
-  const typecheckArguments = [
-    "--import",
-    "./typecheck-loader.mjs",
-    "./node_modules/vue-tsc/bin/vue-tsc.js",
-    "--project",
-    TYPECHECK_CONFIG,
-    "--noEmit",
-    "--pretty",
-  ];
+/** Runs `steps` one after another, each to its end whatever the others did. */
+async function settleInOrder(
+  steps: (() => Promise<void>)[],
+): Promise<PromiseSettledResult<void>[]> {
+  const settled: PromiseSettledResult<void>[] = [];
+  for (const step of steps)
+    settled.push(...(await Promise.allSettled([step()])));
+  return settled;
+}
+
+/** A program the type check runs in the workspace, and the task it shows. */
+interface TypeCheckProgram {
+  config: string;
+  running: string;
+  done: string;
+  failed: string;
+  /**
+   * Whether only the errors in its own files fail it: a file it imports is
+   * checked by its own program, the modules' or the project's.
+   */
+  ownFilesOnly: boolean;
+}
+
+const MODULES_PROGRAM: TypeCheckProgram = {
+  config: TYPECHECK_CONFIG,
+  running: "Type checking",
+  done: "Type check passed",
+  failed: "Type check failed",
+  ownFilesOnly: false,
+};
+
+const INCLUDED_FILES_PROGRAM: TypeCheckProgram = {
+  config: INCLUDED_FILES_CONFIG,
+  running: "Type checking the included files",
+  done: "Included files type check passed",
+  failed: "Included files type check failed",
+  ownFilesOnly: true,
+};
+
+/** Runs `vue-tsc` in the workspace, with every line of its output read. */
+function runVueTsc(
+  context: VerificationContext,
+  args: string[],
+  onLine: (line: string) => void,
+): Promise<FramedCommandResult> {
+  return runFramedCommand(
+    process.execPath,
+    [
+      "--import",
+      "./typecheck-loader.mjs",
+      "./node_modules/vue-tsc/bin/vue-tsc.js",
+      ...args,
+    ],
+    {
+      name: "vue-tsc",
+      cwd: context.workspace,
+      mapLine: context.mapLine,
+      onLine,
+    },
+  );
+}
+
+/**
+ * The files `program` checks for the project, without those they import nor
+ * the workspace declarations it adds, each as the path `vue-tsc` prints for
+ * it, relative to the workspace, then mapped.
+ */
+async function readProgramFiles(
+  context: VerificationContext,
+  program: TypeCheckProgram,
+): Promise<ReadonlySet<string>> {
+  const files = await listTsconfigFiles(context.workspace, program.config);
+  const shown = files
+    .map((file) => toPosixPath(relative(context.workspace, file)))
+    .filter((file) => !INCLUDED_FILES_DECLARATIONS.includes(file));
+  if (shown.length === 0)
+    throw new CliError({
+      title: "--include and --include-tsconfig select no file to type-check",
+      fixes: [
+        "Pass --include a glob that matches files of the project, or --include-tsconfig a tsconfig that includes some",
+      ],
+    });
+  return new Set(shown.map((file) => context.mapLine(file)));
+}
+
+async function typeCheck(
+  context: VerificationContext,
+  program: TypeCheckProgram,
+): Promise<void> {
   await getProcessTasks().run(
-    "Type checking",
+    program.running,
     async (task) => {
-      const result = await runFramedCommand(
-        process.execPath,
-        typecheckArguments,
-        {
-          name: "vue-tsc",
-          cwd: context.workspace,
-          mapLine: context.mapLine,
-        },
+      const files = program.ownFilesOnly
+        ? await readProgramFiles(context, program)
+        : undefined;
+      const lines: string[] = [];
+      const result = await runVueTsc(
+        context,
+        ["--project", program.config, "--noEmit", "--pretty"],
+        (line) => lines.push(line),
       );
       if (result.code === 0) return;
-      const report = parseTypeCheckOutput(result.lines);
+      const parsed = parseTypeCheckOutput(lines);
+      const report =
+        files && parsed.errors.length > 0
+          ? errorsInFiles(parsed, files)
+          : parsed;
+      if (report.count === 0 && parsed.errors.length > 0) return;
       const count = report.count > 0 ? [pluralize(report.count, "error")] : [];
       task.fail(
-        ["Type check failed", ...count].join(getProcessUi().symbols.separator),
+        [program.failed, ...count].join(getProcessUi().symbols.separator),
       );
       throw new CliError(
         describeTypeCheckErrors(report, VERIFY_SOURCE_COMMAND) ??
           describeChildFailure({
-            title: "Type check failed",
+            title: program.failed,
             command: "vue-tsc --noEmit",
             code: result.code,
             lines: result.lines,
@@ -217,6 +378,6 @@ async function typeCheck(context: VerificationContext): Promise<void> {
           }),
       );
     },
-    { done: "Type check passed" },
+    { done: program.done },
   );
 }

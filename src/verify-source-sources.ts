@@ -60,14 +60,20 @@ function malformedVariable(variable: string, expected: string): UsageError {
   });
 }
 
+function readVariable(variable: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(process.env, variable)
+    ? process.env[variable]
+    : undefined;
+}
+
 function readTextList(variable: string): string[] {
-  const value: unknown = JSON.parse(process.env[variable] ?? "[]");
+  const value: unknown = JSON.parse(readVariable(variable) ?? "[]");
   if (Array.isArray(value) && value.every(isText)) return value;
   throw malformedVariable(variable, "a JSON list of paths");
 }
 
 function readTextRecord(variable: string): Record<string, string> {
-  const value: unknown = JSON.parse(process.env[variable] ?? "{}");
+  const value: unknown = JSON.parse(readVariable(variable) ?? "{}");
   if (isPlainObject(value)) {
     const entries = Object.entries(value);
     if (entries.every((entry): entry is [string, string] => isText(entry[1]))) {
@@ -85,6 +91,27 @@ export function readSourceOptions(): SourceOptions {
     moduleSources: readTextList("DMS_MODULE_SOURCES"),
     localPackages: readTextRecord("DMS_LOCAL_PACKAGES"),
   };
+}
+
+/**
+ * Files of the project that `verify-source` type-checks in a program of their
+ * own, with the modules' generated types and auto-imports.
+ */
+export interface IncludedFiles {
+  /** Absolute TypeScript include globs; empty to take those of `tsconfig`. */
+  globs: string[];
+  /** The absolute path of the project tsconfig they are checked with. */
+  tsconfig?: string;
+}
+
+/**
+ * The files `--include` and `--include-tsconfig` add, as `ajs dms
+ * verify-source` starts the runner with them, or undefined when it adds none.
+ */
+export function readIncludedFiles(): IncludedFiles | undefined {
+  const globs = readTextList("DMS_TYPECHECK_INCLUDES");
+  const tsconfig = readVariable("DMS_TYPECHECK_TSCONFIG") || undefined;
+  return globs.length > 0 || tsconfig ? { globs, tsconfig } : undefined;
 }
 
 /** The text fields of a package.json that verify-source reads; any other value of them reads as absent. */

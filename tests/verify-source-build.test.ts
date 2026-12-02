@@ -40,13 +40,16 @@ function workspaceBuildingWithVite84(): string {
 void describe("The source verification's build steps", () => {
   void it("build the client and the SSR bundle of one project without Vite's command lock refusing the second", async () => {
     await assert.doesNotReject(
-      buildAndTypeCheck({
-        workspace: workspaceBuildingWithVite84(),
-        env: process.env,
-        mapLine: (line) => line,
-        warnings: new ViteWarnings(),
-        isVerbose: true,
-      }),
+      buildAndTypeCheck(
+        {
+          workspace: workspaceBuildingWithVite84(),
+          env: process.env,
+          mapLine: (line) => line,
+          warnings: new ViteWarnings(),
+          isVerbose: true,
+        },
+        false,
+      ),
     );
   });
 });
