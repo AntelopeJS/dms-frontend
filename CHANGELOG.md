@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.11.18
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.17...v0.11.18)
+
+### 🚀 Enhancements
+
+- Promote work/2026-11-29-mockups-register-modules-catalog-custom-3449c325 to main ([#435](https://github.com/AntelopeJS/dms-frontend/pull/435))
+
+### 🩹 Fixes
+
+- **proxy:** Lift fetch's 300 s silence timeout on proxied streams ([#437](https://github.com/AntelopeJS/dms-frontend/pull/437))
+- **templates:** Declare defineDmsAppConfig once and mark editor-only tsconfigs ([#438](https://github.com/AntelopeJS/dms-frontend/pull/438))
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#440](https://github.com/AntelopeJS/dms-frontend/pull/440))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.17
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.16...v0.11.17)
