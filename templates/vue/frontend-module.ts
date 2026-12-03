@@ -43,6 +43,7 @@ export type {
   DmsAppContext,
   DmsLocale,
   DmsI18n,
+  DmsSetLocaleOptions,
   DmsPluginSetup,
   DmsMiddlewareRegistrationOptions,
   DmsPluginRegistrationOptions,

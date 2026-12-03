@@ -1,3 +1,4 @@
+import { Agent } from "undici";
 import { backendHeaders } from "./backend-request.mjs";
 import { PLAIN_ANSWER_HEADERS, relayAnswer } from "./proxy-compression.mjs";
 import { sendWithinLimit } from "./proxy-transfers.mjs";
@@ -5,6 +6,13 @@ import { proxyAccess, refuseCrossOrigin } from "./public-endpoints.mjs";
 import { backendUrl } from "./request-target.mjs";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Fetch cuts a response that stays silent for 300 s (its default header and
+ * body timeouts), which ended every quiet event stream. A proxied request
+ * ends when the client leaves or the backend closes it.
+ */
+const BACKEND_DISPATCHER = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
 /**
  * A backend that budgets by declared size counts a body without its
@@ -53,6 +61,7 @@ export async function proxy(request, response, backendProxy, isProxiedPath) {
   response.once("close", () => abandoned.abort());
   /** @type {RequestInit} */
   const init = {
+    dispatcher: BACKEND_DISPATCHER,
     signal: abandoned.signal,
     method: request.method,
     headers: {

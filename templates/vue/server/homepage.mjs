@@ -39,7 +39,9 @@ const OPTIONS = publicOptionsOf(REGISTRY);
 export const HOMEPAGE =
   REGISTRY.modules
     .map((module) => {
-      const options = OPTIONS[module.id];
+      const options = Object.hasOwn(OPTIONS, module.id)
+        ? OPTIONS[module.id]
+        : undefined;
       return isRecord(options) ? findHomepage(options) : undefined;
     })
     .find(Boolean) ?? "/";
