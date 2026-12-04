@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import { acceptedCodings } from "./content.mjs";
+import { SAME_ORIGIN_FRAMING } from "./inertia.mjs";
 
 /**
  * What a build or a module's `public/` directory may hold. A type missing
@@ -127,6 +128,7 @@ export function serveStaticFile(file, request, response, { immutable }) {
   /** @type {import("node:http").OutgoingHttpHeaders} */
   const headers = {
     "cache-control": immutable ? IMMUTABLE_CACHE : REVALIDATED_CACHE,
+    "content-security-policy": SAME_ORIGIN_FRAMING,
     etag: tag,
     "last-modified": stats.mtime.toUTCString(),
     vary: "Accept-Encoding",
