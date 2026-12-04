@@ -46,6 +46,23 @@ function isSeconds(value) {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0;
 }
 
+/**
+ * Whether a policy holds a `frame-ancestors` directive. A rule's policy
+ * replaces the default `frame-ancestors 'self'`, so one without it would let
+ * any site frame the page.
+ *
+ * @param {string} policy
+ */
+function hasFrameAncestors(policy) {
+  return policy.split(/[;,]/).some(
+    (directive) =>
+      directive
+        .replace(/^[ \t]+/, "")
+        .split(/[ \t]+/)[0]
+        .toLowerCase() === "frame-ancestors",
+  );
+}
+
 /** @param {unknown} headers */
 function headersRejection(headers) {
   if (headers === undefined) return undefined;
@@ -61,6 +78,8 @@ function headersRejection(headers) {
       return `"${name}" is not a header with a text value`;
     if (RESERVED_HEADERS.has(lower))
       return `the server sets "${name}" itself (use cache for cache-control)`;
+    if (lower === "content-security-policy" && !hasFrameAncestors(value))
+      return `"${name}" has no frame-ancestors directive, which would let any site frame the page`;
   }
   return undefined;
 }
@@ -99,9 +118,20 @@ export function ruleRejection(pattern, rule) {
 }
 
 /**
- * The rules that apply to `pathname`, merged from the least to the most
- * specific pattern: a more specific rule overrides `ssr`, `cache` and each
- * header it sets.
+ * The page `pathname` names: slashes at its start collapse to one and
+ * trailing slashes go, so `//x/` is the page `/x`.
+ *
+ * @param {string} pathname
+ */
+function pagePath(pathname) {
+  return `/${pathname.replace(/^\/+|\/+$/g, "")}`;
+}
+
+/**
+ * The rules that apply to the page `pathname` names, merged from the least to
+ * the most specific pattern: a more specific rule overrides `ssr`, `cache` and
+ * each header it sets, whatever the case of the header's name. Header names
+ * come out in lower case.
  *
  * @param {readonly ResolvedRouteRule[]} rules The resolved rules, `{ pattern, rule }` each
  * @param {string} pathname The page's path
@@ -110,15 +140,17 @@ export function ruleRejection(pattern, rule) {
 export function routeRuleFor(rules, pathname) {
   /** @type {MergedRouteRule} */
   const merged = { headers: {} };
+  const page = pagePath(pathname);
   const matching = rules
-    .filter(({ pattern }) => pattern.test(pathname))
+    .filter(({ pattern }) => pattern.test(page))
     .sort(
       (left, right) => left.pattern.specificity - right.pattern.specificity,
     );
   for (const { rule } of matching) {
     if (rule.ssr !== undefined) merged.ssr = rule.ssr;
     if (rule.cache !== undefined) merged.cache = rule.cache;
-    Object.assign(merged.headers, rule.headers);
+    for (const [name, value] of Object.entries(rule.headers ?? {}))
+      merged.headers[name.toLowerCase()] = value;
   }
   return merged;
 }

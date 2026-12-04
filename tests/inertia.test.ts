@@ -36,6 +36,7 @@ function registerPageTests(): void {
     const runtime = await server;
     assert.deepEqual(runtime.inertiaHeaders(), {
       "cache-control": "private, no-cache",
+      "content-security-policy": "frame-ancestors 'self'",
       "content-type": "application/json",
       "x-inertia": "true",
       vary: "X-Inertia",
@@ -79,6 +80,7 @@ function registerPageTests(): void {
     }
     assert.deepEqual(runtime.htmlHeaders(), {
       "cache-control": "private, no-cache",
+      "content-security-policy": "frame-ancestors 'self'",
       "content-type": "text/html",
       vary: "X-Inertia",
     });
