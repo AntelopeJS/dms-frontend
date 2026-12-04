@@ -42,6 +42,7 @@ import {
   hydrateDmsPageProps,
   hydrateDmsSharedProps,
   installDmsPlugins,
+  keepDmsRouterOnSite,
   keepSharedOverHistory,
   preloadDmsPage,
   preloadPrefetchedDmsPages,
@@ -497,7 +498,8 @@ function completeAssetsOnFirstVisit(
  * What only the browser does once the app is set up: it follows a translation
  * changed in a layer during development without a reload (a server render
  * imports the new catalogs instead), tells the visitor of a visit that never
- * reached the server, and preloads the pages the browser prefetched.
+ * reached the server, keeps the router on this site, and preloads the pages
+ * the browser prefetched.
  */
 function startBrowserFeatures(
   app: App,
@@ -506,6 +508,7 @@ function startBrowserFeatures(
   syncLocaleMessages(i18n);
   const toast = app.runWithContext(() => useToast());
   showNetworkErrors(toast.add, i18n);
+  keepDmsRouterOnSite();
   preloadPrefetchedDmsPages();
   app.runWithContext(keepSharedOverHistory);
 }

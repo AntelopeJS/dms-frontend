@@ -1,4 +1,6 @@
-import { relayedLocation } from "./proxy-redirects.mjs";
+import { isOffSite } from "./inertia.mjs";
+import { REDIRECT_STATUSES, relayedLocation } from "./proxy-redirects.mjs";
+import { isString } from "./type-guards.mjs";
 
 /**
  * Hop-by-hop headers describe the backend connection, not the client's one.
@@ -16,18 +18,45 @@ const HOP_BY_HOP_HEADERS = [
 ];
 
 /**
- * `Accept-Encoding` added to the backend's own `Vary`, once.
+ * `header` added to the backend's own `Vary`, once.
  *
- * @param {string | undefined} vary
+ * @param {string | number | string[] | undefined} vary
+ * @param {string} header
  */
-function varyWithEncoding(vary) {
-  const names = (vary ?? "")
+function varyWith(vary, header) {
+  const names = [vary ?? []]
+    .flat()
+    .join(",")
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
-  if (names.some((name) => name === "*" || /^accept-encoding$/i.test(name)))
+  const wanted = header.toLowerCase();
+  if (names.some((name) => name === "*" || name.toLowerCase() === wanted))
     return names.join(", ");
-  return [...names, "Accept-Encoding"].join(", ");
+  return [...names, header].join(", ");
+}
+
+/**
+ * The status a relayed answer goes out with, its headers already set on
+ * `response`. The router follows a redirect with its own request, which would
+ * ask another site for a page and draw its answer: a router visit redirected
+ * off the site gets 409 with `X-Inertia-Location`, which the browser loads.
+ * A redirect varies on the router's header, so no cache hands a document
+ * visit's redirect to the router.
+ *
+ * @param {import("node:http").IncomingMessage} request
+ * @param {import("node:http").ServerResponse} response
+ * @param {number} status
+ * @returns {number}
+ */
+export function routerSafeStatus(request, response, status) {
+  const location = response.getHeader("location");
+  if (!REDIRECT_STATUSES.has(status) || !isString(location)) return status;
+  response.setHeader("vary", varyWith(response.getHeader("vary"), "X-Inertia"));
+  if (!request.headers["x-inertia"] || !isOffSite(location)) return status;
+  response.removeHeader("location");
+  response.setHeader("x-inertia-location", location);
+  return 409;
 }
 
 /**
@@ -69,12 +98,15 @@ export function writeProxyHeaders(
       upstream.url,
       isProxiedPath,
     );
-  if (encoding || varies) headers.vary = varyWithEncoding(headers.vary);
+  if (encoding || varies)
+    headers.vary = varyWith(headers.vary, "Accept-Encoding");
   if (encoding) {
     delete headers["content-length"];
     headers["content-encoding"] = encoding;
     if (headers.etag && !headers.etag.startsWith("W/"))
       headers.etag = `W/${headers.etag}`;
   }
-  response.writeHead(upstream.status, headers);
+  for (const [name, value] of Object.entries(headers))
+    response.setHeader(name, value);
+  response.writeHead(routerSafeStatus(response.req, response, upstream.status));
 }
