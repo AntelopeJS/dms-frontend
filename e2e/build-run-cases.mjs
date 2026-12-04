@@ -25,7 +25,7 @@ export const journeys = [
       for (const value of values) {
         results.push(await runCli(ctx, ["build", "--workspace", join(cwd, `ws-${value}`)], { cwd, env: { DMS_ENTRY_WEIGHT_WARNING: value } }));
       }
-      const fix = "  → Set DMS_ENTRY_WEIGHT_WARNING=50, or 0 to turn the warning off\n";
+      const fix = "  → Set DMS_ENTRY_WEIGHT_WARNING=60, or 0 to turn the warning off\n";
       const checks = values.map((value, index) =>
         ctx.equal(`${JSON.stringify(value)}: exit 1 before any header or workspace`, [results[index].code, results[index].stderr, existsSync(join(cwd, `ws-${value}`))], [1, `✖ DMS_ENTRY_WEIGHT_WARNING is not a size\n  It is ${JSON.stringify(value)}; it takes a number of KB of Brotli.\n${fix}`, false]),
       );
@@ -60,7 +60,7 @@ export const journeys = [
   },
   {
     id: "build-entry-weight-default",
-    title: "with no threshold set, a module that adds more than 50 KB of Brotli to the client entry is warned about and one that adds less is not",
+    title: "with no threshold set, a module that adds more than 60 KB of Brotli to the client entry is warned about and one that adds less is not",
     entryPoint: "ajs dms build --project <project> without DMS_ENTRY_WEIGHT_WARNING, for a module that adds about 70 KB and one that adds about 25 KB",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
@@ -92,7 +92,7 @@ export default fixture;
       observe(ctx, "default threshold", { heavy: heavy.run, light: light.run }, [
         ctx.equal("both builds succeed", [heavy.run.code, light.run.code], [0, 0]),
         ctx.holds("the 70 KB module is warned about, with its size", warned(heavy.lines).length === 1 && /^▲ fx-frontend adds ([5-9]\d) KB Brotli to the client entry$/.test(warned(heavy.lines)[0]), warned(heavy.lines).join("\n")),
-        ctx.holds("and the threshold is named as 50 KB", heavy.lines.includes("  The threshold is 50 KB (DMS_ENTRY_WEIGHT_WARNING, in KB; 0 turns the warning off)"), heavy.run.stderr.slice(-600)),
+        ctx.holds("and the threshold is named as 60 KB", heavy.lines.includes("  The threshold is 60 KB (DMS_ENTRY_WEIGHT_WARNING, in KB; 0 turns the warning off)"), heavy.run.stderr.slice(-600)),
         ctx.equal("the 25 KB module is not", warned(light.lines), []),
       ]);
     },

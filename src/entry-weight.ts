@@ -11,10 +11,10 @@ export const ENTRY_WEIGHT_VARIABLE = "DMS_ENTRY_WEIGHT_WARNING";
 
 /**
  * A module that adds more than this to the client entry is reported: a little
- * above the DMS core module's own share, the shell every page renders (43 KB
+ * above the DMS core module's own share, the shell every page renders (50 KB
  * with every module of the organisation loaded).
  */
-export const DEFAULT_ENTRY_WEIGHT_WARNING_KB = 50;
+export const DEFAULT_ENTRY_WEIGHT_WARNING_KB = 60;
 
 /** Written by the client build (`templates/vue/entry-weight.mjs`). */
 const ENTRY_WEIGHT_FILE = join("dist", "client", ".vite", "entry-weight.json");
