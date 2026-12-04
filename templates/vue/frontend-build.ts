@@ -12,6 +12,17 @@ export type DmsVitePluginEntry =
   | undefined
   | readonly DmsVitePluginEntry[];
 
+/** What the function given to `registerVitePlugins` receives. */
+export interface DmsVitePluginContext {
+  /**
+   * The absolute path of the AntelopeJS project the application is built
+   * for: the project `ajs dms build` reads, or the one `ajs dms dev` reads its
+   * modules from. `ajs dms prepare`, `ajs dms prepare-types` and
+   * `ajs dms verify-source` give the directory they run in.
+   */
+  readonly projectRoot: string;
+}
+
 /**
  * What a frontend module's `dms.frontend.build.ts` declares about how the
  * application is built from it. Read when Vite starts, by `ajs dms dev` and
@@ -33,11 +44,12 @@ export interface DmsFrontendBuild {
 
   /**
    * Adds Vite plugins to the application's build, for `ajs dms dev`,
-   * `ajs dms build` and the preview alike, and to the bundle of each web worker
-   * it starts with `new Worker(new URL(...))`.
+   * `ajs dms build` and the preview alike, to the e-mail bundle, and to the
+   * bundle of each web worker it starts with `new Worker(new URL(...))`.
    *
-   * `create` runs in the build process each time Vite loads its configuration
-   * and once more for each worker bundle, and returns real Vite plugin objects (an array, each with a `name`; false,
+   * `create` runs in the build process each time Vite loads a configuration,
+   * the application's or the e-mail bundle's, and once more for each worker
+   * bundle. It receives the project root, and returns real Vite plugin objects (an array, each with a `name`; false,
    * null and undefined entries are skipped and nested arrays flattened, as in a
    * Vite configuration) or nothing. It is synchronous: a Promise is refused,
    * because the configuration is built synchronously. The plugins come after
@@ -47,7 +59,9 @@ export interface DmsFrontendBuild {
    * returns included), fails Vite with a message that names the module.
    */
   registerVitePlugins(
-    create: () => readonly DmsVitePluginEntry[] | undefined,
+    create: (
+      context: DmsVitePluginContext,
+    ) => readonly DmsVitePluginEntry[] | undefined,
   ): void;
 }
 

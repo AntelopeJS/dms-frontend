@@ -325,7 +325,7 @@ void describe("runInputs", () => {
 });
 
 void describe("writeRelocatedTypes", () => {
-  void it("removes the files that name the copies by their absolute path, and writes none that names the output", () => {
+  void it("removes the files that name the copies or the project by their absolute path, and writes none that names the output", () => {
     const project = directory();
     const source = join(project, "shop");
     const out = join(project, ".dms-types");
@@ -345,6 +345,7 @@ void describe("writeRelocatedTypes", () => {
       "package.json": JSON.stringify({ name: "workspace", dependencies: {} }),
       "auto-imports.d.ts": "export {};\n",
       "generated-frontend-modules.json": JSON.stringify({ root: copy }),
+      "generated-project.json": JSON.stringify({ root: project }),
       "sfc-global-types.generated.d.ts": `declare type Row = import(${JSON.stringify(copy)}).Row;\n`,
       [join("frontend-modules", "shop", "package.json")]: JSON.stringify({
         name: "shop",
@@ -355,6 +356,7 @@ void describe("writeRelocatedTypes", () => {
     writeRelocatedTypes(out, [{ path: source, packageName: "shop" }])(project);
     const written = listTree(out).filter((file) => /\.(json|ts)$/.test(file));
     assert.ok(!written.includes("generated-frontend-modules.json"));
+    assert.ok(!written.includes("generated-project.json"));
     assert.ok(!written.includes("sfc-global-types.generated.d.ts"));
     assert.deepEqual(
       written.filter((file) => readText(join(out, file)).includes(project)),

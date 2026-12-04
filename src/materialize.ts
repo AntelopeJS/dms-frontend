@@ -17,6 +17,7 @@ import {
   FRONTEND_BUILD_ENTRY,
   PUBLIC_ENDPOINTS_FILE,
   LAYERS_SUBDIR,
+  PROJECT_ROOT_FILE,
   SERVER_OPTIONS_FILE,
   TAILWIND_SOURCE_GLOB,
   TEMPLATE_FILES,
@@ -390,6 +391,20 @@ function writeServerOptions(
   write(
     join(workspaceDir, SERVER_OPTIONS_FILE),
     `${JSON.stringify({ modules, environment: MANIFEST_SECRET_ENV }, null, 2)}\n`,
+  );
+}
+
+/**
+ * Record the project the workspace is set up for: the generated Vite configs
+ * give its absolute path to each module's Vite plugin factory.
+ */
+export function writeProjectRoot(
+  workspaceDir: string,
+  projectDir: string,
+): void {
+  writeShareableFile(
+    join(workspaceDir, PROJECT_ROOT_FILE),
+    `${JSON.stringify({ root: resolve(projectDir) }, null, 2)}\n`,
   );
 }
 

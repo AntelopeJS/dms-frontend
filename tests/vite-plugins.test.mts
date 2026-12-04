@@ -13,12 +13,17 @@ import {
   copyStaticTemplates,
   materializeLayers,
   writeFrontendModuleRegistry,
+  writeProjectRoot,
 } from "../src/materialize";
 import {
   defineDmsFrontendBuild,
   type DmsFrontendBuild,
+  type DmsVitePluginContext,
 } from "../templates/vue/frontend-build";
-import { vitePlugins } from "../templates/vue/frontend-build-loader";
+import {
+  vitePluginContext,
+  vitePlugins,
+} from "../templates/vue/frontend-build-loader";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { isFunction } from "./helpers/guards";
 
@@ -28,6 +33,8 @@ const MODULES = [
   { id: "billing", name: "@acme/billing-frontend" },
   { id: "crm" },
 ];
+
+const CONTEXT: DmsVitePluginContext = { projectRoot: resolve("acme-shop") };
 
 function declaring(...factories: Registered[]) {
   return defineDmsFrontendBuild((declared) => {
@@ -39,6 +46,7 @@ function pluginsOf(...setups: ReturnType<typeof declaring>[]): Plugin[] {
   return vitePlugins(
     MODULES,
     setups.map((setup, index) => ({ id: MODULES[index].id, setup })),
+    CONTEXT,
   );
 }
 
@@ -342,6 +350,21 @@ void describe("The Vite plugins a module registers", () => {
     assert.notEqual(plugins[0], original);
   });
 
+  void it("receive the project root, each factory of each module", () => {
+    const received: DmsVitePluginContext[] = [];
+    const remember = (context: DmsVitePluginContext) => {
+      received.push(context);
+      return [recording(`plugin-${received.length}`, [])];
+    };
+
+    pluginsOf(declaring(remember, remember), declaring(remember));
+
+    assert.deepEqual(
+      received.map(({ projectRoot }) => projectRoot),
+      [CONTEXT.projectRoot, CONTEXT.projectRoot, CONTEXT.projectRoot],
+    );
+  });
+
   void it("add nothing for a module without the hook, or whose factory returns nothing", () => {
     const none = defineDmsFrontendBuild((declared) => {
       declared.registerAutoImports(["app/composables"]);
@@ -418,8 +441,9 @@ void describe("The error a module's plugin hook throws", () => {
 void describe("The Vite plugins of a module laid out in the workspace", () => {
   const PROBE = "__dmsVitePluginsProbe";
 
-  void it("reach the config Vite loads, through the generated declarations", async () => {
+  void it("reach the config Vite loads, through the generated declarations, with the recorded project root", async () => {
     const module = temporaryDirectory("dms-vite-plugins-module-");
+    const projectDir = temporaryDirectory("dms-vite-plugins-project-");
     const layers = [
       {
         path: module,
@@ -437,7 +461,7 @@ void describe("The Vite plugins of a module laid out in the workspace", () => {
       [
         'import { defineDmsFrontendBuild } from "#dms/frontend-build";',
         "export default defineDmsFrontendBuild((build) => {",
-        `  build.registerVitePlugins(() => [{ name: "probe", enforce: "pre", resolveId(id: string) { Reflect.get(globalThis, "${PROBE}").push(id); return null; } }]);`,
+        `  build.registerVitePlugins(({ projectRoot }) => { Reflect.get(globalThis, "${PROBE}").push(\`root:\${projectRoot}\`); return [{ name: "probe", enforce: "pre", resolveId(id: string) { Reflect.get(globalThis, "${PROBE}").push(id); return null; } }]; });`,
         "});",
         "",
       ].join("\n"),
@@ -448,13 +472,14 @@ void describe("The Vite plugins of a module laid out in the workspace", () => {
       writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
       writeFrontendModuleRegistry(workspace, layers);
       materializeLayers(workspace, layers);
+      writeProjectRoot(workspace, projectDir);
       writeFileSync(
         join(workspace, "probe.config.ts"),
         [
           'import registry from "./generated-frontend-modules.json";',
-          'import { vitePlugins } from "./frontend-build-loader";',
+          'import { vitePluginContext, vitePlugins } from "./frontend-build-loader";',
           'import { frontendBuilds } from "./frontend-builds.generated";',
-          "export default { plugins: vitePlugins(registry.modules, frontendBuilds) };",
+          "export default { plugins: vitePlugins(registry.modules, frontendBuilds, vitePluginContext(import.meta.dirname)) };",
           "",
         ].join("\n"),
       );
@@ -472,9 +497,41 @@ void describe("The Vite plugins of a module laid out in the workspace", () => {
       await production(project(), loaded.config.plugins);
 
       assert.ok(seen.some((id) => id.endsWith("dep.js")));
+      assert.ok(seen.includes(`root:${projectDir}`), seen.join(", "));
     } finally {
       Reflect.deleteProperty(globalThis, PROBE);
       rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+});
+
+void describe("The project root a workspace gives its modules' plugins", () => {
+  void it("is the absolute path its setup recorded", () => {
+    const workspace = temporaryDirectory("dms-vite-plugins-record-");
+    writeProjectRoot(workspace, "relative-shop");
+
+    assert.deepEqual(vitePluginContext(workspace), {
+      projectRoot: resolve("relative-shop"),
+    });
+  });
+
+  void it("is the current directory in a workspace no setup recorded", () => {
+    const workspace = temporaryDirectory("dms-vite-plugins-unrecorded-");
+
+    assert.deepEqual(vitePluginContext(workspace), {
+      projectRoot: process.cwd(),
+    });
+  });
+
+  void it("refuses a record that names no absolute path", () => {
+    const workspace = temporaryDirectory("dms-vite-plugins-relative-");
+    for (const record of [{ root: "relative-shop" }, { root: 42 }, {}]) {
+      writeFileSync(
+        join(workspace, "generated-project.json"),
+        JSON.stringify(record),
+      );
+
+      assert.throws(() => vitePluginContext(workspace), TypeError);
     }
   });
 });

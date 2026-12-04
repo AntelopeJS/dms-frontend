@@ -3,9 +3,12 @@ import { basename, resolve } from "node:path";
 import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
 import { defineConfig, type LogLevel, normalizePath, type Plugin } from "vite";
+import { vitePluginContext, vitePlugins } from "./frontend-build-loader.ts";
+import { frontendBuilds } from "./frontend-builds.generated.ts";
 
 interface FrontendModuleRegistryEntry {
   id: string;
+  name?: string;
   root: string;
 }
 
@@ -19,6 +22,7 @@ function isRegistryEntry(value: unknown): value is FrontendModuleRegistryEntry {
     value !== null &&
     "id" in value &&
     typeof value.id === "string" &&
+    (!("name" in value) || typeof value.name === "string") &&
     "root" in value &&
     typeof value.root === "string"
   );
@@ -123,6 +127,11 @@ export default defineConfig({
       dts: false,
       imports: [EMAIL_RUNTIME_IMPORTS],
     }),
+    ...vitePlugins(
+      registry.modules,
+      frontendBuilds,
+      vitePluginContext(import.meta.dirname),
+    ),
   ],
   resolve: {
     dedupe: ["vue"],

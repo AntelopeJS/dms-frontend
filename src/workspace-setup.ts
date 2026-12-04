@@ -36,6 +36,7 @@ import {
   copyStaticTemplates,
   materializeLayers,
   writeDmsMainCss,
+  writeProjectRoot,
   writeWorkspacePackageJson,
 } from "./materialize";
 import {
@@ -411,7 +412,9 @@ function workspaceSource(
  * release, copy templates, write the workspace package.json
  * with `workspace:*` deps, materialize each module under
  * `<workspace>/frontend-modules/<safeName>/`, write the generated module
- * registry and dms-main.css, and install deps.
+ * registry and dms-main.css, record the project root the modules' Vite
+ * plugins receive (the current directory when no project is read), and
+ * install deps.
  *
  * `materializeLayers` wipes and recreates `<workspace>/frontend-modules/` from
  * the current module set, and must run before `pnpm install` so pnpm sees the
@@ -433,6 +436,7 @@ export async function setupWorkspace(
   materializeLayers(workspaceDir, layers);
   writeDerivedOutputs(workspaceDir, layers);
   writeDmsMainCss(workspaceDir, layers);
+  writeProjectRoot(workspaceDir, opts.project?.projectDir ?? process.cwd());
 
   const layerPaths = layers.map((layer) => layer.path);
   const shouldInstall =
