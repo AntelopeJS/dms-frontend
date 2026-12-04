@@ -158,6 +158,30 @@ void describe("publishStaging", () => {
     assert.deepEqual(listNames(real).sort(), [TYPES_MARKER, "tsconfig.json"]);
   });
 
+  void it("points the links that name the staged set by its absolute path into out", () => {
+    const root = directory();
+    const outside = directory();
+    const out = join(root, "out");
+    const staging = resetStaging(out);
+    const store = join(staging, "node_modules", ".pnpm", "dep", "node_modules");
+    mkdirSync(join(store, "dep"), { recursive: true });
+    writeFileSync(join(store, "dep", "index.d.ts"), "export {};\n");
+    symlinkSync(
+      join(store, "dep"),
+      join(staging, "node_modules", "dep"),
+      "junction",
+    );
+    symlinkSync(outside, join(staging, "node_modules", "local"), "junction");
+    publishStaging(staging, out);
+    assert.deepEqual(listNames(join(out, "node_modules", "dep")), [
+      "index.d.ts",
+    ]);
+    assert.equal(
+      realpathSync.native(join(out, "node_modules", "local")),
+      outside,
+    );
+  });
+
   void it("replaces an out below a symlinked directory again", () => {
     const real = directory();
     const link = join(directory(), "link");

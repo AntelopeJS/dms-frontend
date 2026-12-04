@@ -4,10 +4,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import * as nativePath from "node:path";
@@ -223,15 +226,58 @@ function stageBeside(staging: string, target: string): string {
   return next;
 }
 
+/** Every symlink and junction below `directory`, without following any. */
+function* linksBelow(directory: string): Generator<string> {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = nativePath.join(directory, entry.name);
+    if (entry.isSymbolicLink()) yield path;
+    else if (entry.isDirectory()) yield* linksBelow(path);
+  }
+}
+
+/**
+ * Points every link below `directory` whose absolute target lies in one of
+ * `written` at the same path below `destination`, where the set is about to
+ * sit. pnpm links `node_modules` by absolute junctions on Windows, which a
+ * rename of the install leaves pointing at the directory it was written in.
+ * Relative links, and absolute ones that lead elsewhere, are kept.
+ */
+function retargetLinks(
+  directory: string,
+  written: string[],
+  destination: string,
+): void {
+  for (const link of linksBelow(directory)) {
+    const target = readlinkSync(link);
+    if (!nativePath.isAbsolute(target)) continue;
+    const root = written.find((path) => isAtOrBelow(path, target));
+    if (root === undefined) continue;
+    const inSet = nativePath.relative(root, target);
+    const isDirectory =
+      statSync(nativePath.join(directory, inSet), {
+        throwIfNoEntry: false,
+      })?.isDirectory() ?? false;
+    unlinkSync(link);
+    symlinkSync(
+      nativePath.join(destination, inSet),
+      link,
+      isDirectory ? "junction" : "file",
+    );
+  }
+}
+
 /**
  * Renames `staging` into the place of `out`, or of the directory `out` links
  * to, so a reader beside the run finds the files of the previous run or those
  * of this one, and never a directory being written. When the new set cannot
- * take its place, the previous one is put back.
+ * take its place, the previous one is put back. The links of the set that
+ * name it by its absolute path lead into `out` before it takes that place.
  */
 export function publishStaging(staging: string, out: string): void {
   const target = realPath(out);
+  const written = [staging, realPath(staging)];
   const ready = stageBeside(staging, target);
+  retargetLinks(ready, written, target);
   const previous = `${target}.previous`;
   removeWrittenSibling(previous);
   if (existsSync(target)) renameSync(target, previous);
