@@ -152,7 +152,7 @@ const CONFIG_VARIABLE = /^p?npm_config_(.+)$/i;
  * store and cache, and the shell scripts run in.
  */
 const MACHINE_SETTING =
-  /registry|auth|token|password|username|email|proxy|ssl|^ca$|^cafile$|^cert$|^key$|userconfig|globalconfig|store_dir|cache_dir|script_shell|^fetch_|^local_address$/i;
+  /registry|auth|token|password|username|email|proxy|ssl|^ca$|^cafile$|^cert$|^key$|userconfig|globalconfig|^store_dir$|^cache_dir$|script_shell|^fetch_|^local_address$/i;
 
 /**
  * `env` without the pnpm and npm settings that say how a project installs.

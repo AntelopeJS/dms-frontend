@@ -41,10 +41,14 @@ void describe("the install of a generated workspace", () => {
       npm_config_shamefully_hoist: "true",
       pnpm_config_node_linker: "hoisted",
       npm_config_manage_package_manager_versions: "",
+      npm_config_virtual_store_dir: "node_modules/.caller",
+      pnpm_config_global_virtual_store_dir: "/caller/links",
     });
     assert.equal(env.has("npm_config_shamefully_hoist"), false);
     assert.equal(env.has("pnpm_config_node_linker"), false);
     assert.equal(env.has("npm_config_manage_package_manager_versions"), false);
+    assert.equal(env.has("npm_config_virtual_store_dir"), false);
+    assert.equal(env.has("pnpm_config_global_virtual_store_dir"), false);
   });
 
   void it("keeps the settings that reach and authenticate to a registry, and the rest of the environment", async () => {
@@ -56,6 +60,7 @@ void describe("the install of a generated workspace", () => {
       NPM_CONFIG_USERCONFIG: "/ci/.npmrc",
       npm_config_https_proxy: "http://proxy.example:3128",
       npm_config_store_dir: "/ci/store",
+      pnpm_config_cache_dir: "/ci/cache",
       DMS_UNRELATED: "kept",
     });
     assert.equal(env.get("npm_config_registry"), "https://registry.example/");
@@ -70,6 +75,7 @@ void describe("the install of a generated workspace", () => {
       "http://proxy.example:3128",
     );
     assert.equal(env.get("npm_config_store_dir"), "/ci/store");
+    assert.equal(env.get("pnpm_config_cache_dir"), "/ci/cache");
     assert.equal(env.get("dms_unrelated"), "kept");
     assert.equal(env.get("npm_config_update_notifier"), "false");
   });
