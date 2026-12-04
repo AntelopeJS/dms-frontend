@@ -142,6 +142,34 @@ const NO_MATURE_VERSION = /\bERR_PNPM_NO_MATURE_MATCHING_VERSION\b/;
  */
 const ANY_RELEASE_AGE = "--config.minimum-release-age=0";
 
+/** A pnpm or npm setting passed through the environment, and its key. */
+const CONFIG_VARIABLE = /^p?npm_config_(.+)$/i;
+
+/**
+ * The settings of the environment that say how this machine reaches and
+ * authenticates to a registry: registries (scoped ones included), auth
+ * tokens and credentials, proxies, TLS, the user and global config files, the
+ * store and cache, and the shell scripts run in.
+ */
+const MACHINE_SETTING =
+  /registry|auth|token|password|username|email|proxy|ssl|^ca$|^cafile$|^cert$|^key$|userconfig|globalconfig|^store_dir$|^cache_dir$|script_shell|^fetch_|^local_address$/i;
+
+/**
+ * `env` without the pnpm and npm settings that say how a project installs.
+ * pnpm exports the settings of the project whose script runs (its `.npmrc`,
+ * e.g. `npm_config_shamefully_hoist=true`) to that script's environment, and
+ * they win over the workspace's `.npmrc`: inherited, they would install the
+ * workspace by the caller's rules instead of its own.
+ */
+function workspaceInstallEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => {
+      const setting = CONFIG_VARIABLE.exec(name)?.[1];
+      return setting === undefined || MACHINE_SETTING.test(setting);
+    }),
+  );
+}
+
 /**
  * Run pnpm install in the workspace directory, as one task whose label follows
  * pnpm's progress. Its output is kept and replayed on failure, or streamed
@@ -150,7 +178,8 @@ const ANY_RELEASE_AGE = "--config.minimum-release-age=0";
  * runs once more without the release age.
  *
  * Disables npm's update notifier: the workspace pins its own pnpm, which a DMS
- * user has no reason to upgrade.
+ * user has no reason to upgrade. Leaves out the install settings of the
+ * caller's environment, so the workspace installs the same from any caller.
  */
 export async function installDeps(
   workspaceDir: string,
@@ -163,7 +192,10 @@ export async function installDeps(
     runWorkspacePnpm([...PNPM_INSTALL_ARGS, ...extraArgs, ...args], {
       name: "pnpm",
       cwd: workspaceDir,
-      env: { ...process.env, npm_config_update_notifier: "false" },
+      env: {
+        ...workspaceInstallEnv(process.env),
+        npm_config_update_notifier: "false",
+      },
       mapLine,
       onLine: (line) => {
         if (progress.read(line)) task.update(progress.label);
