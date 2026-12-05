@@ -116,9 +116,13 @@ export function sanitizedPackageContent(
 }
 
 /**
- * The real folder of the package `name` as the module's source folder
- * resolves it. The source folder is read through its real path: an installed
- * module is a link into pnpm's store, where its dependencies sit beside it.
+ * The real folder of the package `name` in the first of the `node_modules`
+ * folders Node looks it up in from the module's source folder. The source
+ * folder is read through its real path: an installed module is a link into
+ * pnpm's store, where its dependencies sit beside it. The folders are read
+ * on each call, so a package that moved since an earlier call in this process
+ * is found where it is now, and a package whose `exports` leave out
+ * `./package.json` is found too.
  */
 function resolveSourcePackage(
   name: string,
@@ -126,18 +130,17 @@ function resolveSourcePackage(
   sourceRoot: string,
 ): string {
   const source = realpathSync.native(sourceRoot);
-  try {
-    const manifest = createRequire(join(source, "package.json")).resolve(
-      `${name}/package.json`,
-    );
-    return dirname(manifest);
-  } catch {
-    throw new CliError({
-      title: `The module at ${source} depends on ${name}@${spec}, which its folder does not resolve`,
-      reason: `The generated workspace holds no package ${name}, so the module's copy links the ${name}/package.json that Node resolves from the module's folder, and it resolves none.`,
-      fixes: [`Install the dependencies of ${source}, ${name} included`],
-    });
-  }
+  const lookup =
+    createRequire(join(source, "package.json")).resolve.paths(name) ?? [];
+  const folder = lookup
+    .map((dir) => join(dir, name))
+    .find((dir) => existsSync(join(dir, "package.json")));
+  if (folder) return realpathSync.native(folder);
+  throw new CliError({
+    title: `The module at ${source} depends on ${name}@${spec}, which its folder does not resolve`,
+    reason: `The generated workspace holds no package ${name}, so the module's copy links the ${name} found in the node_modules folders Node looks it up in from the module's folder, and none holds it.`,
+    fixes: [`Install the dependencies of ${source}, ${name} included`],
+  });
 }
 
 /**
