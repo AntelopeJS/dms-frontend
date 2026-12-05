@@ -12,12 +12,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, win32 } from "node:path";
+import { dirname, join, win32 } from "node:path";
 import { after, describe, it } from "node:test";
 import { runPrepareTypes } from "../src/commands/prepare-types-action";
 import { UsageError } from "../src/common";
 import { listNames, listTree, readText } from "./helpers/files";
 import { jsonAt, readJson } from "./helpers/json";
+import { projectTypeErrors } from "./helpers/type-check";
 import {
   assertOutsideSources,
   outputProblems,
@@ -43,6 +44,36 @@ function directory(): string {
   );
   roots.push(root);
   return root;
+}
+
+function writeTree(root: string, files: Record<string, string>): void {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+}
+
+/** The files `writeRelocatedTypes` reads from a workspace that holds the copy of each module of `ids`. */
+function workspaceFiles(...ids: string[]) {
+  return {
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { strict: true, skipLibCheck: true },
+      files: ["auto-imports.d.ts"],
+      include: ["frontend-modules/**/*.ts"],
+      exclude: [],
+    }),
+    "frontend-paths.generated.json": JSON.stringify({
+      compilerOptions: { paths: { "@frontend/*": ["./frontend-modules/*"] } },
+    }),
+    "package.json": JSON.stringify({ name: "workspace", dependencies: {} }),
+    "auto-imports.d.ts": "export {};\n",
+    ...Object.fromEntries(
+      ids.map((id) => [
+        `frontend-modules/${id}/package.json`,
+        JSON.stringify({ name: id }),
+      ]),
+    ),
+  };
 }
 
 function titles(out: string, project = directory()): string[] {
@@ -332,27 +363,12 @@ void describe("writeRelocatedTypes", () => {
     const copy = join(out, "frontend-modules", "shop");
     mkdirSync(source, { recursive: true });
     mkdirSync(copy, { recursive: true });
-    const files = {
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: { strict: true },
-        files: ["auto-imports.d.ts"],
-        include: ["frontend-modules/**/*.ts"],
-        exclude: [],
-      }),
-      "frontend-paths.generated.json": JSON.stringify({
-        compilerOptions: { paths: { "@frontend/*": ["./frontend-modules/*"] } },
-      }),
-      "package.json": JSON.stringify({ name: "workspace", dependencies: {} }),
-      "auto-imports.d.ts": "export {};\n",
+    writeTree(out, {
+      ...workspaceFiles("shop"),
       "generated-frontend-modules.json": JSON.stringify({ root: copy }),
       "generated-project.json": JSON.stringify({ root: project }),
       "sfc-global-types.generated.d.ts": `declare type Row = import(${JSON.stringify(copy)}).Row;\n`,
-      [join("frontend-modules", "shop", "package.json")]: JSON.stringify({
-        name: "shop",
-      }),
-    };
-    for (const [file, text] of Object.entries(files))
-      writeFileSync(join(out, file), text);
+    });
     writeRelocatedTypes(out, [{ path: source, packageName: "shop" }])(project);
     const written = listTree(out).filter((file) => /\.(json|ts)$/.test(file));
     assert.ok(!written.includes("generated-frontend-modules.json"));
@@ -370,5 +386,41 @@ void describe("writeRelocatedTypes", () => {
       ),
       ["..", "./vue-declarations"],
     );
+  });
+
+  void it("lets a config that lists its own files and include import the modules declared in app/build/types by each layer, or by a module with no layers", () => {
+    const project = directory();
+    const shop = join(project, "shop");
+    const plain = join(project, "plain");
+    const out = join(project, ".dms-types");
+    const consumer = join(project, "consumer");
+    const declaration = (name: string) =>
+      `declare module "virtual:${name}" {\n  const value: string;\n  export default value;\n}\n`;
+    writeTree(shop, {
+      "layers/brand/app/build/types/virtual-brand.d.ts": declaration("brand"),
+      "layers/design/app/build/types/virtual-design.d.ts":
+        declaration("design"),
+    });
+    writeTree(plain, {
+      "app/build/types/virtual-plain.d.ts": declaration("plain"),
+    });
+    writeTree(out, {
+      ...workspaceFiles("shop", "plain"),
+      "node_modules/vite/client.d.ts": "export {};\n",
+    });
+    writeTree(consumer, {
+      "tsconfig.json": JSON.stringify({
+        extends: "../.dms-types/tsconfig.json",
+        files: ["../.dms-types/types.d.ts"],
+        include: ["index.ts"],
+      }),
+      "index.ts":
+        'import brand from "virtual:brand";\nimport design from "virtual:design";\nimport plain from "virtual:plain";\n\nexport const values: string[] = [brand, design, plain];\n',
+    });
+    writeRelocatedTypes(out, [
+      { path: shop, packageName: "shop" },
+      { path: plain, packageName: "plain" },
+    ])(project);
+    assert.deepEqual(projectTypeErrors(join(consumer, "tsconfig.json")), []);
   });
 });

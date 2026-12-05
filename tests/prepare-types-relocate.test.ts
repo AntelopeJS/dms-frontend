@@ -424,12 +424,13 @@ void describe("isVueDeclaration", () => {
 });
 
 void describe("typesEntry", () => {
-  void it("references each file of the workspace, the Vite client types and the shims, from its own directory", () => {
+  void it("references each file of the workspace, each declaration it is given, the Vite client types and the shims, from its own directory", () => {
     assert.equal(
-      typesEntry(TEMPLATE),
+      typesEntry(TEMPLATE, ["../shop/app/build/types/virtual.d.ts"]),
       [
         '/// <reference path="./globals.d.ts" />',
         '/// <reference path="./auto-imports.d.ts" />',
+        '/// <reference path="../shop/app/build/types/virtual.d.ts" />',
         '/// <reference path="./node_modules/vite/client.d.ts" />',
         '/// <reference path="./vue-shims.d.ts" />',
         "",
