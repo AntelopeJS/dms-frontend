@@ -285,7 +285,7 @@ void describe("module set", () => {
 });
 
 void describe("reporting to a backend that is waking", () => {
-  const retry = { firstDelayMs: 10, maxDelayMs: 40, timeoutMs: 200 };
+  const retry = { firstDelayMs: 10, maxDelayMs: 40, timeoutMs: 1000 };
   let answers: ((response: import("node:http").ServerResponse) => void)[];
   let reports = 0;
   let server: Server;
@@ -314,7 +314,7 @@ void describe("reporting to a backend that is waking", () => {
   void it("reports again until a backend that timed out, then was starting, takes it", async () => {
     reports = 0;
     answers = [
-      (response) => setTimeout(() => response.end(), 500),
+      () => {},
       (response) => {
         response.statusCode = 503;
         response.end("error.server_starting");
