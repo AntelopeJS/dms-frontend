@@ -85,6 +85,7 @@ void describe("the files of the build", () => {
     await writeFile(join(root, "assets", "app-abc123.js.gz"), SCRIPT_GZIP);
     await writeFile(join(root, "assets", "style-def456.css"), SCRIPT);
     await writeFile(join(root, "assets", "style-def456.css.gz"), SCRIPT_GZIP);
+    await writeFile(join(root, "index.html"), "<!doctype html>");
     await mkdir(join(root, ".vite"));
     await writeFile(join(root, ".vite", "manifest.json"), "{}");
     const site = createServer((request, response) => {
@@ -152,6 +153,19 @@ void describe("the files of the build", () => {
   });
 
   registerEncodingTests(() => base);
+
+  void it("lets only the dashboard frame a built file, its HTML template included", async () => {
+    for (const path of ["/index.html", "/%69ndex.html", "/fonts/Face.woff2"]) {
+      const response = await fetch(`${base}${path}`);
+      assert.equal(response.status, 200, path);
+      assert.equal(
+        response.headers.get("content-security-policy"),
+        "frame-ancestors 'self'",
+        path,
+      );
+      await response.body?.cancel();
+    }
+  });
 
   void it("answers a HEAD request without a body", async () => {
     const head = await fetch(`${base}/fonts/Face.woff2`, { method: "HEAD" });

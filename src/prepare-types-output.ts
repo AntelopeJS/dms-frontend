@@ -47,9 +47,9 @@ const GENERATED_PATHS = "frontend-paths.generated.json";
 const WORKSPACE_TSCONFIG = "tsconfig.json";
 const AUTO_IMPORTS = "auto-imports.d.ts";
 const WORKSPACE_PACKAGE = "package.json";
-/** The files the workspace build writes that name the removed copies by their absolute path, which no type check reads. */
-const COPY_DESCRIPTIONS = [
+const MACHINE_PATH_FILES = [
   "generated-frontend-modules.json",
+  "generated-project.json",
   "sfc-global-types.generated.d.ts",
 ];
 
@@ -397,7 +397,7 @@ export function writeRelocatedTypes(
   const copies = nativePath.join(out, LAYERS_SUBDIR);
   for (const copy of readdirSync(copies, { withFileTypes: true }))
     if (copy.isDirectory()) emptyButInstall(nativePath.join(copies, copy.name));
-  for (const file of COPY_DESCRIPTIONS)
+  for (const file of MACHINE_PATH_FILES)
     rmSync(nativePath.join(out, file), { force: true });
   return writeTsconfig;
 }

@@ -57,7 +57,13 @@ async function prepareTypes(): Promise<PreparationResult> {
   const tasks = getProcessTasks();
   await tasks.run(
     `Materializing ${pluralize(layers.length, "module")}`,
-    async () => materializeWorkspace(staging, layers, options.localPackages),
+    async () =>
+      materializeWorkspace(
+        staging,
+        layers,
+        options.localPackages,
+        options.projectDir,
+      ),
     { done: `Materialized ${pluralize(layers.length, "module")}` },
   );
   await installDeps(staging, context.mapLine, ["--ignore-scripts"]);

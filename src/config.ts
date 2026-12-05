@@ -183,6 +183,13 @@ export const AUTH_ESTABLISH_FILE = "generated-auth-establish.json";
 export const PUBLIC_ENDPOINTS_FILE = "generated-public-endpoints.json";
 
 /**
+ * Generated file naming the project a workspace is set up for, which the
+ * generated Vite configs give the modules' Vite plugin factories as their
+ * `projectRoot`.
+ */
+export const PROJECT_ROOT_FILE = "generated-project.json";
+
+/**
  * Gitignore-style patterns we never want to copy from a layer source into
  * its workspace materialization. Hardcoded rather than driven by the
  * layer's own `.gitignore` so the behavior is deterministic across

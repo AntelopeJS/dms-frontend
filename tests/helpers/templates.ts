@@ -13,6 +13,8 @@ export function copyEmailRendererFiles(workspace: string): void {
       name.startsWith("email-") ||
       name === "public-options.ts" ||
       name === "message-subset.ts" ||
+      name === "frontend-build.ts" ||
+      name === "frontend-build-loader.ts" ||
       name === "vite.email.config.ts",
   ))
     cpSync(join(TEMPLATE, file), join(workspace, file));

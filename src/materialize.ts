@@ -17,6 +17,7 @@ import {
   FRONTEND_BUILD_ENTRY,
   PUBLIC_ENDPOINTS_FILE,
   LAYERS_SUBDIR,
+  PROJECT_ROOT_FILE,
   SERVER_OPTIONS_FILE,
   TAILWIND_SOURCE_GLOB,
   TEMPLATE_FILES,
@@ -221,6 +222,8 @@ function copyLayerDirectory(
  * offender is a postinstall that recursively prepares the generated workspace
  * from inside the copied module. Development
  * dependencies are omitted because the generated host owns its toolchain.
+ * Each `workspace:` dependency becomes a `link:` to the package the layer's
+ * source folder resolves: the generated workspace holds no such package.
  */
 function copyLayerSource(
   src: string,
@@ -230,7 +233,7 @@ function copyLayerSource(
   const copy = { root: src, workspace: realpathSync.native(workspaceDir) };
   copyLayerDirectory(copy, src, dest, [realpathSync.native(src)]);
 
-  sanitizeLayerPackage(join(dest, "package.json"));
+  sanitizeLayerPackage(join(dest, "package.json"), src);
   sanitizeBuildDeclaration(join(dest, FRONTEND_BUILD_ENTRY));
 }
 
@@ -239,10 +242,10 @@ function sanitizeBuildDeclaration(file: string): void {
   applyContent(sanitizedBuildDeclaration(readFileSync(file, "utf-8")), file);
 }
 
-function sanitizeLayerPackage(pkgPath: string): void {
+function sanitizeLayerPackage(pkgPath: string, sourceRoot: string): void {
   if (!existsSync(pkgPath)) return;
   applyContent(
-    sanitizedPackageContent(readFileSync(pkgPath, "utf-8")),
+    sanitizedPackageContent(readFileSync(pkgPath, "utf-8"), sourceRoot),
     pkgPath,
   );
 }
@@ -390,6 +393,20 @@ function writeServerOptions(
   write(
     join(workspaceDir, SERVER_OPTIONS_FILE),
     `${JSON.stringify({ modules, environment: MANIFEST_SECRET_ENV }, null, 2)}\n`,
+  );
+}
+
+/**
+ * Record the project the workspace is set up for: the generated Vite configs
+ * give its absolute path to each module's Vite plugin factory.
+ */
+export function writeProjectRoot(
+  workspaceDir: string,
+  projectDir: string,
+): void {
+  writeShareableFile(
+    join(workspaceDir, PROJECT_ROOT_FILE),
+    `${JSON.stringify({ root: resolve(projectDir) }, null, 2)}\n`,
   );
 }
 

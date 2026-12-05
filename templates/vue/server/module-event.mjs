@@ -17,6 +17,7 @@ import {
   writeSession,
 } from "./auth/session.mjs";
 import { renderEmailTemplate } from "./email.mjs";
+import { routerSafeStatus } from "./proxy-headers.mjs";
 import {
   isBackendUrl,
   relayableCookies,
@@ -336,7 +337,11 @@ async function writeServerResponse(request, response, result, isProxiedPath) {
   if (cookies.length) response.setHeader("set-cookie", cookies);
   if (!answer.headers.has("cache-control"))
     response.setHeader("cache-control", "no-store");
-  response.writeHead(answer.status, answer.statusText || undefined);
+  const status = routerSafeStatus(request, response, answer.status);
+  response.writeHead(
+    status,
+    status === answer.status ? answer.statusText || undefined : undefined,
+  );
   if (!answer.body || request.method === "HEAD") {
     await answer.body?.cancel();
     response.end();

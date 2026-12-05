@@ -280,7 +280,9 @@ function renderDocument(page, request, rule, auth) {
  * @param {ServerResponse} response
  */
 async function writeBackendError(error, request, response) {
-  const auth = await currentAuth();
+  const { serverAuth: auth, rules } = await loadServerModules(
+    await developmentServer(),
+  );
   const status = requestFailure.failureStatus(error);
   const pathname = new URL(request.url, "http://frontend.local").pathname;
   if (
@@ -304,17 +306,24 @@ async function writeBackendError(error, request, response) {
       error: { statusCode: status },
     };
     const page = createInertiaPage(request.url, props);
+    const { headers } = routeRuleFor(rules, pathname);
     if (request.headers[INERTIA_HEADER]) {
       return writeContent(
         request,
         response,
         status,
-        inertiaHeaders(page.version),
+        { ...inertiaHeaders(page.version), ...headers },
         JSON.stringify(page),
       );
     }
     const { html } = await renderRequestHtml(page, request);
-    return writeContent(request, response, status, htmlHeaders(), html);
+    return writeContent(
+      request,
+      response,
+      status,
+      { ...htmlHeaders(), ...headers },
+      html,
+    );
   }
   const payload =
     error instanceof UpstreamError || error instanceof RequestBodyError

@@ -36,6 +36,7 @@ import {
   copyStaticTemplates,
   materializeLayers,
   writeDmsMainCss,
+  writeProjectRoot,
   writeWorkspacePackageJson,
 } from "./materialize";
 import {
@@ -46,7 +47,11 @@ import {
 } from "./workspace";
 import { CancelledError } from "./cancellation";
 import { endInterruptedTask } from "./output";
-import { canonicalizeBackendUrl, DEPS_HASH_FILE } from "./config";
+import {
+  canonicalizeBackendUrl,
+  DEPS_HASH_FILE,
+  LAYERS_SUBDIR,
+} from "./config";
 import { InvalidLocaleFileError } from "./locale-files";
 
 const WORKSPACE_PNPM_CONFIG = "pnpm-workspace.yaml";
@@ -55,17 +60,26 @@ const WORKSPACE_PATCHES_DIR = "patches";
 /**
  * Workspace files besides the package manifests that change what `pnpm
  * install` produces: the pnpm workspace config, which lists the dependency
- * patches, and the patches themselves. A workspace installed before a patch
- * was added or changed has to install again to pick it up.
+ * patches, the patches themselves, and each module copy's manifest, whose
+ * `link:` targets the copy resolved from the module's sources. A workspace
+ * installed before a patch was added or changed, or before a link target
+ * moved, has to install again to pick it up.
  */
 function workspaceInstallInputs(workspaceDir: string): string[] {
-  const patchesDir = join(workspaceDir, WORKSPACE_PATCHES_DIR);
-  const patches = existsSync(patchesDir)
-    ? readdirSync(patchesDir)
-        .sort()
-        .map((name) => join(patchesDir, name))
-    : [];
-  return [join(workspaceDir, WORKSPACE_PNPM_CONFIG), ...patches];
+  return [
+    join(workspaceDir, WORKSPACE_PNPM_CONFIG),
+    ...sortedEntries(join(workspaceDir, WORKSPACE_PATCHES_DIR)),
+    ...sortedEntries(join(workspaceDir, LAYERS_SUBDIR)).map((copy) =>
+      join(copy, "package.json"),
+    ),
+  ];
+}
+
+function sortedEntries(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .sort()
+    .map((name) => join(dir, name));
 }
 
 export function computeDepsHash(
@@ -411,7 +425,9 @@ function workspaceSource(
  * release, copy templates, write the workspace package.json
  * with `workspace:*` deps, materialize each module under
  * `<workspace>/frontend-modules/<safeName>/`, write the generated module
- * registry and dms-main.css, and install deps.
+ * registry and dms-main.css, record the project root the modules' Vite
+ * plugins receive (the current directory when no project is read), and
+ * install deps.
  *
  * `materializeLayers` wipes and recreates `<workspace>/frontend-modules/` from
  * the current module set, and must run before `pnpm install` so pnpm sees the
@@ -433,6 +449,7 @@ export async function setupWorkspace(
   materializeLayers(workspaceDir, layers);
   writeDerivedOutputs(workspaceDir, layers);
   writeDmsMainCss(workspaceDir, layers);
+  writeProjectRoot(workspaceDir, opts.project?.projectDir ?? process.cwd());
 
   const layerPaths = layers.map((layer) => layer.path);
   const shouldInstall =
