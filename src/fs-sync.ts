@@ -4,14 +4,18 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { CliError } from "@antelopejs/core/cli";
 import ignore from "ignore";
 import { layerCopyIgnore, PNPM_LIFECYCLE_SCRIPTS } from "./config";
+import { isText } from "./internal/guards";
 import { isPlainObject } from "./internal/plain-object";
 
 /**
@@ -68,7 +72,28 @@ export function isBlocklistedCopyPath(src: string, srcPath: string): boolean {
   return layerCopyIgnore.ignores(toPosixPath(rel));
 }
 
-export function sanitizedPackageContent(raw: string): string {
+/** The fields of a module's `package.json` whose packages pnpm installs. */
+const INSTALLED_DEPENDENCY_FIELDS = [
+  "dependencies",
+  "optionalDependencies",
+] as const;
+
+/**
+ * A module's `package.json` as its copy in the workspace holds it: without
+ * its development dependencies and the lifecycle scripts pnpm would run, and
+ * with each `workspace:` dependency turned into a `link:` to the package the
+ * module's source folder resolves, which the generated workspace does not
+ * hold.
+ *
+ * @param raw The module's `package.json`
+ * @param sourceRoot The module's source folder
+ * @throws CliError naming a `workspace:` dependency the source folder does
+ * not resolve
+ */
+export function sanitizedPackageContent(
+  raw: string,
+  sourceRoot: string,
+): string {
   const pkg: unknown = JSON.parse(raw);
   if (isPlainObject(pkg)) {
     delete pkg.devDependencies;
@@ -77,8 +102,42 @@ export function sanitizedPackageContent(raw: string): string {
         delete pkg.scripts[name];
       }
     }
+    for (const field of INSTALLED_DEPENDENCY_FIELDS) {
+      const dependencies = pkg[field];
+      if (!isPlainObject(dependencies)) continue;
+      for (const [name, spec] of Object.entries(dependencies)) {
+        if (!isText(spec) || !spec.startsWith("workspace:")) continue;
+        const folder = resolveSourcePackage(name, spec, sourceRoot);
+        dependencies[name] = `link:${toPosixPath(folder)}`;
+      }
+    }
   }
   return `${JSON.stringify(pkg, null, 2)}\n`;
+}
+
+/**
+ * The real folder of the package `name` as the module's source folder
+ * resolves it. The source folder is read through its real path: an installed
+ * module is a link into pnpm's store, where its dependencies sit beside it.
+ */
+function resolveSourcePackage(
+  name: string,
+  spec: string,
+  sourceRoot: string,
+): string {
+  const source = realpathSync.native(sourceRoot);
+  try {
+    const manifest = createRequire(join(source, "package.json")).resolve(
+      `${name}/package.json`,
+    );
+    return dirname(manifest);
+  } catch {
+    throw new CliError({
+      title: `The module at ${source} depends on ${name}@${spec}, which its folder does not resolve`,
+      reason: `The generated workspace holds no package ${name}, so the module's copy links the ${name}/package.json that Node resolves from the module's folder, and it resolves none.`,
+      fixes: [`Install the dependencies of ${source}, ${name} included`],
+    });
+  }
 }
 
 /**

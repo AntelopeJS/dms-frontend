@@ -222,6 +222,8 @@ function copyLayerDirectory(
  * offender is a postinstall that recursively prepares the generated workspace
  * from inside the copied module. Development
  * dependencies are omitted because the generated host owns its toolchain.
+ * Each `workspace:` dependency becomes a `link:` to the package the layer's
+ * source folder resolves: the generated workspace holds no such package.
  */
 function copyLayerSource(
   src: string,
@@ -231,7 +233,7 @@ function copyLayerSource(
   const copy = { root: src, workspace: realpathSync.native(workspaceDir) };
   copyLayerDirectory(copy, src, dest, [realpathSync.native(src)]);
 
-  sanitizeLayerPackage(join(dest, "package.json"));
+  sanitizeLayerPackage(join(dest, "package.json"), src);
   sanitizeBuildDeclaration(join(dest, FRONTEND_BUILD_ENTRY));
 }
 
@@ -240,10 +242,10 @@ function sanitizeBuildDeclaration(file: string): void {
   applyContent(sanitizedBuildDeclaration(readFileSync(file, "utf-8")), file);
 }
 
-function sanitizeLayerPackage(pkgPath: string): void {
+function sanitizeLayerPackage(pkgPath: string, sourceRoot: string): void {
   if (!existsSync(pkgPath)) return;
   applyContent(
-    sanitizedPackageContent(readFileSync(pkgPath, "utf-8")),
+    sanitizedPackageContent(readFileSync(pkgPath, "utf-8"), sourceRoot),
     pkgPath,
   );
 }

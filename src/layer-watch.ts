@@ -140,7 +140,7 @@ function createLayerSync(
       const destPath = join(dest, rel);
       if (rel === "package.json") {
         applyContent(
-          sanitizedPackageContent(readFileSync(srcPath, "utf-8")),
+          sanitizedPackageContent(readFileSync(srcPath, "utf-8"), src),
           destPath,
         );
       } else if (rel === FRONTEND_BUILD_ENTRY) {
