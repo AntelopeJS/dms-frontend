@@ -20,6 +20,7 @@ import { isJsonObject } from "./internal/json";
 import { isPlainObject } from "./internal/plain-object";
 import { isTextList } from "./internal/text-list";
 import {
+  ambientDeclarations,
   filesystemRoot,
   isAtOrBelow,
   layerTable,
@@ -392,7 +393,10 @@ export function writeRelocatedTypes(
     relocateAutoImports(readFileSync(autoImports, "utf8"), table, out),
   );
   writeFileSync(nativePath.join(out, VUE_SHIMS_FILE), VUE_SHIMS);
-  writeFileSync(nativePath.join(out, TYPES_ENTRY_FILE), typesEntry(template));
+  writeFileSync(
+    nativePath.join(out, TYPES_ENTRY_FILE),
+    typesEntry(template, ambientDeclarations(table, out)),
+  );
   writeTsconfig(filesystemRoot(table));
   const copies = nativePath.join(out, LAYERS_SUBDIR);
   for (const copy of readdirSync(copies, { withFileTypes: true }))
