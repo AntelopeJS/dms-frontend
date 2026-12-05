@@ -15,6 +15,8 @@ import {
   getLayerWorkspacePath,
   installDeps,
   materializeLayers,
+  needsInstall,
+  saveDepsHash,
   type ResolvedLayer,
 } from "../src/common";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
@@ -229,6 +231,31 @@ void describe("materializeLayers with a workspace: dependency", () => {
     await installDeps(workspace);
 
     assert.equal(installedDesign(workspace, layer), design);
+  });
+
+  void it("installs again once the package a workspace: dependency resolves to moves", () => {
+    const root = temporaryDirectory("materialize-moved-dep-");
+    const first = writePackage(join(root, "store", "design-1"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    const link = join(layer.path, "node_modules", "@fixture", "design");
+    linkPackage(first, link);
+    const workspace = writeWorkspace(join(root, "workspace"));
+    mkdirSync(join(workspace, "node_modules"));
+    materializeLayers(workspace, [layer]);
+    saveDepsHash(workspace, [layer.path]);
+    const second = writePackage(join(root, "store", "design-2"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    rmSync(link);
+    linkPackage(second, link);
+
+    materializeLayers(workspace, [layer]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), true);
   });
 
   void it("names the workspace: dependency that resolves from nowhere", () => {
