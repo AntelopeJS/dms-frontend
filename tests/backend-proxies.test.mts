@@ -124,8 +124,9 @@ void describe("Backend proxy declarations", () => {
       auth: "cookie",
     });
     assert.ok(isText(cookieAuth), "an off-contract auth mode is refused");
-    assert.match(cookieAuth, /auth is not one of "session", "none"/);
+    assert.match(cookieAuth, /auth is not one of "session", "none", "bearer"/);
     assert.equal(proxyRejection("/api/**", { auth: "none" }), undefined);
+    assert.equal(proxyRejection("/dms/mcp", { auth: "bearer" }), undefined);
     for (const maxBodyBytes of [0, -1, 1.5])
       assert.match(
         proxyRejection("/upload/**", { maxBodyBytes }) ?? "",

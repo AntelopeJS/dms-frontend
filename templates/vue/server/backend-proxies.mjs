@@ -33,7 +33,7 @@ import { isNonNullObject, isString } from "./type-guards.mjs";
  */
 
 /** How the proxy authenticates a request to the backend. */
-export const PROXY_AUTH_MODES = Object.freeze(["session", "none"]);
+export const PROXY_AUTH_MODES = Object.freeze(["session", "none", "bearer"]);
 const DEFAULT_AUTH = "session";
 /** The renderer's own paths, never a backend's. */
 const RENDERER_PREFIXES = ["/api/_dms", "/@", "/assets", "/node_modules"];

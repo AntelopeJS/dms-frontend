@@ -62,6 +62,18 @@ const HEADER_NAME = /^x-[a-z0-9-]+$/;
 const RESERVED_HEADER =
   /^x-(?:forwarded-|real-ip$|dms-|inertia|http-method|method-override|original-|rewrite-)/;
 
+/**
+ * The client headers an `auth: "bearer"` proxy relays: the client's own
+ * credential, and the headers of MCP's Streamable HTTP transport, which ties
+ * a stream to its session and resumes it.
+ */
+const BEARER_HEADERS = Object.freeze([
+  "authorization",
+  "mcp-session-id",
+  "mcp-protocol-version",
+  "last-event-id",
+]);
+
 /** @type {unknown[] | undefined} */
 let declaredEndpoints;
 /** @type {import("./backend-proxies.mjs").ManifestProxy[] | undefined} */
@@ -90,7 +102,7 @@ export function readDeclaredPublicEndpoints(file = DECLARED_ENDPOINTS_FILE) {
  * when the proxies are resolved.
  *
  * @param {unknown} entry
- * @returns {entry is { path: string, auth?: "session" | "none", maxBodyBytes?: number, module?: unknown }}
+ * @returns {entry is { path: string, auth?: "session" | "none" | "bearer", maxBodyBytes?: number, module?: unknown }}
  */
 function isProxyDeclaration(entry) {
   return (
@@ -112,7 +124,7 @@ function warnUnusableProxies(entries, source, isUsable) {
   const unusable = entries.filter((entry) => !isUsable(entry)).length;
   if (unusable)
     console.warn(
-      `Ignoring ${unusable} ${unusable === 1 ? "entry" : "entries"} of ${source}: not a backend proxy declaration (a path, an auth of session or none, a body limit in bytes)`,
+      `Ignoring ${unusable} ${unusable === 1 ? "entry" : "entries"} of ${source}: not a backend proxy declaration (a path, an auth of session, none or bearer, a body limit in bytes)`,
     );
 }
 
@@ -330,11 +342,14 @@ export function matchPublicEndpoint(
  * for lacking a same-site Origin.
  *
  * A proxy with `auth: "none"` never sends the session, so it needs no
- * Origin. Under `auth: "session"`, a state-changing request needs one unless
- * it reaches a public endpoint, which is why the proxy never sends a public
- * endpoint the session: a cross-site form posting to it acts as nobody.
- * Under either mode, a request that reaches a public endpoint carries the
- * endpoint's declared headers.
+ * Origin. A proxy with `auth: "bearer"` never sends the session either: it
+ * relays the client's own `Authorization` and MCP's transport headers
+ * (`BEARER_HEADERS`) as received, so it needs no Origin. Under
+ * `auth: "session"`, a state-changing request needs one unless it reaches a
+ * public endpoint, which is why the proxy never sends a public endpoint the
+ * session: a cross-site form posting to it acts as nobody. Under every mode,
+ * a request that reaches a public endpoint carries the endpoint's declared
+ * headers.
  *
  * @param {import("./request-target.mjs").ServerRequest} request The incoming request
  * @param {ReadonlySet<string>} safeMethods Methods that change nothing and need no Origin
@@ -346,10 +361,13 @@ export function proxyAccess(request, safeMethods, proxy) {
     request.method,
     new URL(request.url, "http://frontend.local").pathname,
   );
-  if (publicEndpoint || proxy.auth === "none")
+  if (publicEndpoint || proxy.auth !== "session")
     return {
       anonymous: true,
-      headers: publicEndpoint?.headers ?? [],
+      headers: [
+        ...(proxy.auth === "bearer" ? BEARER_HEADERS : []),
+        ...(publicEndpoint?.headers ?? []),
+      ],
       isRefused: false,
     };
   return {
