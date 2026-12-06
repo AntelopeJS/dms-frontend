@@ -155,16 +155,39 @@ export function materializeLayers(
   layers: ResolvedLayer[],
 ): void {
   const layersRoot = join(workspaceDir, LAYERS_SUBDIR);
-
-  if (existsSync(layersRoot)) {
-    rmSync(layersRoot, { recursive: true, force: true });
-  }
+  const copied = layers.filter((layer) => layer.packageName);
+  clearLayerCopies(
+    layersRoot,
+    new Set(copied.map((layer) => getLayerWorkspacePath(workspaceDir, layer))),
+  );
   mkdirSync(layersRoot, { recursive: true });
 
-  for (const layer of layers) {
-    if (!layer.packageName) continue;
+  for (const layer of copied) {
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     copyLayerSource(layer.path, dest, workspaceDir);
+  }
+}
+
+/** The folder in which pnpm installs a copy's dependencies. */
+const INSTALL_DIRECTORY = "node_modules";
+
+/**
+ * Removes everything under `layersRoot` except the installed dependencies of
+ * each copy in `kept`. A `link:` dependency is installed only there, and the
+ * deps hash does not install it again while its inputs are unchanged.
+ */
+function clearLayerCopies(layersRoot: string, kept: ReadonlySet<string>): void {
+  if (!existsSync(layersRoot)) return;
+  for (const entry of readdirSync(layersRoot, { withFileTypes: true })) {
+    const copy = join(layersRoot, entry.name);
+    if (!entry.isDirectory() || !kept.has(copy)) {
+      rmSync(copy, { recursive: true, force: true });
+      continue;
+    }
+    for (const name of readdirSync(copy)) {
+      if (name !== INSTALL_DIRECTORY)
+        rmSync(join(copy, name), { recursive: true, force: true });
+    }
   }
 }
 

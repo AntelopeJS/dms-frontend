@@ -73,7 +73,7 @@ export function isBlocklistedCopyPath(src: string, srcPath: string): boolean {
 }
 
 /** The fields of a module's `package.json` whose packages pnpm installs. */
-const INSTALLED_DEPENDENCY_FIELDS = [
+export const INSTALLED_DEPENDENCY_FIELDS = [
   "dependencies",
   "optionalDependencies",
 ] as const;

@@ -53,6 +53,8 @@ import {
   LAYERS_SUBDIR,
 } from "./config";
 import { InvalidLocaleFileError } from "./locale-files";
+import { isPlainObject } from "./internal/plain-object";
+import { INSTALLED_DEPENDENCY_FIELDS } from "./fs-sync";
 
 const WORKSPACE_PNPM_CONFIG = "pnpm-workspace.yaml";
 const WORKSPACE_PATCHES_DIR = "patches";
@@ -102,6 +104,19 @@ export function computeDepsHash(
   return hash.digest("hex");
 }
 
+/** Whether the module copy `copy` declares dependencies and has no `node_modules` holding them. */
+function lostItsInstall(copy: string): boolean {
+  if (existsSync(join(copy, "node_modules"))) return false;
+  const manifestPath = join(copy, "package.json");
+  if (!existsSync(manifestPath)) return false;
+  const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
+  if (!isPlainObject(manifest)) return false;
+  return INSTALLED_DEPENDENCY_FIELDS.some((field) => {
+    const dependencies = manifest[field];
+    return isPlainObject(dependencies) && Object.keys(dependencies).length > 0;
+  });
+}
+
 /**
  * Check if dependencies need to be installed.
  * Returns true if install is needed.
@@ -116,6 +131,8 @@ export function needsInstall(
   const hashFile = join(workspaceDir, DEPS_HASH_FILE);
   if (!existsSync(hashFile)) return true;
   if (!existsSync(join(workspaceDir, "node_modules"))) return true;
+  if (sortedEntries(join(workspaceDir, LAYERS_SUBDIR)).some(lostItsInstall))
+    return true;
 
   const currentHash = computeDepsHash(
     layerPaths,
@@ -429,9 +446,9 @@ function workspaceSource(
  * plugins receive (the current directory when no project is read), and
  * install deps.
  *
- * `materializeLayers` wipes and recreates `<workspace>/frontend-modules/` from
- * the current module set, and must run before `pnpm install` so pnpm sees the
- * workspace packages.
+ * `materializeLayers` recreates `<workspace>/frontend-modules/` from the
+ * current module set, keeping each copy's `node_modules`, and must run before
+ * `pnpm install` so pnpm sees the workspace packages.
  */
 export async function setupWorkspace(
   opts: SetupWorkspaceOptions,
