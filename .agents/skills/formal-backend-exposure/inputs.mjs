@@ -35,6 +35,8 @@ const MALFORMED_ENDPOINTS = ["/api/*", "/api/*/b", "/media/a", "/api/a/**", "/ap
 const DMS_API = { path: "/api/**" };
 /** @type {import("./contract.mjs").ProxyEntry} */
 const DMS_PAGES = { path: "/dms/**" };
+/** @type {import("./contract.mjs").ProxyEntry} */
+const DMS_MCP = { path: "/dms/mcp", auth: "bearer" };
 /** @type {import("./contract.mjs").ProxyEntry[]} */
 const NO_PROXIES = [];
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -76,6 +78,9 @@ const VISITOR_HEADERS = [
   "x-inertia",
   "x-other",
   "authorization",
+  "mcp-session-id",
+  "mcp-protocol-version",
+  "last-event-id",
 ];
 
 const rest = fc.constantFrom(...REST);
@@ -87,7 +92,7 @@ const wellFormedProxy = fc
 const proxyEntry = fc
   .record({
     path: fc.oneof({ weight: 8, arbitrary: wellFormedProxy }, { weight: 1, arbitrary: fc.constantFrom(...MALFORMED_PROXIES) }),
-    auth: fc.oneof({ weight: 8, arbitrary: fc.constantFrom(undefined, "session", "none", "none") }, { weight: 1, arbitrary: fc.constant("bearer") }),
+    auth: fc.oneof({ weight: 8, arbitrary: fc.constantFrom(undefined, "session", "none", "none", "bearer") }, { weight: 1, arbitrary: fc.constantFrom("token", "Bearer") }),
     maxBodyBytes: fc.oneof({ weight: 8, arbitrary: fc.constantFrom(undefined, undefined, 1_048_576) }, { weight: 1, arbitrary: fc.constantFrom(0, 1.5, "1024") }),
   })
   .map(({ path, auth, maxBodyBytes }) => {
@@ -118,12 +123,13 @@ const endpointEntry = fc
 
 /**
  * A deployment: the backend proxies and the public endpoints it declares, the
- * DMS's own `/api/**` and `/dms/**` among them half of the time.
+ * DMS's own `/api/**` and `/dms/**`, and its `/dms/mcp` under
+ * `auth: "bearer"`, among them half of the time.
  */
 const deployment = fc
   .record({
     random: fc.array(proxyEntry, { minLength: 1, maxLength: 3 }),
-    dms: fc.constantFrom(NO_PROXIES, [DMS_API], [DMS_API], [DMS_API, DMS_PAGES], [DMS_PAGES]),
+    dms: fc.constantFrom(NO_PROXIES, [DMS_API], [DMS_API], [DMS_API, DMS_PAGES], [DMS_PAGES], [DMS_API, DMS_PAGES, DMS_MCP]),
     dmsFirst: fc.boolean(),
     endpoints: fc.array(endpointEntry, { minLength: 1, maxLength: 2 }),
   })
@@ -230,7 +236,7 @@ function patternOver(path) {
       cut: fc.integer({ min: 1, max: path.length }),
       stars: fc.array(fc.boolean(), { minLength: path.length, maxLength: path.length }),
       deep: fc.boolean(),
-      auth: fc.constantFrom(undefined, "session", "none"),
+      auth: fc.constantFrom(undefined, "session", "none", "bearer"),
     })
     .map(({ cut, stars, deep, auth }) => {
       const kept = path.slice(0, cut).map((segment, index) => (index > 0 && stars[index] ? "*" : segment));
