@@ -54,6 +54,7 @@ import {
 } from "./config";
 import { InvalidLocaleFileError } from "./locale-files";
 import { isPlainObject } from "./internal/plain-object";
+import { INSTALLED_DEPENDENCY_FIELDS } from "./fs-sync";
 
 const WORKSPACE_PNPM_CONFIG = "pnpm-workspace.yaml";
 const WORKSPACE_PATCHES_DIR = "patches";
@@ -102,12 +103,6 @@ export function computeDepsHash(
   }
   return hash.digest("hex");
 }
-
-/** The fields of a copy's `package.json` whose packages pnpm installs in its own `node_modules`. */
-const INSTALLED_DEPENDENCY_FIELDS = [
-  "dependencies",
-  "optionalDependencies",
-] as const;
 
 /** Whether the module copy `copy` declares dependencies and has no `node_modules` holding them. */
 function lostItsInstall(copy: string): boolean {
@@ -451,9 +446,9 @@ function workspaceSource(
  * plugins receive (the current directory when no project is read), and
  * install deps.
  *
- * `materializeLayers` wipes and recreates `<workspace>/frontend-modules/` from
- * the current module set, and must run before `pnpm install` so pnpm sees the
- * workspace packages.
+ * `materializeLayers` recreates `<workspace>/frontend-modules/` from the
+ * current module set, keeping each copy's `node_modules`, and must run before
+ * `pnpm install` so pnpm sees the workspace packages.
  */
 export async function setupWorkspace(
   opts: SetupWorkspaceOptions,
