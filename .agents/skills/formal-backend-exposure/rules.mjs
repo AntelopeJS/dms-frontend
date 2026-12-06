@@ -1,4 +1,4 @@
-import { covers, declaredEndpoints, declaredProxies, isCrossOriginVisit, isOwnOrigin, isUiHeader, matchingEndpoints, ownerOf, PAGE_READS, RELAYED_HEADERS, SAFE_METHODS } from "./contract.mjs";
+import { BEARER_HEADERS, covers, declaredEndpoints, declaredProxies, isCrossOriginVisit, isOwnOrigin, isUiHeader, matchingEndpoints, ownerOf, PAGE_READS, RELAYED_HEADERS, SAFE_METHODS } from "./contract.mjs";
 import { SESSION_AUTHORIZATION, visitorValue } from "./drive.mjs";
 import { MARK } from "./inputs.mjs";
 
@@ -51,6 +51,17 @@ function winningAuth(owner) {
   const modes = new Set(owner.winners.map((proxy) => proxy.auth));
   return modes.size === 1 ? [...modes][0] : undefined;
 }
+
+/**
+ * Whether an `auth: "bearer"` proxy may decide the visit, so that the backend
+ * request for it may carry the visitor's own `Authorization` and MCP headers:
+ * it is the proxied request, and a bearer proxy is among the most specific
+ * covering ones.
+ *
+ * @param {Seen} seen
+ * @param {BackendRequest} received
+ */
+const mayRelayBearer = (seen, received) => seen.proxied.includes(received) && seen.owner.winners.some((proxy) => proxy.auth === "bearer");
 
 /**
  * Whether the docs refuse the visit with a 403: a write without the
@@ -136,10 +147,10 @@ const noCrossSiteSessionWrite = {
 /** @type {Rule} */
 const noVisitorCredentials = {
   name: "NoVisitorCredentials",
-  broken: ({ observation }) => {
-    for (const received of observation.received) {
+  broken: (seen) => {
+    for (const received of seen.observation.received) {
       if (received.headers.cookie !== undefined) return `the backend received ${shown(received)} with Cookie "${received.headers.cookie}"`;
-      if (received.headers.authorization?.includes(MARK)) return `the backend received ${shown(received)} with the visitor's own Authorization`;
+      if (received.headers.authorization?.includes(MARK) && !mayRelayBearer(seen, received)) return `the backend received ${shown(received)} with the visitor's own Authorization, and no auth: "bearer" proxy decides it`;
     }
     return undefined;
   },
@@ -179,6 +190,7 @@ const listedHeadersOnly = {
         }
         if (FORWARDED.has(name) || CREDENTIALS.has(name) || !String(value).includes(MARK)) continue;
         if (RELAYED_HEADERS.has(name) || (proxied.includes(received) && declared.has(name))) continue;
+        if (BEARER_HEADERS.has(name) && mayRelayBearer(seen, received)) continue;
         return `the backend received ${shown(received)} with the visitor's ${name}`;
       }
     }
@@ -221,9 +233,13 @@ const winningProxyDecides = {
     if (status === 403) return `${winner}: the visit is not refused, and it answered 403`;
     const [received] = seen.proxied;
     if (!received) return undefined;
-    const expected = winningAuth(seen.owner) === "session" && isSignedIn(seen) ? SESSION_AUTHORIZATION : undefined;
+    const auth = winningAuth(seen.owner);
+    const sentAuthorization = seen.case.visit.headers.includes("authorization") ? visitorValue("authorization") : undefined;
+    const expected = auth === "session" && isSignedIn(seen) ? SESSION_AUTHORIZATION : auth === "bearer" ? sentAuthorization : undefined;
     const got = received.headers.authorization;
-    return got === expected ? undefined : `${winner}: the backend received ${shown(received)} ${got === undefined ? "without the session" : "with the session"}`;
+    if (got === expected) return undefined;
+    const carried = got === undefined ? "without an Authorization" : got === SESSION_AUTHORIZATION ? "with the session" : "with the visitor's own Authorization";
+    return `${winner}: the backend received ${shown(received)} ${carried}`;
   },
 };
 
@@ -236,7 +252,7 @@ const publicEndpointsWork = {
     const endpoint = owner.endpoints.map((candidate) => candidate.path).join(" or ");
     if (observation.status === 403 || proxied.length !== 1) return `the public endpoint ${endpoint} answered ${observation.status}, and the backend received ${proxied.length} requests`;
     const [received] = proxied;
-    if (received?.headers.authorization !== undefined) return `the public endpoint ${endpoint} got the session`;
+    if (received?.headers.authorization === SESSION_AUTHORIZATION) return `the public endpoint ${endpoint} got the session`;
     const sent = new Set(seen.case.visit.headers);
     const carries = (/** @type {import("./contract.mjs").Endpoint} */ candidate) => candidate.headers.every((name) => !sent.has(name) || received?.headers[name] !== undefined);
     if (owner.endpoints.some(carries)) return undefined;

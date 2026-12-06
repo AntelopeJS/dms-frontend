@@ -302,9 +302,12 @@ export interface DmsBackendProxyOptions {
    * with a state-changing method needs the frontend's own `Origin`, except a
    * public endpoint a backend module declares (`publicEndpoints`), sent
    * without the session. `none`: never sends the session, so no `Origin` is
-   * needed.
+   * needed. `bearer`: never sends the session, and relays the client's own
+   * `Authorization` with MCP's `Mcp-Session-Id`, `Mcp-Protocol-Version` and
+   * `Last-Event-ID` as received, so no `Origin` is needed: for a backend
+   * route an agent calls with its own token, such as `/dms/mcp`.
    */
-  auth?: "session" | "none";
+  auth?: "session" | "none" | "bearer";
   /**
    * The largest request body, in bytes, the server streams to the backend.
    * A larger declared `Content-Length` gets a `413` before any byte is read;

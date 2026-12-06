@@ -14,7 +14,7 @@ const WEBHOOK = {
   headers: ["X-Mailing-Webhook-Secret"],
 };
 
-function proxyWith(auth: "session" | "none") {
+function proxyWith(auth: "session" | "none" | "bearer") {
   const [proxy] = resolveBackendProxies(
     [{ id: "test", pattern: "/api/**", options: { auth } }],
     [],
@@ -148,6 +148,28 @@ void describe("public endpoints", () => {
     assert.deepEqual(access, {
       anonymous: true,
       headers: [],
+      isRefused: false,
+    });
+  });
+
+  void it("relays the client's own bearer and MCP headers through a bearer proxy, never the session, and needs no Origin", () => {
+    const access = proxyAccess(
+      serverRequestOf({
+        method: "POST",
+        url: "/api/mcp",
+        headers: { host: "x", origin: "https://elsewhere.example" },
+      }),
+      new Set(["GET", "HEAD"]),
+      proxyWith("bearer"),
+    );
+    assert.deepEqual(access, {
+      anonymous: true,
+      headers: [
+        "authorization",
+        "mcp-session-id",
+        "mcp-protocol-version",
+        "last-event-id",
+      ],
       isRefused: false,
     });
   });

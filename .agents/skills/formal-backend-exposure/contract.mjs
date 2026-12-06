@@ -1,7 +1,7 @@
 /** @typedef {{ path: string, auth?: string, maxBodyBytes?: number | string }} ProxyEntry */
 /** @typedef {{ path: string, methods?: string[], headers?: string[] }} EndpointEntry */
 /** @typedef {{ proxies: ProxyEntry[], endpoints: EndpointEntry[] }} Deployment */
-/** @typedef {{ path: string, literals: (string | null)[], deep: boolean, auth: "session" | "none" }} Proxy */
+/** @typedef {{ path: string, literals: (string | null)[], deep: boolean, auth: "session" | "none" | "bearer" }} Proxy */
 /** @typedef {{ path: string, segments: (string | null)[], methods: string[], headers: string[] }} Endpoint */
 /**
  * Who answers a visit, and how, as the docs say.
@@ -35,6 +35,9 @@ export const PAGE_READS = new Set(["/dms/page", "/dms/sitelayout"]);
 
 /** The prefix of the headers a module's client code sets, which every backend request carries as the browser sent them (`5.security.md`, "Same-origin checks"). */
 const UI_HEADER_PREFIX = "x-dms-ui-";
+
+/** The visitor's headers an `auth: "bearer"` proxy relays as received (`3.routing-and-proxy.md`, "Declaring a backend prefix"). */
+export const BEARER_HEADERS = new Set(["authorization", "mcp-session-id", "mcp-protocol-version", "last-event-id"]);
 
 /** The visitor's headers every backend request may carry, as received. */
 export const RELAYED_HEADERS = new Set(["user-agent", "x-content-language", "x-realtime-session", "x-realtime-connection", "accept", "content-type", "if-match", "origin", "referer"]);
@@ -114,7 +117,7 @@ export function declaredProxies(entries) {
     const auth = entry.auth ?? "session";
     const limit = entry.maxBodyBytes;
     const isLimit = limit === undefined || (Number.isSafeInteger(limit) && Number(limit) > 0);
-    if (!parsed || (auth !== "session" && auth !== "none") || !isLimit) continue;
+    if (!parsed || (auth !== "session" && auth !== "none" && auth !== "bearer") || !isLimit) continue;
     if (!kept.has(entry.path)) kept.set(entry.path, { path: entry.path, ...parsed, auth });
   }
   return [...kept.values()];

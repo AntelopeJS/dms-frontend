@@ -82,9 +82,11 @@ export interface BackendProxyDeclaration {
   path: string;
   /**
    * `session` (the default) sends the session's access token and needs the
-   * frontend's `Origin` on a state-changing request; `none` sends neither.
+   * frontend's `Origin` on a state-changing request; `none` sends neither;
+   * `bearer` sends the client's own `Authorization` and MCP's transport
+   * headers instead of the session, and needs no `Origin`.
    */
-  auth?: "session" | "none";
+  auth?: "session" | "none" | "bearer";
   /** The largest request body, in bytes, streamed to the backend (`413` above). */
   maxBodyBytes?: number;
 }
