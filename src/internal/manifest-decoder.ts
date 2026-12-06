@@ -50,7 +50,8 @@ function isBackendProxy(value: unknown): value is BackendProxyDeclaration {
     isText(value.path) &&
     (value.auth === undefined ||
       value.auth === "session" ||
-      value.auth === "none") &&
+      value.auth === "none" ||
+      value.auth === "bearer") &&
     (value.maxBodyBytes === undefined || isNumber(value.maxBodyBytes))
   );
 }
