@@ -133,7 +133,7 @@ function registerEmailElements(app: ReturnType<typeof createSSRApp>): void {
           {
             display: "none",
             overflow: "hidden",
-            lineHeight: "calc(var(--spacing) * 0.25)",
+            lineHeight: "1px",
             opacity: 0,
             maxHeight: 0,
             maxWidth: 0,
