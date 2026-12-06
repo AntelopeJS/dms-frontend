@@ -36,6 +36,7 @@ import {
   copyStaticTemplates,
   materializeLayers,
   writeDmsMainCss,
+  writeProjectRoot,
   writeWorkspacePackageJson,
 } from "./materialize";
 import {
@@ -46,8 +47,14 @@ import {
 } from "./workspace";
 import { CancelledError } from "./cancellation";
 import { endInterruptedTask } from "./output";
-import { canonicalizeBackendUrl, DEPS_HASH_FILE } from "./config";
+import {
+  canonicalizeBackendUrl,
+  DEPS_HASH_FILE,
+  LAYERS_SUBDIR,
+} from "./config";
 import { InvalidLocaleFileError } from "./locale-files";
+import { isPlainObject } from "./internal/plain-object";
+import { INSTALLED_DEPENDENCY_FIELDS } from "./fs-sync";
 
 const WORKSPACE_PNPM_CONFIG = "pnpm-workspace.yaml";
 const WORKSPACE_PATCHES_DIR = "patches";
@@ -55,17 +62,26 @@ const WORKSPACE_PATCHES_DIR = "patches";
 /**
  * Workspace files besides the package manifests that change what `pnpm
  * install` produces: the pnpm workspace config, which lists the dependency
- * patches, and the patches themselves. A workspace installed before a patch
- * was added or changed has to install again to pick it up.
+ * patches, the patches themselves, and each module copy's manifest, whose
+ * `link:` targets the copy resolved from the module's sources. A workspace
+ * installed before a patch was added or changed, or before a link target
+ * moved, has to install again to pick it up.
  */
 function workspaceInstallInputs(workspaceDir: string): string[] {
-  const patchesDir = join(workspaceDir, WORKSPACE_PATCHES_DIR);
-  const patches = existsSync(patchesDir)
-    ? readdirSync(patchesDir)
-        .sort()
-        .map((name) => join(patchesDir, name))
-    : [];
-  return [join(workspaceDir, WORKSPACE_PNPM_CONFIG), ...patches];
+  return [
+    join(workspaceDir, WORKSPACE_PNPM_CONFIG),
+    ...sortedEntries(join(workspaceDir, WORKSPACE_PATCHES_DIR)),
+    ...sortedEntries(join(workspaceDir, LAYERS_SUBDIR)).map((copy) =>
+      join(copy, "package.json"),
+    ),
+  ];
+}
+
+function sortedEntries(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .sort()
+    .map((name) => join(dir, name));
 }
 
 export function computeDepsHash(
@@ -88,6 +104,19 @@ export function computeDepsHash(
   return hash.digest("hex");
 }
 
+/** Whether the module copy `copy` declares dependencies and has no `node_modules` holding them. */
+function lostItsInstall(copy: string): boolean {
+  if (existsSync(join(copy, "node_modules"))) return false;
+  const manifestPath = join(copy, "package.json");
+  if (!existsSync(manifestPath)) return false;
+  const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
+  if (!isPlainObject(manifest)) return false;
+  return INSTALLED_DEPENDENCY_FIELDS.some((field) => {
+    const dependencies = manifest[field];
+    return isPlainObject(dependencies) && Object.keys(dependencies).length > 0;
+  });
+}
+
 /**
  * Check if dependencies need to be installed.
  * Returns true if install is needed.
@@ -102,6 +131,8 @@ export function needsInstall(
   const hashFile = join(workspaceDir, DEPS_HASH_FILE);
   if (!existsSync(hashFile)) return true;
   if (!existsSync(join(workspaceDir, "node_modules"))) return true;
+  if (sortedEntries(join(workspaceDir, LAYERS_SUBDIR)).some(lostItsInstall))
+    return true;
 
   const currentHash = computeDepsHash(
     layerPaths,
@@ -411,11 +442,13 @@ function workspaceSource(
  * release, copy templates, write the workspace package.json
  * with `workspace:*` deps, materialize each module under
  * `<workspace>/frontend-modules/<safeName>/`, write the generated module
- * registry and dms-main.css, and install deps.
+ * registry and dms-main.css, record the project root the modules' Vite
+ * plugins receive (the current directory when no project is read), and
+ * install deps.
  *
- * `materializeLayers` wipes and recreates `<workspace>/frontend-modules/` from
- * the current module set, and must run before `pnpm install` so pnpm sees the
- * workspace packages.
+ * `materializeLayers` recreates `<workspace>/frontend-modules/` from the
+ * current module set, keeping each copy's `node_modules`, and must run before
+ * `pnpm install` so pnpm sees the workspace packages.
  */
 export async function setupWorkspace(
   opts: SetupWorkspaceOptions,
@@ -433,6 +466,7 @@ export async function setupWorkspace(
   materializeLayers(workspaceDir, layers);
   writeDerivedOutputs(workspaceDir, layers);
   writeDmsMainCss(workspaceDir, layers);
+  writeProjectRoot(workspaceDir, opts.project?.projectDir ?? process.cwd());
 
   const layerPaths = layers.map((layer) => layer.path);
   const shouldInstall =

@@ -13,6 +13,7 @@ import { after, describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import type { ResolvedLayer } from "../src/common";
 import { materializeWorkspace } from "../src/verify-source-workspace";
+import { vitePluginContext } from "../templates/vue/frontend-build-loader";
 import { jsonAt, readJson } from "./helpers/json";
 import { isText } from "./helpers/guards";
 import { isPlainObject } from "../src/internal/plain-object";
@@ -77,7 +78,7 @@ function writtenOverrides(
   localPackages: Record<string, string> = {},
 ) {
   const workspace = directory("dms-verify-workspace-");
-  materializeWorkspace(workspace, layers, localPackages);
+  materializeWorkspace(workspace, layers, localPackages, workspace);
   const overrides = jsonAt(
     readJson(join(workspace, "package.json")),
     "pnpm",
@@ -242,12 +243,24 @@ void describe("the workspace verify-source installs", () => {
 void describe("the files of the workspace verify-source installs", () => {
   void it("gives the workspace the tsconfig.json vue-tsc reads, under that name", () => {
     const workspace = directory("dms-verify-workspace-");
-    materializeWorkspace(workspace, [layer("demo-frontend-vue")], {});
+    materializeWorkspace(
+      workspace,
+      [layer("demo-frontend-vue")],
+      {},
+      workspace,
+    );
     assert.ok(
       jsonAt(readJson(join(workspace, "tsconfig.json")), "files"),
       "the workspace tsconfig lists its root files",
     );
     assert.equal(existsSync(join(workspace, "tsconfig.workspace.json")), false);
+  });
+
+  void it("gives the modules' Vite plugins the project verify-source runs for as their project root", () => {
+    const workspace = directory("dms-verify-workspace-");
+    const project = directory("dms-verify-project-");
+    materializeWorkspace(workspace, [layer("demo-frontend-vue")], {}, project);
+    assert.deepEqual(vitePluginContext(workspace), { projectRoot: project });
   });
 });
 

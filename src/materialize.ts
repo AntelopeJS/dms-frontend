@@ -17,6 +17,7 @@ import {
   FRONTEND_BUILD_ENTRY,
   PUBLIC_ENDPOINTS_FILE,
   LAYERS_SUBDIR,
+  PROJECT_ROOT_FILE,
   SERVER_OPTIONS_FILE,
   TAILWIND_SOURCE_GLOB,
   TEMPLATE_FILES,
@@ -154,16 +155,39 @@ export function materializeLayers(
   layers: ResolvedLayer[],
 ): void {
   const layersRoot = join(workspaceDir, LAYERS_SUBDIR);
-
-  if (existsSync(layersRoot)) {
-    rmSync(layersRoot, { recursive: true, force: true });
-  }
+  const copied = layers.filter((layer) => layer.packageName);
+  clearLayerCopies(
+    layersRoot,
+    new Set(copied.map((layer) => getLayerWorkspacePath(workspaceDir, layer))),
+  );
   mkdirSync(layersRoot, { recursive: true });
 
-  for (const layer of layers) {
-    if (!layer.packageName) continue;
+  for (const layer of copied) {
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     copyLayerSource(layer.path, dest, workspaceDir);
+  }
+}
+
+/** The folder in which pnpm installs a copy's dependencies. */
+const INSTALL_DIRECTORY = "node_modules";
+
+/**
+ * Removes everything under `layersRoot` except the installed dependencies of
+ * each copy in `kept`. A `link:` dependency is installed only there, and the
+ * deps hash does not install it again while its inputs are unchanged.
+ */
+function clearLayerCopies(layersRoot: string, kept: ReadonlySet<string>): void {
+  if (!existsSync(layersRoot)) return;
+  for (const entry of readdirSync(layersRoot, { withFileTypes: true })) {
+    const copy = join(layersRoot, entry.name);
+    if (!entry.isDirectory() || !kept.has(copy)) {
+      rmSync(copy, { recursive: true, force: true });
+      continue;
+    }
+    for (const name of readdirSync(copy)) {
+      if (name !== INSTALL_DIRECTORY)
+        rmSync(join(copy, name), { recursive: true, force: true });
+    }
   }
 }
 
@@ -221,6 +245,8 @@ function copyLayerDirectory(
  * offender is a postinstall that recursively prepares the generated workspace
  * from inside the copied module. Development
  * dependencies are omitted because the generated host owns its toolchain.
+ * Each `workspace:` dependency becomes a `link:` to the package the layer's
+ * source folder resolves: the generated workspace holds no such package.
  */
 function copyLayerSource(
   src: string,
@@ -230,7 +256,7 @@ function copyLayerSource(
   const copy = { root: src, workspace: realpathSync.native(workspaceDir) };
   copyLayerDirectory(copy, src, dest, [realpathSync.native(src)]);
 
-  sanitizeLayerPackage(join(dest, "package.json"));
+  sanitizeLayerPackage(join(dest, "package.json"), src);
   sanitizeBuildDeclaration(join(dest, FRONTEND_BUILD_ENTRY));
 }
 
@@ -239,10 +265,10 @@ function sanitizeBuildDeclaration(file: string): void {
   applyContent(sanitizedBuildDeclaration(readFileSync(file, "utf-8")), file);
 }
 
-function sanitizeLayerPackage(pkgPath: string): void {
+function sanitizeLayerPackage(pkgPath: string, sourceRoot: string): void {
   if (!existsSync(pkgPath)) return;
   applyContent(
-    sanitizedPackageContent(readFileSync(pkgPath, "utf-8")),
+    sanitizedPackageContent(readFileSync(pkgPath, "utf-8"), sourceRoot),
     pkgPath,
   );
 }
@@ -390,6 +416,20 @@ function writeServerOptions(
   write(
     join(workspaceDir, SERVER_OPTIONS_FILE),
     `${JSON.stringify({ modules, environment: MANIFEST_SECRET_ENV }, null, 2)}\n`,
+  );
+}
+
+/**
+ * Record the project the workspace is set up for: the generated Vite configs
+ * give its absolute path to each module's Vite plugin factory.
+ */
+export function writeProjectRoot(
+  workspaceDir: string,
+  projectDir: string,
+): void {
+  writeShareableFile(
+    join(workspaceDir, PROJECT_ROOT_FILE),
+    `${JSON.stringify({ root: resolve(projectDir) }, null, 2)}\n`,
   );
 }
 

@@ -38,6 +38,12 @@ import {
 const WATCH_DEBOUNCE_MS = 80;
 
 /**
+ * How late the end of a quiet period may come before the event loop counts as
+ * blocked during it (see `createPassScheduler`).
+ */
+const STALL_TOLERANCE_MS = 20;
+
+/**
  * Least time between a pass that regenerated a derived output and the next
  * pass. It must stay above the 50 ms during which Vite's file watcher
  * (chokidar, without FSEvents, so on Linux) drops a second change to the same
@@ -140,7 +146,7 @@ function createLayerSync(
       const destPath = join(dest, rel);
       if (rel === "package.json") {
         applyContent(
-          sanitizedPackageContent(readFileSync(srcPath, "utf-8")),
+          sanitizedPackageContent(readFileSync(srcPath, "utf-8"), src),
           destPath,
         );
       } else if (rel === FRONTEND_BUILD_ENTRY) {
@@ -417,6 +423,12 @@ function runPass(
  * never within `DERIVED_REFRESH_GAP_MS` of a pass that regenerated a derived
  * output. One pass for every layer, rather than one per layer, is what makes
  * the changes of several layers saved together one regeneration.
+ *
+ * A wait that ends more than `STALL_TOLERANCE_MS` late was not quiet: the
+ * event loop was blocked, and the events of the same save can still be queued
+ * behind the timer, such as a file in a new directory, which the watcher
+ * reports only after reading that directory. The pass then waits one more
+ * quiet period, so they join it.
  */
 function createPassScheduler(pass: () => boolean) {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -427,11 +439,19 @@ function createPassScheduler(pass: () => boolean) {
     if (pass()) lastRegeneration = Date.now();
   };
 
+  const wait = (delayMs: number, isRetry: boolean): void => {
+    const due = Date.now() + delayMs;
+    timer = setTimeout(() => {
+      if (isRetry || Date.now() - due <= STALL_TOLERANCE_MS) flush();
+      else wait(WATCH_DEBOUNCE_MS, true);
+    }, delayMs);
+  };
+
   return {
     arm: (): void => {
       if (timer) clearTimeout(timer);
       const gap = lastRegeneration + DERIVED_REFRESH_GAP_MS - Date.now();
-      timer = setTimeout(flush, Math.max(WATCH_DEBOUNCE_MS, gap));
+      wait(Math.max(WATCH_DEBOUNCE_MS, gap), false);
     },
     flushNow: (): void => {
       if (!timer) return;

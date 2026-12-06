@@ -1,8 +1,10 @@
-import { isAbsolute, posix, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { isAbsolute, join, posix, resolve } from "node:path";
 import { normalizePath, type Plugin, type Rollup } from "vite";
 import type {
   DmsFrontendBuild,
   DmsFrontendBuildSetup,
+  DmsVitePluginContext,
 } from "./frontend-build.ts";
 
 /** A module's `dms.frontend.build.ts`, as the generated loader imports it. */
@@ -272,10 +274,14 @@ function promisedPlugins(label: string): Error {
   );
 }
 
-function createdPlugins(label: string, create: VitePluginFactory): Plugin[] {
+function createdPlugins(
+  label: string,
+  create: VitePluginFactory,
+  context: DmsVitePluginContext,
+): Plugin[] {
   let created: unknown;
   try {
-    created = create();
+    created = create(context);
   } catch (error) {
     throw attribute(label, error);
   }
@@ -288,15 +294,16 @@ function createdPlugins(label: string, create: VitePluginFactory): Plugin[] {
 /**
  * The Vite plugins the modules registered with `registerVitePlugins`, in module
  * order and then call order. Each module's factories run here, in the build
- * process. A factory that throws, returns a Promise, or returns anything but an
- * array of plugin objects (or nothing) fails with a message naming the module,
- * and so does an error thrown by a hook of one of its plugins. As in a Vite
- * configuration, false, null and undefined entries are skipped and nested
- * arrays are flattened.
+ * process, and receive `context`. A factory that throws, returns a Promise, or
+ * returns anything but an array of plugin objects (or nothing) fails with a
+ * message naming the module, and so does an error thrown by a hook of one of
+ * its plugins. As in a Vite configuration, false, null and undefined entries
+ * are skipped and nested arrays are flattened.
  */
 export function vitePlugins(
   modules: readonly FrontendModuleName[],
   buildDeclarations: readonly FrontendBuildDeclaration[],
+  context: DmsVitePluginContext,
 ): Plugin[] {
   const names = new Map(
     modules.map((module) => [module.id, module.name ?? module.id]),
@@ -304,9 +311,36 @@ export function vitePlugins(
   return buildDeclarations.flatMap(({ id, setup }) => {
     const label = names.get(id) ?? id;
     return declared(setup).pluginFactories.flatMap((create) =>
-      createdPlugins(label, create).map((plugin) =>
+      createdPlugins(label, create, context).map((plugin) =>
         attributedPlugin(label, plugin),
       ),
     );
   });
+}
+
+const PROJECT_ROOT_FILE = "generated-project.json";
+
+function isProjectRecord(value: unknown): value is { root: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "root" in value &&
+    typeof value.root === "string" &&
+    isAbsolute(value.root)
+  );
+}
+
+/**
+ * What the modules' plugin factories receive in the workspace at
+ * `workspaceDir`: the project root its setup recorded. A workspace that no
+ * `ajs dms` command set up has no record, and its project is the current
+ * directory.
+ */
+export function vitePluginContext(workspaceDir: string): DmsVitePluginContext {
+  const file = join(workspaceDir, PROJECT_ROOT_FILE);
+  if (!existsSync(file)) return { projectRoot: process.cwd() };
+  const record: unknown = JSON.parse(readFileSync(file, "utf8"));
+  if (!isProjectRecord(record))
+    throw new TypeError(`${file} does not name an absolute project root.`);
+  return { projectRoot: record.root };
 }

@@ -43,6 +43,10 @@ async function emailWorkspace(templates: Record<string, string>): Promise<{
     join(workspace, "app-configs.generated.ts"),
     "export const appConfigs = [];\n",
   );
+  writeFileSync(
+    join(workspace, "frontend-builds.generated.ts"),
+    "export const frontendBuilds = [];\n",
+  );
   mkdirSync(join(workspace, "locales.generated"));
   writeFileSync(join(workspace, "locales.generated", "en.json"), "{}");
   mkdirSync(join(moduleRoot, "emails"), { recursive: true });

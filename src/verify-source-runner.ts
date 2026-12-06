@@ -259,7 +259,13 @@ async function verifySources(): Promise<VerificationResult> {
   const tasks = getProcessTasks();
   await tasks.run(
     `Materializing ${pluralize(layers.length, "module")}`,
-    async () => materializeWorkspace(workspace, layers, options.localPackages),
+    async () =>
+      materializeWorkspace(
+        workspace,
+        layers,
+        options.localPackages,
+        options.projectDir,
+      ),
     { done: `Materialized ${pluralize(layers.length, "module")}` },
   );
   await installDeps(workspace, context.mapLine, ["--ignore-scripts"]);
