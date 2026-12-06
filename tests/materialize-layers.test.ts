@@ -245,6 +245,7 @@ void describe("materializeLayers with a workspace: dependency", () => {
     const workspace = writeWorkspace(join(root, "workspace"));
     mkdirSync(join(workspace, "node_modules"));
     materializeLayers(workspace, [layer]);
+    mkdirSync(join(getLayerWorkspacePath(workspace, layer), "node_modules"));
     saveDepsHash(workspace, [layer.path]);
     const second = writePackage(join(root, "store", "design-2"), {
       name: "@fixture/design",
@@ -254,6 +255,41 @@ void describe("materializeLayers with a workspace: dependency", () => {
     linkPackage(second, link);
 
     materializeLayers(workspace, [layer]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), true);
+  });
+
+  void it("keeps the workspace: dependency installed when the workspace is set up again", async () => {
+    const root = temporaryDirectory("materialize-restart-dep-");
+    const design = writePackage(join(root, "packages", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+    materializeLayers(workspace, [layer]);
+    await installDeps(workspace);
+    saveDepsHash(workspace, [layer.path]);
+
+    materializeLayers(workspace, [layer]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), false);
+    assert.equal(installedDesign(workspace, layer), design);
+  });
+
+  void it("installs again when a copy lost its node_modules", () => {
+    const root = temporaryDirectory("materialize-lost-dep-");
+    const design = writePackage(join(root, "packages", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+    mkdirSync(join(workspace, "node_modules"));
+    materializeLayers(workspace, [layer]);
+    saveDepsHash(workspace, [layer.path]);
 
     assert.equal(needsInstall(workspace, [layer.path], false), true);
   });
