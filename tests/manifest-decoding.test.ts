@@ -141,7 +141,10 @@ void describe("fetchManifest decoding", () => {
           headers: ["x-hook-secret"],
         },
       ],
-      backendProxies: [{ path: "/media/**", auth: "none", maxBodyBytes: 10 }],
+      backendProxies: [
+        { path: "/media/**", auth: "none", maxBodyBytes: 10 },
+        { path: "/dms/mcp", auth: "bearer" },
+      ],
     };
     const body = {
       version: 2,
