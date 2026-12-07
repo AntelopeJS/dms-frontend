@@ -2,10 +2,15 @@ import { glob } from "tinyglobby";
 import { SERVER_SOURCES_GUARD } from "../client-server-guard.mjs";
 import { ENTRY_STYLESHEET_LINK } from "./dev-styles.mjs";
 import { ssrRenderer } from "./ssr-module.mjs";
-import { isString } from "./type-guards.mjs";
 
 /** @typedef {import("vite").ViteDevServer} ViteDevServer */
 /** @typedef {import("node:http").OutgoingHttpHeaders | import("node:http").OutgoingHttpHeader[]} HeadFields */
+/**
+ * `writeHead` with every argument Node accepts, a `null` reason included, so
+ * a replacement passes them through as they come.
+ *
+ * @typedef {{ writeHead(status: number, reason?: string | HeadFields | null, headers?: HeadFields): import("node:http").ServerResponse }} HeadWriter
+ */
 
 /**
  * Transforms the background pass runs at once, while no request is open.
@@ -111,17 +116,13 @@ export function holdWarmupUntilAnswered(response) {
   };
   const timer = setTimeout(release, LONGEST_HOLD_MS).unref();
   response.once("close", release);
-  const writeHead = response.writeHead.bind(response);
-  /**
-   * @param {number} status
-   * @param {string | HeadFields} [reason]
-   * @param {HeadFields} [headers]
-   */
-  response.writeHead = (status, reason, headers) => {
+  /** @type {HeadWriter} */
+  const head = response;
+  const writeHead = head.writeHead.bind(response);
+  /** @param {Parameters<HeadWriter["writeHead"]>} args */
+  response.writeHead = (...args) => {
     release();
-    return reason === undefined || isString(reason)
-      ? writeHead(status, reason, headers)
-      : writeHead(status, reason);
+    return writeHead(...args);
   };
 }
 

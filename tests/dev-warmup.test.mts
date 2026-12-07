@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +13,15 @@ import {
   warmPageSources,
 } from "../templates/vue/server/dev-warmup.mjs";
 import { responseOf } from "./helpers/http-doubles";
+
+/** `writeHead` as Node accepts it, a `null` reason included, which its types leave out. */
+interface NullReasonHead {
+  writeHead(
+    status: number,
+    reason: string | null | undefined,
+    headers: OutgoingHttpHeaders,
+  ): ServerResponse;
+}
 
 const SERVER = resolve("templates/vue/server.mjs");
 const READY = /Server ready on http:\/\/127\.0\.0\.1:\d+/;
@@ -222,4 +232,17 @@ export function registerDmsIconCollections() {}
       assert.equal(transforms.ran.size, PAGES.length + 1);
     },
   );
+
+  void it("passes every writeHead argument through, a null reason included", () => {
+    const response = responseOf();
+    holdWarmupUntilAnswered(response);
+    response.setHeader("x-kept", "1");
+
+    const head: NullReasonHead = response;
+    const returned = head.writeHead(200, null, { "x-added": "1" });
+
+    assert.equal(returned, response);
+    assert.equal(response.getHeader("x-added"), "1");
+    assert.equal(response.getHeader("x-kept"), "1");
+  });
 });
