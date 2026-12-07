@@ -10,6 +10,7 @@ import {
   type Plugin,
 } from "vite";
 import { clientOutput, onBuildLog } from "./client-chunking.mjs";
+import { devWatchOptions } from "./dev-watch.mjs";
 import { recordEntryWeight } from "./entry-weight.mjs";
 import { rejectBackendSources } from "./backend-boundary.mjs";
 import { rejectServerSourcesInClient } from "./client-server-guard.mjs";
@@ -323,7 +324,11 @@ export default defineConfig({
     entries: optimizerEntries,
   },
   ssr: { noExternal: ["@nuxt/icon", "@nuxt/ui"] },
-  server: { strictPort: true, allowedHosts: [".onamp.dev"] },
+  server: {
+    strictPort: true,
+    allowedHosts: [".onamp.dev"],
+    watch: devWatchOptions(import.meta.dirname),
+  },
   build: {
     manifest: true,
     outDir: "dist/client",
