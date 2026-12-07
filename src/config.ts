@@ -115,6 +115,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["globals.d.ts", "globals.d.ts"],
   ["compress-assets.mjs", "compress-assets.mjs"],
   ["head-order.mjs", "head-order.mjs"],
+  ["dev-watch.mjs", "dev-watch.mjs"],
   ["client-chunking.mjs", "client-chunking.mjs"],
   ["entry-weight.mjs", "entry-weight.mjs"],
   ["backend-boundary.mjs", "backend-boundary.mjs"],
