@@ -1,8 +1,11 @@
 import { glob } from "tinyglobby";
+import { SERVER_SOURCES_GUARD } from "../client-server-guard.mjs";
 import { ENTRY_STYLESHEET_LINK } from "./dev-styles.mjs";
 import { ssrRenderer } from "./ssr-module.mjs";
+import { isString } from "./type-guards.mjs";
 
 /** @typedef {import("vite").ViteDevServer} ViteDevServer */
+/** @typedef {import("node:http").OutgoingHttpHeaders | import("node:http").OutgoingHttpHeader[]} HeadFields */
 
 /**
  * Transforms the background pass runs at once, while no request is open.
@@ -12,16 +15,13 @@ import { ssrRenderer } from "./ssr-module.mjs";
  */
 const BACKGROUND_TRANSFORMS = 4;
 
-/** A response open longer than this, a stream, no longer holds the pass back. */
+/** A response that writes no head for this long no longer holds the pass back. */
 const LONGEST_HOLD_MS = 60_000;
 
 /** Responses the server has not finished, each holding the pass back. */
 let openResponses = 0;
 /** @type {(() => void)[]} */
 const resumeWhenIdle = [];
-
-/** A module's server entry, or a file under a `server/` directory. */
-const SERVER_SOURCE = /\/server\/|\/dms\.server\.[cm]?[jt]sx?$/;
 
 /**
  * Loads what any first page needs, so a request no longer waits for it: the
@@ -49,8 +49,25 @@ export async function warmFirstPage(devServer) {
 }
 
 /**
+ * Whether a file is a module's server code, as the client guard tells it: a
+ * `server/` directory or a `dms.server.*` inside a module root.
+ *
+ * @param {ViteDevServer} devServer
+ * @returns {(file: string) => boolean}
+ */
+function serverSourceTest(devServer) {
+  /** @type {import("vite").Plugin<import("../client-server-guard.mjs").ServerSourcesApi> | undefined} */
+  const guard = devServer.config.plugins.find(
+    (plugin) => plugin.name === SERVER_SOURCES_GUARD,
+  );
+  return guard?.api?.isServerSource ?? (() => false);
+}
+
+/**
  * The page sources the dependency optimizer crawls (`optimizeDeps.entries`),
- * as module URLs, without the modules' server code, which no page imports.
+ * as module URLs, without declaration files and the modules' server code,
+ * which no page imports. An ignore pattern only applies under `root`, so both
+ * are filtered by path.
  *
  * @param {ViteDevServer} devServer
  * @returns {Promise<string[]>}
@@ -61,34 +78,51 @@ async function pageSourceUrls(devServer) {
   const files = await glob(optimizeDeps.entries, {
     absolute: true,
     cwd: root,
-    ignore: ["**/node_modules/**", "**/*.d.ts"],
+    ignore: ["**/node_modules/**"],
   });
+  const isServerSource = serverSourceTest(devServer);
   return files
+    .filter((file) => !file.endsWith(".d.ts") && !isServerSource(file))
     .map((file) =>
       file.startsWith(`${root}/`) ? file.slice(root.length) : `/@fs/${file}`,
-    )
-    .filter((url) => !SERVER_SOURCE.test(url));
+    );
 }
 
 /**
- * Holds the background pass back until `response` closes. Rendering a page
- * loads modules one import after the other, and any transform running beside
- * it delays every step of that chain.
+ * Holds the background pass back until `response` writes its head or closes.
+ * Rendering a page loads modules one import after the other, and any transform
+ * running beside it delays every step of that chain. A page and a module are
+ * transformed or rendered before their head is written; past it, a response
+ * only sends what is ready, so a stream (`text/event-stream`) left open holds
+ * nothing back.
  *
- * @param {import("node:events").EventEmitter} response
+ * @param {import("node:http").ServerResponse} response
  */
-export function holdWarmupUntilClosed(response) {
+export function holdWarmupUntilAnswered(response) {
   openResponses += 1;
   let held = true;
   const release = () => {
     if (!held) return;
     held = false;
+    clearTimeout(timer);
     openResponses -= 1;
     if (openResponses === 0)
       for (const resume of resumeWhenIdle.splice(0)) resume();
   };
+  const timer = setTimeout(release, LONGEST_HOLD_MS).unref();
   response.once("close", release);
-  setTimeout(release, LONGEST_HOLD_MS).unref();
+  const writeHead = response.writeHead.bind(response);
+  /**
+   * @param {number} status
+   * @param {string | HeadFields} [reason]
+   * @param {HeadFields} [headers]
+   */
+  response.writeHead = (status, reason, headers) => {
+    release();
+    return reason === undefined || isString(reason)
+      ? writeHead(status, reason, headers)
+      : writeHead(status, reason);
+  };
 }
 
 /** @returns {Promise<void> | undefined} */

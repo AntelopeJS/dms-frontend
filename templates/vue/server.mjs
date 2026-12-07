@@ -34,7 +34,7 @@ import {
 } from "./server/vite-errors.mjs";
 import { documentStyleTags } from "./server/dev-styles.mjs";
 import {
-  holdWarmupUntilClosed,
+  holdWarmupUntilAnswered,
   warmFirstPage,
   warmPageSources,
 } from "./server/dev-warmup.mjs";
@@ -492,7 +492,7 @@ async function writeRequestFailure(error, request, response) {
  * @returns {Promise<void>}
  */
 export async function handleRequestSafely(request, response) {
-  if (vite) holdWarmupUntilClosed(response);
+  if (vite) holdWarmupUntilAnswered(response);
   try {
     if (!hasOriginFormTarget(request)) {
       requestFailure.writeBadRequest(response);

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer, type Logger, normalizePath, type Plugin } from "vite";
+import { rejectServerSourcesInClient } from "../templates/vue/client-server-guard.mjs";
 import {
-  holdWarmupUntilClosed,
+  holdWarmupUntilAnswered,
   warmPageSources,
 } from "../templates/vue/server/dev-warmup.mjs";
+import { responseOf } from "./helpers/http-doubles";
 
 const SERVER = resolve("templates/vue/server.mjs");
 const READY = /Server ready on http:\/\/127\.0\.0\.1:\d+/;
@@ -102,27 +103,37 @@ function slowTransforms(transforms: Transforms): Plugin {
 const PAGES = Array.from({ length: 8 }, (_, index) => `app/page-${index}.ts`);
 
 /**
- * A Vite server over page sources, a failing one and server code, whose
- * optimizer entries list them all, as the workspace's do.
+ * A Vite server over a module's page sources, a failing one and server code,
+ * whose optimizer entries list them all, as the workspace's do. The module
+ * sits outside the Vite root, served under `/@fs/`, in a directory named
+ * `server` that is not the module's own.
  */
 async function pageSourcesServer(context: TestContext) {
   const root = temporaryRoot({
+    "site/index.html": "<!doctype html>\n",
     ...Object.fromEntries(
-      PAGES.map((page) => [page, "export const page = 1;\n"]),
+      PAGES.map((page) => [
+        `server/module/${page}`,
+        "export const page = 1;\n",
+      ]),
     ),
-    "app/fails.ts": "export const fails = 1;\n",
-    "app/types.d.ts": "export type Page = number;\n",
-    "app/server/secret.ts": "export const secret = 1;\n",
-    "dms.server.ts": "export const server = 1;\n",
+    "server/module/app/fails.ts": "export const fails = 1;\n",
+    "server/module/app/types.d.ts": "export type Page = number;\n",
+    "server/module/app/server/secret.ts": "export const secret = 1;\n",
+    "server/module/dms.server.ts": "export const server = 1;\n",
   });
-  const posixRoot = normalizePath(root);
+  const moduleRoot = join(root, "server", "module");
+  const posixRoot = normalizePath(moduleRoot);
   const transforms: Transforms = { ran: new Set(), mostAtOnce: 0 };
   const errors: string[] = [];
   const devServer = await createServer({
     configFile: false,
-    root,
+    root: join(root, "site"),
     customLogger: recordingLogger(errors),
-    plugins: [slowTransforms(transforms)],
+    plugins: [
+      rejectServerSourcesInClient([moduleRoot]),
+      slowTransforms(transforms),
+    ],
     optimizeDeps: {
       noDiscovery: true,
       entries: [`${posixRoot}/app/**/*.ts`, `${posixRoot}/dms.server.ts`],
@@ -184,14 +195,29 @@ export function registerDmsIconCollections() {}
     { timeout: 30_000 },
     async (context) => {
       const { devServer, transforms } = await pageSourcesServer(context);
-      const response = new EventEmitter();
-      holdWarmupUntilClosed(response);
+      const response = responseOf();
+      holdWarmupUntilAnswered(response);
 
       const pass = warmPageSources(devServer);
       await delay(300);
       assert.equal(transforms.ran.size, 0);
       response.emit("close");
       await pass;
+
+      assert.equal(transforms.ran.size, PAGES.length + 1);
+    },
+  );
+
+  void it(
+    "transforms past a stream left open once its head is written",
+    { timeout: 30_000 },
+    async (context) => {
+      const { devServer, transforms } = await pageSourcesServer(context);
+      const stream = responseOf();
+      holdWarmupUntilAnswered(stream);
+      stream.writeHead(200, { "content-type": "text/event-stream" });
+
+      await warmPageSources(devServer);
 
       assert.equal(transforms.ran.size, PAGES.length + 1);
     },
