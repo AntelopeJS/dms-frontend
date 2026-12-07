@@ -67,6 +67,9 @@ function directUrl(url) {
   return `${url}${url.includes("?") ? "&" : "?"}direct`;
 }
 
+/** The URL every development document loads the entry stylesheet from. */
+export const ENTRY_STYLESHEET_LINK = directUrl(ENTRY_STYLESHEET);
+
 /**
  * @param {StyleServer} devServer
  * @returns {StyleModule[]}
