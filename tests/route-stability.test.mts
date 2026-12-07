@@ -190,12 +190,16 @@ void describe("Navigation to the URL shown", () => {
     assert.deepEqual(urls, []);
   });
 
-  void it("navigates to another site at the same path", async (context) => {
+  void it("leaves another site at the same path to the browser", async (context) => {
+    const loaded: string[] = [];
+    Object.assign(location, { assign: (url: string) => loaded.push(url) });
+
     const urls = await navigations(
       (dmsRouter) => dmsRouter.push("https://elsewhere.example/runs?tab=open"),
       context,
     );
 
-    assert.deepEqual(urls, ["https://elsewhere.example/runs?tab=open"]);
+    assert.deepEqual(urls, []);
+    assert.deepEqual(loaded, ["https://elsewhere.example/runs?tab=open"]);
   });
 });

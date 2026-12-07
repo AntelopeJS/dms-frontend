@@ -17,7 +17,11 @@ import { uiInertiaPage } from "./ui-inertia-page.mjs";
 import { uiKbd } from "./ui-kbd.mjs";
 import { uiLazyIcons } from "./ui-lazy-icons.mjs";
 import { uiRequestState } from "./ui-request-state.mjs";
-import { autoImportDirectories, vitePlugins } from "./frontend-build-loader.ts";
+import {
+  autoImportDirectories,
+  vitePluginContext,
+  vitePlugins,
+} from "./frontend-build-loader.ts";
 import { autoImportSources } from "./auto-imports.mjs";
 import { frontendBuilds } from "./frontend-builds.generated.ts";
 import { orderHeadForFirstPaint } from "./head-order.mjs";
@@ -131,6 +135,7 @@ const importDirectories = autoImportDirectories(
   frontendBuilds,
   (message) => logger.warn(message),
 );
+const pluginContext = vitePluginContext(import.meta.dirname);
 /**
  * The auto-imported types, as declarations Vue's SFC compiler reads: without
  * them a prop typed with one compiles to the wrong runtime type.
@@ -286,9 +291,11 @@ export default defineConfig({
       },
     }),
     paintBeforeHydrate(),
-    ...vitePlugins(registry.modules, frontendBuilds),
+    ...vitePlugins(registry.modules, frontendBuilds, pluginContext),
   ],
-  worker: { plugins: () => vitePlugins(registry.modules, frontendBuilds) },
+  worker: {
+    plugins: () => vitePlugins(registry.modules, frontendBuilds, pluginContext),
+  },
   resolve: {
     dedupe: DEDUPED_PACKAGES,
     alias: {

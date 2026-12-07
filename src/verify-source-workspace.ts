@@ -13,6 +13,7 @@ import {
   materializeLayers,
   type ResolvedLayer,
   writeFrontendModuleRegistry,
+  writeProjectRoot,
   writeWorkspacePackageJson,
 } from "./common";
 import { WORKSPACE_TSCONFIG_TEMPLATE } from "./config";
@@ -137,12 +138,14 @@ function workspaceSpec(workspace: string, spec: string): string {
 /**
  * Fills `workspace` with the renderer template and `layers`, carries the
  * overrides the layers were installed with, and points the layers and `localPackages` at
- * their copies through `pnpm.overrides`, over any layer override.
+ * their copies through `pnpm.overrides`, over any layer override. The modules'
+ * Vite plugins get `projectDir` as their project root.
  */
 export function materializeWorkspace(
   workspace: string,
   layers: ResolvedLayer[],
   localPackages: Record<string, string>,
+  projectDir: string,
 ) {
   const templateRoot = join(getPackageRoot(), "templates", "vue");
   const templateFiles = readdirSync(templateRoot).filter(
@@ -163,6 +166,7 @@ export function materializeWorkspace(
     removeDevelopmentDependencies(module.root);
   });
   writeFrontendModuleRegistry(workspace, layers);
+  writeProjectRoot(workspace, projectDir);
   writeFileSync(
     join(workspace, "dms-main.css"),
     '@import "tailwindcss";\n@import "@nuxt/ui";\n',

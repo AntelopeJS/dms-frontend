@@ -3,16 +3,20 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import {
   getLayerWorkspacePath,
+  installDeps,
   materializeLayers,
+  needsInstall,
+  saveDepsHash,
   type ResolvedLayer,
 } from "../src/common";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
@@ -190,6 +194,168 @@ void describe("materializeLayers through symlinks and dot-named folders", () => 
     assert.equal(existsSync(join(copy, "..b", "node_modules")), false);
   });
 });
+
+void describe("materializeLayers with a workspace: dependency", () => {
+  void it("installs a module whose workspace: dependency resolves from its source checkout", async () => {
+    const root = temporaryDirectory("materialize-workspace-dep-");
+    const design = writePackage(join(root, "packages", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+
+    materializeLayers(workspace, [layer]);
+    await installDeps(workspace);
+
+    assert.equal(installedDesign(workspace, layer), design);
+  });
+
+  void it("installs a module reached through a link whose dependency sits beside its real folder", async () => {
+    const root = temporaryDirectory("materialize-installed-dep-");
+    const store = join(root, "node_modules", ".pnpm", "module", "node_modules");
+    const design = writePackage(join(store, "@fixture", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const real = writeModule(join(store, "@fixture", "module"));
+    const layer = {
+      ...real,
+      path: join(root, "node_modules", "@fixture", "module"),
+    };
+    linkPackage(real.path, layer.path);
+    const workspace = writeWorkspace(join(root, "workspace"));
+
+    materializeLayers(workspace, [layer]);
+    await installDeps(workspace);
+
+    assert.equal(installedDesign(workspace, layer), design);
+  });
+
+  void it("installs again once the package a workspace: dependency resolves to moves", () => {
+    const root = temporaryDirectory("materialize-moved-dep-");
+    const first = writePackage(join(root, "store", "design-1"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    const link = join(layer.path, "node_modules", "@fixture", "design");
+    linkPackage(first, link);
+    const workspace = writeWorkspace(join(root, "workspace"));
+    mkdirSync(join(workspace, "node_modules"));
+    materializeLayers(workspace, [layer]);
+    mkdirSync(join(getLayerWorkspacePath(workspace, layer), "node_modules"));
+    saveDepsHash(workspace, [layer.path]);
+    const second = writePackage(join(root, "store", "design-2"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    rmSync(link);
+    linkPackage(second, link);
+
+    materializeLayers(workspace, [layer]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), true);
+  });
+
+  void it("keeps the workspace: dependency installed when the workspace is set up again", async () => {
+    const root = temporaryDirectory("materialize-restart-dep-");
+    const design = writePackage(join(root, "packages", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+    materializeLayers(workspace, [layer]);
+    await installDeps(workspace);
+    saveDepsHash(workspace, [layer.path]);
+
+    materializeLayers(workspace, [layer]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), false);
+    assert.equal(installedDesign(workspace, layer), design);
+  });
+
+  void it("installs again when a copy lost its node_modules", () => {
+    const root = temporaryDirectory("materialize-lost-dep-");
+    const design = writePackage(join(root, "packages", "design"), {
+      name: "@fixture/design",
+      version: "1.0.0",
+    });
+    const layer = writeModule(join(root, "packages", "module"));
+    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+    mkdirSync(join(workspace, "node_modules"));
+    materializeLayers(workspace, [layer]);
+    saveDepsHash(workspace, [layer.path]);
+
+    assert.equal(needsInstall(workspace, [layer.path], false), true);
+  });
+
+  void it("names the workspace: dependency that resolves from nowhere", () => {
+    const root = temporaryDirectory("materialize-missing-dep-");
+    const layer = writeModule(join(root, "packages", "module"));
+    const workspace = writeWorkspace(join(root, "workspace"));
+
+    assert.throws(
+      () => materializeLayers(workspace, [layer]),
+      /@fixture\/design/,
+    );
+  });
+});
+
+interface FixturePackage {
+  name: string;
+  version?: string;
+  private?: boolean;
+  dependencies?: Record<string, string>;
+}
+
+function writePackage(path: string, manifest: FixturePackage): string {
+  mkdirSync(path, { recursive: true });
+  writeFileSync(join(path, "package.json"), JSON.stringify(manifest));
+  return realpathSync.native(path);
+}
+
+function writeModule(path: string): ResolvedLayer {
+  writePackage(path, {
+    name: "@fixture/module",
+    version: "1.0.0",
+    dependencies: { "@fixture/design": "workspace:~" },
+  });
+  return { path, packageName: "@fixture/module", priority: 10 };
+}
+
+function linkPackage(target: string, path: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  symlinkSync(target, path, "junction");
+}
+
+function writeWorkspace(path: string): string {
+  writePackage(path, {
+    name: "fixture-workspace",
+    private: true,
+    dependencies: { "@fixture/module": "workspace:*" },
+  });
+  writeFileSync(
+    join(path, "pnpm-workspace.yaml"),
+    "packages:\n  - frontend-modules/*\n",
+  );
+  return path;
+}
+
+function installedDesign(workspace: string, layer: ResolvedLayer): string {
+  return realpathSync.native(
+    join(
+      getLayerWorkspacePath(workspace, layer),
+      "node_modules",
+      "@fixture",
+      "design",
+    ),
+  );
+}
 
 function writeLayer(path: string): ResolvedLayer {
   mkdirSync(join(path, "app"), { recursive: true });

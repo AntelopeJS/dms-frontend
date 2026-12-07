@@ -19,6 +19,8 @@ let productionAssetVersion;
  * page of a dashboard people navigate constantly.
  */
 export const PRIVATE_CACHE_CONTROL = "private, no-cache";
+/** Only the dashboard frames what this server sends; a page's route rule may widen it. */
+export const SAME_ORIGIN_FRAMING = "frame-ancestors 'self'";
 
 export function assetVersion() {
   if (process.env.DMS_DEV === "true" || !existsSync(CLIENT_MANIFEST_PATH))
@@ -147,6 +149,7 @@ export function heldOnceProps(request) {
 export function inertiaHeaders(version = assetVersion()) {
   return {
     "cache-control": PRIVATE_CACHE_CONTROL,
+    "content-security-policy": SAME_ORIGIN_FRAMING,
     "content-type": "application/json",
     "x-inertia": "true",
     vary: "X-Inertia",
@@ -154,10 +157,14 @@ export function inertiaHeaders(version = assetVersion()) {
   };
 }
 
-/** Headers for a rendered document: same cache stance as an Inertia payload. */
+/**
+ * Headers for a rendered document: same cache and framing stance as an
+ * Inertia payload.
+ */
 export function htmlHeaders() {
   return {
     "cache-control": PRIVATE_CACHE_CONTROL,
+    "content-security-policy": SAME_ORIGIN_FRAMING,
     "content-type": "text/html",
     vary: "X-Inertia",
   };
@@ -182,6 +189,25 @@ export function handleAssetVersionMismatch(request, response) {
   });
   response.end();
   return true;
+}
+
+const SITES = ["http://a.invalid", "https://b.invalid"];
+
+/**
+ * Whether `location`, read against this site, leads to another origin: the
+ * router follows a redirect with its own request, so only one on this site
+ * is the router's to follow. Read against two unrelated origins, a location
+ * stays on both only when it names no host and no scheme of its own.
+ *
+ * @param {string} location
+ * @returns {boolean}
+ */
+export function isOffSite(location) {
+  try {
+    return SITES.some((site) => new URL(location, site).origin !== site);
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -210,13 +236,10 @@ export function redirectFrontendVisit(request, response, location) {
       ...vary,
       location,
     });
+  } else if (isOffSite(location)) {
+    response.writeHead(409, { ...vary, "x-inertia-location": location });
   } else if (location.includes("#") && !request.headers["x-inertia-prefetch"]) {
     response.writeHead(409, { ...vary, "x-inertia-redirect": location });
-  } else if (
-    new URL(location, "http://frontend.local").origin !==
-    "http://frontend.local"
-  ) {
-    response.writeHead(409, { ...vary, "x-inertia-location": location });
   } else {
     response.writeHead(request.method === "GET" ? 302 : 303, {
       ...vary,

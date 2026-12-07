@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import {
   dirname,
   isAbsolute,
@@ -9,6 +9,7 @@ import {
   sep,
 } from "node:path";
 import { CliError } from "@antelopejs/core/cli";
+import { moduleAssetRoots } from "./asset-roots";
 import type { ResolvedLayer } from "./common";
 import { LAYERS_SUBDIR } from "./config";
 import { toPosixPath } from "./fs-sync";
@@ -57,6 +58,9 @@ export const VUE_SHIMS = `declare module "*.vue" {\n  const component: import("v
 const VITE_CLIENT_TYPES = "node_modules/vite/client.d.ts";
 /** The declaration that references every other one, the single file a config that lists its own `files` adds. */
 export const TYPES_ENTRY_FILE = "types.d.ts";
+/** Where a layer keeps the ambient declarations its own files rely on, such as a virtual module of its build. */
+const AMBIENT_DECLARATIONS_DIR = join("app", "build", "types");
+const DECLARATION_SUFFIX = ".d.ts";
 const COPY_ROOT = `./${LAYERS_SUBDIR}/`;
 const GENERATED_FRONTEND_ALIAS = "@frontend/*";
 const EVERY_DIRECTORY = "**/";
@@ -287,12 +291,43 @@ export function relocateTsconfig({
 }
 
 /**
- * The text of the entry declaration: a reference to each file the workspace's
- * tsconfig lists, then to the Vite client types and the `.vue` shims.
+ * Each `app/build/types/*.d.ts` of the modules in `layers`, or of each of a
+ * module's own layers, as a path from `outDir`. A config that lists its own `include` drops them from the sources
+ * it checks, while a file it still reaches, such as a layer's app config,
+ * imports the modules they declare.
  */
-export function typesEntry(template: Pick<Tsconfig, "files">): string {
-  return [...template.files, VITE_CLIENT_TYPES, VUE_SHIMS_FILE]
-    .map((file) => `/// <reference path="./${file}" />\n`)
+export function ambientDeclarations(
+  layers: RelocatedLayer[],
+  outDir: string,
+): string[] {
+  return layers.flatMap(({ source }) =>
+    moduleAssetRoots(source).flatMap(({ absolutePath }) => {
+      const directory = join(absolutePath, AMBIENT_DECLARATIONS_DIR);
+      if (!existsSync(directory)) return [];
+      return readdirSync(directory)
+        .filter((file) => file.endsWith(DECLARATION_SUFFIX))
+        .sort()
+        .map((file) => configPath(outDir, join(directory, file)));
+    }),
+  );
+}
+
+/**
+ * The text of the entry declaration: a reference to each file the workspace's
+ * tsconfig lists, to each of `declarations`, paths from its own directory,
+ * then to the Vite client types and the `.vue` shims.
+ */
+export function typesEntry(
+  template: Pick<Tsconfig, "files">,
+  declarations: string[],
+): string {
+  return [
+    ...template.files.map((file) => `./${file}`),
+    ...declarations,
+    `./${VITE_CLIENT_TYPES}`,
+    `./${VUE_SHIMS_FILE}`,
+  ]
+    .map((file) => `/// <reference path="${file}" />\n`)
     .join("");
 }
 

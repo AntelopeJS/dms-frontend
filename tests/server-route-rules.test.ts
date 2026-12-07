@@ -7,7 +7,13 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  request,
+  type Server,
+} from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -169,6 +175,60 @@ void describe("Route rule declarations", () => {
   });
 });
 
+void describe("Route rule framing policies", () => {
+  void it("ignore a framing policy that would drop frame-ancestors", () => {
+    const { rules, warnings } = resolved([
+      {
+        id: "site",
+        setup: (server) =>
+          server.registerRouteRules({
+            "/a": { headers: { "content-security-policy": "" } },
+            "/b": {
+              headers: { "Content-Security-Policy": "default-src 'self'" },
+            },
+            "/c": {
+              headers: {
+                "content-security-policy":
+                  "frame-ancestors-x https://docs.test",
+              },
+            },
+            "/d": {
+              headers: {
+                "content-security-policy":
+                  "default-src 'self'; frame-ancestors https://docs.test",
+              },
+            },
+            "/e": {
+              headers: {
+                "Content-Security-Policy":
+                  "default-src 'self', FRAME-ANCESTORS 'none'",
+              },
+            },
+            "/f": {
+              headers: {
+                "content-security-policy": "\u00a0frame-ancestors 'self'",
+              },
+            },
+            "/g": {
+              headers: { "content-security-policy": "frame-ancestors\u00a0*" },
+            },
+          }),
+      },
+    ]);
+    assert.deepEqual(
+      rules.map(
+        (rule: { pattern: { pattern: string } }) => rule.pattern.pattern,
+      ),
+      ["/d", "/e"],
+    );
+    assert.equal(warnings.length, 5);
+    assert.match(
+      warnings[1],
+      /"Content-Security-Policy" has no frame-ancestors/,
+    );
+  });
+});
+
 void describe("Route rule headers", () => {
   const rule = { cache: PUBLIC_CACHE, headers: { "x-section": "legal" } };
   const anonymous = requestOf({ method: "GET" });
@@ -214,6 +274,7 @@ export default defineDmsServer((server) => {
   server.registerRouteRules({
     "/legal/**": { cache: { public: true, maxAge: 300 }, headers: { "x-section": "legal" } },
     "/builder/**": { ssr: false },
+    "/embed/**": { headers: { "Content-Security-Policy": "frame-ancestors 'self' https://docs.example" } },
   });
 });
 `;
@@ -243,6 +304,11 @@ void describe("Route rules in the production server", () => {
         request.url ?? "/",
         "http://backend",
       ).searchParams.get("path");
+      if (path?.endsWith("/broken")) {
+        response.writeHead(500, { "content-type": "application/json" });
+        response.end("{}");
+        return;
+      }
       response.writeHead(200, { "content-type": "application/json" });
       response.end(
         JSON.stringify({
@@ -333,4 +399,70 @@ void describe("Route rules in the production server", () => {
     assert.match(html, /<script data-page="app" type="application\/json">/);
     assert.match(html, /<div id="app"><\/div>/);
   });
+
+  registerFramingTests(() => frontendUrl, visit);
 });
+
+function registerFramingTests(
+  frontendUrl: () => string,
+  visit: (path: string, headers?: Record<string, string>) => Promise<Response>,
+): void {
+  const SELF_ONLY = "frame-ancestors 'self'";
+  const WIDENED = "frame-ancestors 'self' https://docs.example";
+  const DOCUMENT_AND_INERTIA: Record<string, string>[] = [
+    {},
+    { "x-inertia": "true" },
+  ];
+
+  void it("lets only the dashboard frame a page without a framing rule, document and Inertia alike", async () => {
+    for (const headers of DOCUMENT_AND_INERTIA) {
+      const response = await visit("/dashboard", headers);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-security-policy"), SELF_ONLY);
+    }
+  });
+
+  void it("lets only the dashboard frame an error page", async () => {
+    for (const headers of DOCUMENT_AND_INERTIA) {
+      const response = await visit("/reports/broken", headers);
+      assert.equal(response.status, 500);
+      assert.equal(response.headers.get("content-security-policy"), SELF_ONLY);
+    }
+  });
+
+  void it("sends a rule's framing policy in place of the default, whatever the header's case", async () => {
+    for (const headers of DOCUMENT_AND_INERTIA)
+      for (const path of ["/embed/block", "/embed/broken"])
+        assert.equal(
+          (await visit(path, headers)).headers.get("content-security-policy"),
+          WIDENED,
+        );
+  });
+
+  const headersAt = (target: string) =>
+    new Promise<IncomingHttpHeaders>((settle, fail) => {
+      request(`${frontendUrl()}/`, {
+        path: target,
+        headers: { accept: "text/html" },
+      })
+        .on("response", (response) => {
+          response.resume();
+          settle(response.headers);
+        })
+        .on("error", fail)
+        .end();
+    });
+
+  void it("applies a rule to every spelling of its path the backend serves as the same page", async () => {
+    for (const target of [
+      "/.//legal/terms",
+      "/x/..//legal//",
+      "/legal/terms//",
+    ])
+      assert.equal((await headersAt(target))["x-section"], "legal", target);
+    assert.equal(
+      (await headersAt("/.//embed/block"))["content-security-policy"],
+      WIDENED,
+    );
+  });
+}
