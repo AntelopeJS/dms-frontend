@@ -1,4 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>AntelopeJS/.github:renovate.json5"]
+  "extends": ["github>AntelopeJS/.github:renovate.json5"],
+  "packageRules": [
+    {
+      "description": "A minor of oxc-parser is a breaking 0.x change the release train counts as a new major, so it gets its own pull request, out of the grouped non-major one",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["oxc-parser", "@oxc-parser/*"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "oxc-parser"
+    }
+  ]
 }
