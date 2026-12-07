@@ -2,6 +2,15 @@ import { relative, sep } from "node:path";
 
 const SERVER_ENTRY = /(?:^|[\\/])dms\.server\.[cm]?[jt]sx?$/;
 
+/** The name of the plugin `rejectServerSourcesInClient` returns. */
+export const SERVER_SOURCES_GUARD = "dms-reject-server-sources-in-client";
+
+/**
+ * @typedef {object} ServerSourcesApi
+ * @property {(id: string) => boolean} isServerSource `isServerSource` over the
+ *   plugin's module roots.
+ */
+
 /**
  * @param {string} id
  * @returns {string}
@@ -58,14 +67,18 @@ export function isServerSource(id, moduleRoots) {
  * passes. Kept beside vite.config.ts rather than inside it so the plugin can be
  * exercised on its own, the way head-order.mjs is.
  *
+ * Its `api.isServerSource` answers for these module roots, for the server code
+ * that looks for it by `SERVER_SOURCES_GUARD`.
+ *
  * @param {readonly string[]} moduleRoots
- * @returns {import("vite").Plugin}
+ * @returns {import("vite").Plugin<ServerSourcesApi>}
  */
 export function rejectServerSourcesInClient(moduleRoots) {
   let ssrBuild = false;
   return {
-    name: "dms-reject-server-sources-in-client",
+    name: SERVER_SOURCES_GUARD,
     enforce: "pre",
+    api: { isServerSource: (id) => isServerSource(id, moduleRoots) },
     configResolved(config) {
       ssrBuild = Boolean(config.build.ssr);
     },
