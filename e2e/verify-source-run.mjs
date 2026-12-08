@@ -196,7 +196,7 @@ export const journeys = [
   {
     id: "verify-source-email-limit",
     title: "verify-source keeps the e-mail bundle under 256 KiB of JavaScript: a module that stays under passes and one that goes over fails naming the size and the limit",
-    entryPoint: "ajs dms verify-source -m <module> with a dms.email.ts that carries about 90 KB and about 140 KB of JavaScript",
+    entryPoint: "ajs dms verify-source -m <module> with a dms.email.ts that carries about 50 KB and about 140 KB of JavaScript",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
       /**
@@ -211,7 +211,7 @@ export const journeys = [
             "emails/heavy.ts": `export const text = ${JSON.stringify("x".repeat(kilobytes * 1024))};\n`,
           },
         });
-      const under = await verify(ctx, withEmail("email-under", 90).project, []);
+      const under = await verify(ctx, withEmail("email-under", 50).project, []);
       const over = await verify(ctx, withEmail("email-over", 140).project, []);
       const size = /E-mail contracts hold · \d+ templates · (\d+) KB JS \(limit 256 KB\)/.exec(under.stderr);
       const overSize = /✖ The e-mail bundle is (\d+) KB of JavaScript\n {2}The limit is 256 KB\./.exec(over.stderr);

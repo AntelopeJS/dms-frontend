@@ -150,6 +150,8 @@ jobs:
           EOF
       - run: pnpm install --no-frozen-lockfile
         working-directory: dms
+      - run: pnpm --dir packages/dms-design build
+        working-directory: dms
       - run: pnpm --dir packages/interface-dms build
         working-directory: dms
       - run: pnpm --dir packages/dms/frontend-vue typecheck

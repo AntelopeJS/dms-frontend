@@ -99,8 +99,8 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
-    "@antelopejs/dms": "~0.25.10",
-    "@antelopejs/interface-dms": "~0.17.3",
+    "@antelopejs/dms": "~0.26.0",
+    "@antelopejs/interface-dms": "~0.18.0",
     "@antelopejs/tooling-configs": "~0.10.21",
     "@iconify/utils": "^3.1.0",
     "@iconify/vue": "^5.0.1",
@@ -155,13 +155,6 @@
   "pnpm": {
     "patchedDependencies": {
       "@vueuse/core@14.4.0": "templates/vue/patches/@vueuse__core@14.4.0.patch"
-    },
-    "packageExtensions": {
-      "@antelopejs/core@1.24": {
-        "dependencies": {
-          "@types/mocha": "^10.0.10"
-        }
-      }
     }
   },
   "antelopeJs": {

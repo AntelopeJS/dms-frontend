@@ -21,21 +21,16 @@ const PROXIES = [
   { path: "no-slash", auth: "none" },
 ];
 
+const BUILD = "antelopejs__dms-frontend-vue";
+const OPERATOR = "DMS_BACKEND_PROXIES";
+
 /**
- * @param {[string, string, string][]} declared Declared patterns, their auth and their declarer
- * @returns {string[]} The report lines for them and the build's own proxies, as the server prints them
+ * @param {[string, string, string][]} rows Patterns, their auth and their declarer, in report order
+ * @returns {string[]} The report lines for them, as the server prints them
  */
-function expectedReport(declared) {
-  /** @type {[string, string, string][]} */
-  const own = [
-    ["/file-storage/upload/**", "none", "antelopejs__dms-frontend-vue"],
-    ["/file-storage/files/**", "none", "antelopejs__dms-frontend-vue"],
-    ["/api/**", "session", "antelopejs__dms-frontend-vue"],
-    ["/dms/**", "session", "antelopejs__dms-frontend-vue"],
-  ];
-  const all = [...own, ...declared];
-  const width = Math.max(...all.map((entry) => entry[0].length));
-  return all.map(([path, auth, owner]) => `  ${path.padEnd(width)}  -> backend (${auth}), declared by ${owner}`);
+function expectedReport(rows) {
+  const width = Math.max(...rows.map((entry) => entry[0].length));
+  return rows.map(([path, auth, owner]) => `  ${path.padEnd(width)}  -> backend (${auth}), declared by ${owner}`);
 }
 
 export const journeys = [
@@ -73,24 +68,21 @@ export const journeys = [
         const report = log.split("\n");
         const start = report.findIndex((line) => line.startsWith("Routing:"));
         const reported = report.slice(start + 1).filter((line) => line.includes("-> backend"));
-        /** @type {[string, string, string][]} */
-        const accepted = [
-          ["/spec/fixed", "none", "DMS_BACKEND_PROXIES"],
-          ["/spec/*", "session", "DMS_BACKEND_PROXIES"],
-          ["/spec/**", "none", "DMS_BACKEND_PROXIES"],
-          ["/hook/**", "none", "DMS_BACKEND_PROXIES"],
-        ];
-        const lines = expectedReport(accepted);
-        const order = [
-          lines[4],
-          lines[0],
-          lines[1],
-          lines[5],
-          lines[2],
-          lines[3],
-          lines[6],
-          lines[7],
-        ];
+        const order = expectedReport([
+          ["/.well-known/oauth-protected-resource/dms/mcp", "bearer", BUILD],
+          ["/dms/mcp", "bearer", BUILD],
+          ["/.well-known/oauth-protected-resource", "bearer", BUILD],
+          ["/.well-known/oauth-authorization-server", "bearer", BUILD],
+          ["/spec/fixed", "none", OPERATOR],
+          ["/dms/oauth/**", "none", BUILD],
+          ["/file-storage/upload/**", "none", BUILD],
+          ["/file-storage/files/**", "none", BUILD],
+          ["/spec/*", "session", OPERATOR],
+          ["/api/**", "session", BUILD],
+          ["/dms/**", "session", BUILD],
+          ["/spec/**", "none", OPERATOR],
+          ["/hook/**", "none", OPERATOR],
+        ]);
         observe(ctx, "the startup report lists each prefix, its auth and its declarer, most specific first", { header: report[start], reported }, [
           ctx.equal("the header line counts the module routes", report[start], "Routing: renderer files, then 35 module routes, then the backend proxies below, then the pages"),
           ctx.equal("the proxies, most specific first, ties in declaration order", reported, order),
