@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.11.19
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.18...v0.11.19)
+
+### 🚀 Enhancements
+
+- **proxy:** Relay an agent's own bearer through auth: "bearer" backend proxies ([#459](https://github.com/AntelopeJS/dms-frontend/pull/459))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#453](https://github.com/AntelopeJS/dms-frontend/pull/453))
+
+### 🔥 Performance
+
+- **dev:** Load the SSR renderer before reporting ready ([#468](https://github.com/AntelopeJS/dms-frontend/pull/468))
+- **dev:** Stop the dev watcher from watching the server build output ([#469](https://github.com/AntelopeJS/dms-frontend/pull/469))
+
+### 🩹 Fixes
+
+- **install:** Keep the caller's pnpm settings out of a generated workspace's install ([#447](https://github.com/AntelopeJS/dms-frontend/pull/447))
+- **prepare-types:** Point the install's absolute links into --out before the rename ([#445](https://github.com/AntelopeJS/dms-frontend/pull/445))
+- **deps:** Update non-major dependencies ([#464](https://github.com/AntelopeJS/dms-frontend/pull/464))
+- **deps:** Keep @oxc-parser bindings on 0.160 and group oxc-parser minors apart ([#465](https://github.com/AntelopeJS/dms-frontend/pull/465))
+
+### 📖 Documentation
+
+- **cli:** Document the default heap and NODE_OPTIONS of dev and build ([#454](https://github.com/AntelopeJS/dms-frontend/pull/454))
+
+### 📦 Build
+
+- **deps:** Move tooling-configs to ~0.10.20 and sync workflows ([#446](https://github.com/AntelopeJS/dms-frontend/pull/446))
+- **deps:** Move tooling-configs to ~0.10.21 and sync workflows ([#448](https://github.com/AntelopeJS/dms-frontend/pull/448))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.25.3 ([#429](https://github.com/AntelopeJS/dms-frontend/pull/429))
+- **deps:** Update dependency @antelopejs/interface-dms to v0.17.7 ([#450](https://github.com/AntelopeJS/dms-frontend/pull/450))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#451](https://github.com/AntelopeJS/dms-frontend/pull/451))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- Maxime Westhoven
+
 ## v0.11.18
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.17...v0.11.18)
