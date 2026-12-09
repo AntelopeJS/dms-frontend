@@ -51,6 +51,13 @@ void describe("the install of a generated workspace", () => {
     assert.equal(env.has("pnpm_config_global_virtual_store_dir"), false);
   });
 
+  void it("runs pnpm with an empty NODE_OPTIONS, so a caller's preload does not freeze its clock", async () => {
+    const env = await installEnv({
+      NODE_OPTIONS: "--max-old-space-size=1024",
+    });
+    assert.equal(env.get("node_options"), "");
+  });
+
   void it("keeps the settings that reach and authenticate to a registry, and the rest of the environment", async () => {
     const credential = randomUUID();
     const env = await installEnv({

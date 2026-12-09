@@ -226,6 +226,7 @@ export async function installDeps(
       env: {
         ...workspaceInstallEnv(process.env),
         npm_config_update_notifier: "false",
+        NODE_OPTIONS: "",
       },
       mapLine,
       onLine: (line) => {
