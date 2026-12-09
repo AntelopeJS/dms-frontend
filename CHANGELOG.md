@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.11.20
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.19...v0.11.20)
+
+### 🩹 Fixes
+
+- **install:** Run the workspace pnpm install with an empty NODE_OPTIONS ([#473](https://github.com/AntelopeJS/dms-frontend/pull/473))
+
+### 🏡 Chore
+
+- **deps:** Build and test against @antelopejs/dms 0.26 and interface-dms 0.18 ([#470](https://github.com/AntelopeJS/dms-frontend/pull/470))
+- **deps:** Update dependency @antelopejs/core to v1.25.4 ([#471](https://github.com/AntelopeJS/dms-frontend/pull/471))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.19
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.18...v0.11.19)
