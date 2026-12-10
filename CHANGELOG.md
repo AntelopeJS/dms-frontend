@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.11.21
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.20...v0.11.21)
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#474](https://github.com/AntelopeJS/dms-frontend/pull/474))
+- **deps:** Hold @intlify/message-compiler at 11.4.2 for Node 20 ([#475](https://github.com/AntelopeJS/dms-frontend/pull/475))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.20
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.19...v0.11.20)
