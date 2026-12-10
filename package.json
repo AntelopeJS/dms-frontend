@@ -90,7 +90,7 @@
     "e2e": "playwright test -c e2e"
   },
   "dependencies": {
-    "@intlify/message-compiler": "^11.1.12",
+    "@intlify/message-compiler": "~11.4.2",
     "chokidar": "^4.0.3",
     "commander": "^13.1.0",
     "ignore": "^7.0.5",
