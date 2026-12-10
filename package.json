@@ -87,7 +87,8 @@
     "format:check": "oxfmt --check .",
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
-    "e2e": "playwright test -c e2e"
+    "e2e": "playwright test -c e2e",
+    "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
     "@intlify/message-compiler": "~11.4.2",
