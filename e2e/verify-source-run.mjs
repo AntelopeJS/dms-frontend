@@ -196,9 +196,13 @@ export const journeys = [
   {
     id: "verify-source-email-limit",
     title: "verify-source keeps the e-mail bundle under 256 KiB of JavaScript: a module that stays under passes and one that goes over fails naming the size and the limit",
-    entryPoint: "ajs dms verify-source -m <module> with a dms.email.ts that carries about 50 KB and about 140 KB of JavaScript",
+    entryPoint: "ajs dms verify-source -m <module> with a dms.email.ts that carries a small padding of JavaScript, then one padded to land 16 KB over the limit from the size the first run measured",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
+      const LIMIT_KB = 256;
+      const UNDER_PADDING_KB = 10;
+      const OVER_MARGIN_KB = 16;
+      const sizeOf = (/** @type {string} */ text) => /E-mail contracts hold · \d+ templates · (\d+) KB JS \(limit 256 KB\)/.exec(text);
       /**
        * @param {string} name The project folder
        * @param {number} kilobytes About how much JavaScript the e-mail template adds
@@ -211,17 +215,20 @@ export const journeys = [
             "emails/heavy.ts": `export const text = ${JSON.stringify("x".repeat(kilobytes * 1024))};\n`,
           },
         });
-      const under = await verify(ctx, withEmail("email-under", 50).project, []);
-      const over = await verify(ctx, withEmail("email-over", 140).project, []);
-      const size = /E-mail contracts hold · \d+ templates · (\d+) KB JS \(limit 256 KB\)/.exec(under.stderr);
+      const under = await verify(ctx, withEmail("email-under", UNDER_PADDING_KB).project, []);
+      const size = sizeOf(under.stderr);
+      const baselineKb = size === null ? 0 : Number(size[1]) - UNDER_PADDING_KB;
+      const overPaddingKb = LIMIT_KB - baselineKb + OVER_MARGIN_KB;
+      const over = await verify(ctx, withEmail("email-over", overPaddingKb).project, []);
       const overSize = /✖ The e-mail bundle is (\d+) KB of JavaScript\n {2}The limit is 256 KB\./.exec(over.stderr);
       await ctx.verify("a bundle under the limit passes and reports its size", [
         ctx.equal("exit 0", under.code, 0),
-        ctx.holds("the size is between 200 KB and 256 KB", size !== null && Number(size[1]) > 200 && Number(size[1]) < 256, size?.[0] ?? under.stderr.slice(-300)),
+        ctx.holds("the size is reported and under the limit", size !== null && Number(size[1]) < LIMIT_KB, size?.[0] ?? under.stderr.slice(-300)),
       ]);
       await ctx.verify("a bundle over the limit fails with its size and the limit", [
         ctx.equal("exit 1", over.code, 1),
-        ctx.holds("the failure names a size above 256 KB and the limit", overSize !== null && Number(overSize[1]) > 256, over.stderr.slice(-400)),
+        ctx.holds("the failure names a size above 256 KB and the limit", overSize !== null && Number(overSize[1]) > LIMIT_KB, over.stderr.slice(-400)),
+        ctx.holds("the size counts the padding: it is the measured baseline plus the padding, to a rounding of 2 KB", overSize !== null && Math.abs(Number(overSize[1]) - (baselineKb + overPaddingKb)) <= 2, over.stderr.slice(-400)),
         ctx.equal("no success summary", over.stderr.includes("Verified"), false),
       ]);
     },
