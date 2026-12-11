@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.12.0
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.21...v0.12.0)
+
+### 🚀 Enhancements
+
+- Require Node.js 22.12 or later ([#479](https://github.com/AntelopeJS/dms-frontend/pull/479))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/dms to v0.26.2 ([#476](https://github.com/AntelopeJS/dms-frontend/pull/476))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.11.0 ([#472](https://github.com/AntelopeJS/dms-frontend/pull/472))
+- **deps:** Update dependency @antelopejs/dms to ~0.27.0 ([#478](https://github.com/AntelopeJS/dms-frontend/pull/478))
+
+### ✅ Tests
+
+- **e2e:** Size the verify-source e-mail limit journey from its own baseline ([#480](https://github.com/AntelopeJS/dms-frontend/pull/480))
+- Run verify-source and prepare-types on a pairwise matrix of layouts ([#481](https://github.com/AntelopeJS/dms-frontend/pull/481))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.21
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.20...v0.11.21)
