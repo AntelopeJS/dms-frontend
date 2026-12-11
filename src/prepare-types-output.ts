@@ -236,34 +236,57 @@ function* linksBelow(directory: string): Generator<string> {
   }
 }
 
+/** Replaces `link` with one to `target`, a junction when it leads to a directory by an absolute path. */
+function relink(link: string, target: string, leadsTo: string): void {
+  const isDirectory =
+    statSync(leadsTo, { throwIfNoEntry: false })?.isDirectory() ?? false;
+  const directoryType = nativePath.isAbsolute(target) ? "junction" : "dir";
+  unlinkSync(link);
+  symlinkSync(target, link, isDirectory ? directoryType : "file");
+}
+
 /**
- * Points every link below `directory` whose absolute target lies in one of
- * `written` at the same path below `destination`, where the set is about to
- * sit. pnpm links `node_modules` by absolute junctions on Windows, which a
- * rename of the install leaves pointing at the directory it was written in.
- * Relative links, and absolute ones that lead elsewhere, are kept.
+ * Points the links below `directory`, the set written at `written` and
+ * really at `realWritten`, at what they led to there, once the set sits at
+ * `destination`. pnpm links `node_modules` by absolute junctions on Windows,
+ * which a rename of the install leaves pointing at the directory it was
+ * written in: they lead to the same path below `destination`. A relative link
+ * out of the set, such as that of a `link:` dependency, stops resolving when
+ * `destination` sits at another depth: it gets the relative path from its new
+ * place. Relative links within the set, and absolute ones that lead
+ * elsewhere, are kept.
  */
 function retargetLinks(
   directory: string,
-  written: string[],
+  written: string,
+  realWritten: string,
   destination: string,
 ): void {
   for (const link of linksBelow(directory)) {
+    const placed = nativePath.relative(directory, link);
     const target = readlinkSync(link);
-    if (!nativePath.isAbsolute(target)) continue;
-    const root = written.find((path) => isAtOrBelow(path, target));
-    if (root === undefined) continue;
-    const inSet = nativePath.relative(root, target);
-    const isDirectory =
-      statSync(nativePath.join(directory, inSet), {
-        throwIfNoEntry: false,
-      })?.isDirectory() ?? false;
-    unlinkSync(link);
-    symlinkSync(
-      nativePath.join(destination, inSet),
-      link,
-      isDirectory ? "junction" : "file",
+    const leadsTo = nativePath.resolve(
+      nativePath.dirname(nativePath.join(realWritten, placed)),
+      target,
     );
+    const root = [written, realWritten].find((path) =>
+      isAtOrBelow(path, leadsTo),
+    );
+    if (nativePath.isAbsolute(target)) {
+      if (root === undefined) continue;
+      const inSet = nativePath.relative(root, leadsTo);
+      relink(
+        link,
+        nativePath.join(destination, inSet),
+        nativePath.join(directory, inSet),
+      );
+    } else if (root === undefined) {
+      const moved = nativePath.relative(
+        nativePath.dirname(nativePath.join(destination, placed)),
+        leadsTo,
+      );
+      if (moved !== target) relink(link, moved, leadsTo);
+    }
   }
 }
 
@@ -271,14 +294,14 @@ function retargetLinks(
  * Renames `staging` into the place of `out`, or of the directory `out` links
  * to, so a reader beside the run finds the files of the previous run or those
  * of this one, and never a directory being written. When the new set cannot
- * take its place, the previous one is put back. The links of the set that
- * name it by its absolute path lead into `out` before it takes that place.
+ * take its place, the previous one is put back. The links of the set lead
+ * where they led from `staging` before it takes that place.
  */
 export function publishStaging(staging: string, out: string): void {
   const target = realPath(out);
-  const written = [staging, realPath(staging)];
+  const realStaging = realPath(staging);
   const ready = stageBeside(staging, target);
-  retargetLinks(ready, written, target);
+  retargetLinks(ready, staging, realStaging, target);
   const previous = `${target}.previous`;
   removeWrittenSibling(previous);
   if (existsSync(target)) renameSync(target, previous);
