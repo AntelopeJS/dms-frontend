@@ -8,12 +8,6 @@
       "matchPackageNames": ["oxc-parser", "@oxc-parser/*"],
       "matchUpdateTypes": ["minor"],
       "groupName": "oxc-parser"
-    },
-    {
-      "description": "@intlify/message-compiler 11.4.3 and later need Node >=22; raising the minimum Node is a breaking change, so stay on 11.4.2, the last version that supports engines.node >=20.19.0",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["@intlify/message-compiler"],
-      "allowedVersions": "<=11.4.2"
     }
   ]
 }
