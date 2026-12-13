@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.13.1
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.0...v0.13.1)
+
+### 🩹 Fixes
+
+- Move to dms ~0.30.0 and run the layout matrix on Windows ([#487](https://github.com/AntelopeJS/dms-frontend/pull/487))
+- Set TEMP and TMP beside TMPDIR in the layout matrix ([#488](https://github.com/AntelopeJS/dms-frontend/pull/488))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.0
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.12.1...v0.13.0)
