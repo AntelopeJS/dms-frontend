@@ -76,7 +76,7 @@ export const journeys = [
       const layout = linkedWorkspace(ctx);
       observe(ctx, "the workspace is installed", layout, [ctx.equal("npm pack and pnpm install exit 0", [layout.pack.code, layout.install.code], [0, 0])], { critical: true });
       const tmp = scratch(ctx, "tmp");
-      const run = await runCli(ctx, ["verify-source"], { cwd: layout.link, home: ctx.state.home, env: { TMPDIR: tmp }, timeoutMs: TIMEOUT_MS });
+      const run = await runCli(ctx, ["verify-source"], { cwd: layout.link, home: ctx.state.home, env: { TMPDIR: tmp, TEMP: tmp, TMP: tmp }, timeoutMs: TIMEOUT_MS });
       const lines = run.stderr.split("\n").filter(Boolean);
       observe(ctx, "a run through the symlink", { code: run.code, stderr: run.stderr }, [
         ctx.equal("exit 0", run.code, 0),

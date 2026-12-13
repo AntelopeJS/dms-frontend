@@ -469,6 +469,8 @@ void describe("verify-source and prepare-types, on each pair of layouts, with a 
           ...NO_COMPILE_CACHE,
           NODE_OPTIONS: `--require ${JSON.stringify(preload)}`,
           TMPDIR: layout.tmpdir,
+          TEMP: layout.tmpdir,
+          TMP: layout.tmpdir,
         };
         const verified = await withEnv(env, () => verifySource(layout));
         await withEnv(env, () => prepareTypes(layout));
