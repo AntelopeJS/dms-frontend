@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, normalize, relative } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   getLayerWorkspacePath,
@@ -70,6 +70,13 @@ interface Choice<Build> {
   readonly onOtherFilesystem?: true;
 }
 
+/**
+ * The length of each of the three folders above the long project path.
+ * Windows starts no process in a directory whose path reaches MAX_PATH, 260
+ * characters, and prepare-types runs pnpm in `<project>\linked\.dms-types.next`.
+ */
+const LONG_FOLDER = process.platform === "win32" ? 40 : 64;
+
 /** Where the project folder sits. */
 const PROJECTS: Choice<(roots: Roots) => string>[] = [
   { name: "a plain project path", build: ({ root }) => join(root, "project") },
@@ -82,7 +89,7 @@ const PROJECTS: Choice<(roots: Roots) => string>[] = [
     build: ({ root }) =>
       join(
         root,
-        ...["one", "two", "three"].map((name) => name.padEnd(64, "-")),
+        ...["one", "two", "three"].map((name) => name.padEnd(LONG_FOLDER, "-")),
         "project",
       ),
   },
@@ -300,7 +307,7 @@ function writeModule(path: string, design: string): void {
   }
 }
 
-/** The files of the module's copy: no link back up, no `node_modules` of `..b`, no workspace. */
+/** The files of the module's copy, by native path: no link back up, no `node_modules` of `..b`, no workspace. */
 const COPIED_FILES = [
   "..b",
   "..b/notes.md",
@@ -313,7 +320,7 @@ const COPIED_FILES = [
   "package.json",
   "playground",
   "playground/notes.md",
-];
+].map((file) => normalize(file));
 
 function writeWorkspace(path: string): void {
   writePackage(path, {
