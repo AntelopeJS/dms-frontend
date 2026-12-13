@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.12.1
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.12.0...v0.12.1)
+
+### 🩹 Fixes
+
+- **deps:** Move @antelopejs/dms to ~0.28.1 and interface-dms to ~0.19.0 ([#484](https://github.com/AntelopeJS/dms-frontend/pull/484))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#477](https://github.com/AntelopeJS/dms-frontend/pull/477))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.0
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.11.21...v0.12.0)
