@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
@@ -69,6 +69,31 @@ async function explainFiles(workspace: string): Promise<string> {
       reason: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+const DIAGNOSTIC = /^(.+?)\(\d+,\d+\): (error .*)$/;
+
+/**
+ * `component` and the diagnostics of `lines` that name it, the errors that
+ * stopped its declaration; the file alone when none does.
+ */
+function stoppedBy(
+  component: string,
+  workspace: string,
+  lines: readonly string[],
+): string {
+  const errors = lines.flatMap((line) => {
+    const match = DIAGNOSTIC.exec(line);
+    if (match?.[1] === undefined || match[2] === undefined) return [];
+    const file = resolve(workspace, match[1]);
+    const same =
+      file === component ||
+      (existsSync(file) && realpathSync.native(file) === component);
+    return same ? [match[2]] : [];
+  });
+  return errors.length === 0
+    ? `${component}: no error was reported for it`
+    : `${component}: ${errors.join("; ")}`;
 }
 
 /** The files under `directory`, none when it does not exist. */
@@ -203,6 +228,11 @@ export async function emitVueDeclarations(
   throw new CliError({
     ...failure,
     reason: `vue-tsc --noCheck exited with code ${result.code} and wrote no declaration for these components.${context.isVerbose ? " Its output is above." : ""}`,
-    details: [...missing, ...(failure.details ?? [])],
+    details: [
+      ...missing.map((component) =>
+        stoppedBy(component, workspace, result.lines),
+      ),
+      ...(failure.details ?? []),
+    ],
   });
 }
