@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.13.2
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.1...v0.13.2)
+
+### 🩹 Fixes
+
+- Mockup UX rework in dms: side panels with a rail that stays, no… ([#490](https://github.com/AntelopeJS/dms-frontend/pull/490))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.1
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.0...v0.13.1)
