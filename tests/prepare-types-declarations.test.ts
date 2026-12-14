@@ -226,10 +226,10 @@ void describe("emitVueDeclarations", () => {
           "No declaration was written for 2 .vue components",
         );
         assert.deepEqual(
-          error.problem.details?.filter((line) => line.endsWith(".vue")),
+          error.problem.details?.filter((line) => line.includes(".vue: ")),
           [
-            join(source, "app", "List.vue"),
-            join(source, "app", "nested", "Grid.vue"),
+            `${join(source, "app", "List.vue")}: error TS4025: Exported variable '__VLS_export' has or is using private name 'Props'.`,
+            `${join(source, "app", "nested", "Grid.vue")}: error TS4025: Exported variable '__VLS_export' has or is using private name 'Props'.`,
           ],
         );
         return true;
