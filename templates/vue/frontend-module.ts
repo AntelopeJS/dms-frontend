@@ -153,6 +153,7 @@ export {
   keepSharedOverHistory,
   hydrateDmsPageProps,
   getDmsErrorPage,
+  getDmsAppWrappers,
   preloadDmsPage,
 } from "./frontend-runtime/components";
 export {

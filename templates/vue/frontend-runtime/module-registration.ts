@@ -51,6 +51,14 @@ export interface DmsFrontendSdk {
     component: Component,
     preload?: DmsComponentPreloader,
   ): void;
+  /**
+   * Renders `component` around Nuxt UI's `UApp` on every page. It receives
+   * `UApp` in its default slot and takes no props, so what it provides, such
+   * as a `UTheme`, reaches the toaster and the overlays that `UApp` renders.
+   * The wrappers of every module render, nested: the first registered, from
+   * the module of highest priority, is the outermost.
+   */
+  registerAppWrapper(component: Component): void;
   registerPlugin(
     setup: DmsPluginSetup,
     options?: DmsPluginRegistrationOptions,
@@ -184,6 +192,8 @@ export interface DmsFrontendRegistry {
   dynamicPages: Map<string, DmsFrontendEntry>;
   layouts: Map<string, DmsFrontendEntry>;
   errorPage?: DmsFrontendEntry;
+  /** The `registerAppWrapper` components, outermost first. */
+  appWrappers: Component[];
   plugins: Plugin[];
   pluginSetups: DmsPluginRegistration[];
   middleware: DmsMiddleware[];
