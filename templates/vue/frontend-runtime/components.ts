@@ -389,6 +389,11 @@ export function getDmsErrorPage(): Component | undefined {
   return registry.errorPage?.component;
 }
 
+/** The components modules wrap `UApp` in, outermost first. */
+export function getDmsAppWrappers(): readonly Component[] {
+  return registry.appWrappers;
+}
+
 /**
  * Resolves the components a page needs before it renders. `preload` only warms
  * the module; the async wrapper stays unresolved until its own loader runs.

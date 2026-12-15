@@ -30,6 +30,7 @@ export function createDmsFrontendRegistry(): DmsFrontendRegistry {
     pages: new Map(),
     dynamicPages: new Map(),
     layouts: new Map(),
+    appWrappers: [],
     plugins: [],
     pluginSetups: [],
     middleware: [],

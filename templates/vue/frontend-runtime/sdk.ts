@@ -115,6 +115,9 @@ function createSdk(
     registerErrorPage: (component, preload) => {
       target.errorPage ??= { component, preload };
     },
+    registerAppWrapper: (component) => {
+      target.appWrappers.push(component);
+    },
     registerPlugin: (setup, options = {}) =>
       target.pluginSetups.push({
         setup,

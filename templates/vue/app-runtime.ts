@@ -35,6 +35,7 @@ import {
   type DmsUser,
   createDmsFrontendRuntime,
   dmsPageSuspenseProps,
+  getDmsAppWrappers,
   getDmsErrorPage,
   getDmsLayout,
   getDmsLayoutProps,
@@ -435,7 +436,7 @@ function renderDmsPersistentLayout(
   const content = layout
     ? h(layout, getDmsLayoutProps(props), { default: () => children })
     : children;
-  return h(
+  const app = h(
     UApp,
     { portal: "#dms-overlays", locale: uiLocale(locale) },
     {
@@ -446,6 +447,10 @@ function renderDmsPersistentLayout(
         content,
       ],
     },
+  );
+  return getDmsAppWrappers().reduceRight(
+    (inner, wrapper) => h(wrapper, null, { default: () => inner }),
+    app,
   );
 }
 
