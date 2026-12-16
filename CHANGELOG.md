@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.13.3
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.2...v0.13.3)
+
+### 🚀 Enhancements
+
+- Let a frontend module wrap UApp so its theme reaches toasts and overlays ([#493](https://github.com/AntelopeJS/dms-frontend/pull/493))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#492](https://github.com/AntelopeJS/dms-frontend/pull/492))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#491](https://github.com/AntelopeJS/dms-frontend/pull/491))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.2
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.1...v0.13.2)
