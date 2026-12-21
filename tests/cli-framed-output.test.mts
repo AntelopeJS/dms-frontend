@@ -235,6 +235,21 @@ void describePosix("framing pnpm install and the production build", () => {
     assert.doesNotMatch(run.stderr, /Built the production frontend|\n\n/);
   });
 
+  void it("ends a build with its summary after listing thousands of Vite warnings into a pipe", async () => {
+    const run = await cli.run(projectBuild, {
+      setUp: projectHome,
+      scenario: "many-warnings",
+    });
+
+    assert.equal(run.code, 0, run.stderr.slice(-400));
+    assert.match(run.stderr, /▲ \d+ Vite warnings\n/);
+    assert.match(run.stderr, /Tsconfig not found \(10000\)\n/);
+    assert.match(
+      run.stderr,
+      /\nBuilt the production frontend → .+\n\nNext steps\n {2}ajs dms start -b <backend> .+\n$/,
+    );
+  });
+
   void it("keeps only the warnings of a quiet prepare", async () => {
     const run = await cli.run(["-q", "prepare", "-b", backend.url]);
 

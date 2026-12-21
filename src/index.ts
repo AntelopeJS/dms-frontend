@@ -24,7 +24,7 @@ import { cmdWorkspaces } from "./commands/workspaces";
 import { loadProjectEnv } from "./env-file";
 import { ownRelease } from "./internal/own-release";
 import { applyDmsHelp, ENVIRONMENT_TOPIC, formatEnvironmentHelp } from "./help";
-import { exitOnBrokenPipe, reportStopped } from "./output";
+import { exitAfterOutput, exitOnBrokenPipe, reportStopped } from "./output";
 import {
   reportAvailableUpdate,
   startProcessUpdateCheck,
@@ -250,6 +250,6 @@ const runCLI = async () => {
   if (!process.exitCode) await reportAvailableUpdate();
 };
 
-void runWithErrorBoundary(runCLI, { verbose: isVerboseRun() }).then(() =>
-  process.exit(),
+void runWithErrorBoundary(runCLI, { verbose: isVerboseRun() }).then(
+  exitAfterOutput,
 );

@@ -66,6 +66,21 @@ export function exitOnBrokenPipe(
   });
 }
 
+/**
+ * Exits once stdout and stderr have handed everything written to them to the
+ * OS. On a pipe both are asynchronous, so `process.exit()` alone drops what
+ * is still queued: the end of a long build's output, its summary included.
+ */
+export function exitAfterOutput(): void {
+  let pending = 2;
+  const flushed = (): void => {
+    pending -= 1;
+    if (pending === 0) process.exit();
+  };
+  process.stdout.write("", flushed);
+  process.stderr.write("", flushed);
+}
+
 /** Whether feedback goes to a terminal, read as it is written. */
 export function isTerminalFeedback(): boolean {
   return detectCapabilities(processCapabilityContext()).terminals.feedback;
