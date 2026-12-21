@@ -197,8 +197,10 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * third-party layers (some of which legitimately gitignore
  * runtime-relevant files for their own local dev needs).
  *
- * TypeScript configs are excluded because the generated workspace owns its
- * compiler configuration. Generic build and tool caches are also omitted.
+ * TypeScript and JavaScript configs are excluded because the generated
+ * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
+ * as it reads a `tsconfig.json`, and a layer's `extends` points into its
+ * source tree. Generic build and tool caches are also omitted.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
@@ -211,6 +213,8 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   ".turbo",
   "tsconfig.json",
   "tsconfig.*.json",
+  "jsconfig.json",
+  "jsconfig.*.json",
 ];
 
 export const layerCopyIgnore = ignore().add([...LAYER_COPY_BLOCKLIST]);

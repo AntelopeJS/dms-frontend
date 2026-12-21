@@ -14,6 +14,7 @@ import { CliError } from "@antelopejs/core/cli";
 import type { ResolvedLayer } from "../src/common";
 import { materializeWorkspace } from "../src/verify-source-workspace";
 import { vitePluginContext } from "../templates/vue/frontend-build-loader";
+import { listTree } from "./helpers/files";
 import { jsonAt, readJson } from "./helpers/json";
 import { isText } from "./helpers/guards";
 import { isPlainObject } from "../src/internal/plain-object";
@@ -254,6 +255,36 @@ void describe("the files of the workspace verify-source installs", () => {
       "the workspace tsconfig lists its root files",
     );
     assert.equal(existsSync(join(workspace, "tsconfig.workspace.json")), false);
+  });
+
+  void it("copies no jsconfig or tsconfig of a layer, whose extends would point outside the workspace", () => {
+    const workspace = directory("dms-verify-workspace-");
+    const extendsSource = JSON.stringify({
+      extends: "../playground/.frontend-vue-types/tsconfig.json",
+    });
+    materializeWorkspace(
+      workspace,
+      [
+        layer("demo-frontend-vue", {
+          [`${MODULE}/jsconfig.json`]: extendsSource,
+          [`${MODULE}/jsconfig.app.json`]: extendsSource,
+          [`${MODULE}/app/jsconfig.json`]: extendsSource,
+          [`${MODULE}/tsconfig.json`]: extendsSource,
+          [`${MODULE}/app/config.json`]: "{}",
+        }),
+      ],
+      {},
+      workspace,
+    );
+    const copies = listTree(join(workspace, "frontend-modules"));
+    assert.ok(copies.some((path) => path.endsWith("dms.frontend.ts")));
+    assert.ok(copies.some((path) => path.endsWith(join("app", "config.json"))));
+    assert.deepEqual(
+      copies.filter((path) =>
+        /(?:^|[\\/])[jt]sconfig[^\\/]*\.json$/.test(path),
+      ),
+      [],
+    );
   });
 
   void it("gives the modules' Vite plugins the project verify-source runs for as their project root", () => {
