@@ -36,8 +36,8 @@ importers:
         specifier: ~1.26.0
         version: 1.26.1(mocha@12.0.3)
       '@antelopejs/dms':
-        specifier: ~0.31.13
-        version: 0.31.13(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.2)(bare-buffer@3.7.4)(eslint@8.57.1)(typescript@6.0.3)
+        specifier: ~0.31.14
+        version: 0.31.14(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.2)(bare-buffer@3.7.4)(eslint@8.57.1)(typescript@6.0.3)
       '@antelopejs/interface-dms':
         specifier: ~0.21.5
         version: 0.21.5(bbb84de02144cc0da2c5686a0392bee1)
@@ -203,8 +203,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms@0.31.13':
-    resolution: {integrity: sha512-Qia4uQZUeEDKLemughR0A/1/G086P7X5mulElbmNEKIDnmqicEuNut0uHAv3guvt/Q8K7prUihzLAAHHX9qnJw==}
+  '@antelopejs/dms@0.31.14':
+    resolution: {integrity: sha512-5WzgMX7rjJQn/ffFCNQSxdXkgLWBa8gagbbqK1O3EB1Il1hma5FF5FWGxKNl2/LMWCXvxNzPYH2aIpGDx0ojlA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@antelopejs/core': ~1.26.0
@@ -6108,7 +6108,7 @@ snapshots:
     optionalDependencies:
       eslint: 8.57.1
 
-  '@antelopejs/dms@0.31.13(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.2)(bare-buffer@3.7.4)(eslint@8.57.1)(typescript@6.0.3)':
+  '@antelopejs/dms@0.31.14(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.2)(bare-buffer@3.7.4)(eslint@8.57.1)(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.0.4
@@ -6878,8 +6878,7 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@isaacs/nonrecursive-glob-match@1.1.9':
-    optional: true
+  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@jitl/quickjs-ffi-types@0.32.0': {}
 
@@ -8063,7 +8062,7 @@ snapshots:
 
   '@ts-morph/common@0.29.1':
     dependencies:
-      minimatch: 11.0.13
+      minimatch: 11.0.19
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
 
@@ -8713,7 +8712,6 @@ snapshots:
   brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
-    optional: true
 
   braces@3.0.3:
     dependencies:
@@ -10294,7 +10292,6 @@ snapshots:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
-    optional: true
 
   minimatch@3.1.5:
     dependencies:

@@ -100,7 +100,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.26.0",
-    "@antelopejs/dms": "~0.31.13",
+    "@antelopejs/dms": "~0.31.14",
     "@antelopejs/interface-dms": "~0.21.5",
     "@antelopejs/tooling-configs": "~0.11.0",
     "@iconify/utils": "^3.1.0",
