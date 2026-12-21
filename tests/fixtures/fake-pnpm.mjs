@@ -59,6 +59,11 @@ function build(script) {
       "(!) Some chunks are larger than 500 kB after minification. Consider:",
     );
     console.error("- Using dynamic import() to code-split the application");
+    if (scenario === "many-warnings")
+      for (let line = 1; line <= 10000; line += 1)
+        console.error(
+          `[plugin builtin:vite-transform] Failed to load tsconfig 'frontend-modules/fx/.types/tsconfig.json': Tsconfig not found (${line})`,
+        );
   }
   if (script === "build:ssr" && scenario === "ssr-fails") {
     const file = join(layerCopy, "app/components/Callout.vue");
