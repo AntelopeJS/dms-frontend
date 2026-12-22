@@ -228,6 +228,28 @@ function paintBeforeHydrate(): Plugin {
   };
 }
 
+/**
+ * Imported from their package entry, `reka-ui` and Inertia's `es-toolkit` load
+ * 1,800 files on a server. The others import them, and must share their copy.
+ */
+const BUNDLED_ON_SERVER = [
+  "reka-ui",
+  "vaul-vue",
+  "@inertiajs/vue3",
+  "@inertiajs/core",
+  "laravel-precognition",
+  "es-toolkit",
+];
+
+/** A development server loads them as they are: bundling takes a build. */
+function bundleServerDependencies(): Plugin {
+  return {
+    name: "dms-bundle-server-dependencies",
+    apply: "build",
+    config: () => ({ ssr: { noExternal: BUNDLED_ON_SERVER } }),
+  };
+}
+
 const uiLinkImport = "@nuxt/ui/components/Link.vue";
 const uiInertiaLinkImport = resolve(
   import.meta.dirname,
@@ -292,6 +314,7 @@ export default defineConfig({
       },
     }),
     paintBeforeHydrate(),
+    bundleServerDependencies(),
     ...vitePlugins(registry.modules, frontendBuilds, pluginContext),
   ],
   worker: {
