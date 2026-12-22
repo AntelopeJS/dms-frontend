@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.13.5
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.4...v0.13.5)
+
+### 🔥 Performance
+
+- **scripts:** Typecheck the template projects with the native compiler ([#497](https://github.com/AntelopeJS/dms-frontend/pull/497))
+
+### 🏡 Chore
+
+- Build and typecheck with TypeScript 7 ([#496](https://github.com/AntelopeJS/dms-frontend/pull/496))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.4
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.3...v0.13.4)
