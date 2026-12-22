@@ -13,6 +13,8 @@ minimumReleaseAgeExclude:
 patchedDependencies:
   # Menu and breadcrumb links active on a sibling route (`/test` on `/test-a`):
   # nuxt/ui#6803, fixed by nuxt/ui#6809.
+  # useAppConfig is deep-reactive on a server too, where each component of a
+  # page reads its whole theme once: it answers the plain config there.
   "@nuxt/ui@4.13.1": patches/@nuxt__ui@4.13.1.patch
   # useColorMode re-applies a color mode `<html>` already carries, forcing a
   # full style recalculation on every call (6 on the dashboard home, 216 ms of

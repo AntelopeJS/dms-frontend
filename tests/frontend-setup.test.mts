@@ -349,6 +349,26 @@ void describe("Layer app configs", () => {
     assert.deepEqual(layers, pristine);
   });
 
+  void it("show a change made while a server renders in a value computed before it", async () => {
+    let computedBefore: string | undefined;
+    const registration: DmsFrontendModuleRegistration = {
+      options: { public: {} },
+      module: {
+        setup: (sdk) =>
+          sdk.registerPlugin(() => {
+            const { branding } = themed(useDmsAppConfig());
+            const name = computed(() => branding.name);
+            assert.equal(name.value, "DMS");
+            branding.name = "Changed by a plugin";
+            computedBefore = name.value;
+          }),
+      },
+    };
+    await setupFrontendModules([registration], layerConfigs({}));
+    await serverApp();
+    assert.equal(computedBefore, "Changed by a plugin");
+  });
+
   void it("apply an edit in place, under what the setups changed", async () => {
     await setupFrontendModules(
       [configuring((appConfig) => (appConfig.extra = "by setup"))],

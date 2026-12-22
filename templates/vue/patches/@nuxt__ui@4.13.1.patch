@@ -1,3 +1,13 @@
+diff --git a/dist/runtime/vue/composables/useAppConfig.js b/dist/runtime/vue/composables/useAppConfig.js
+index b4129f6..28bbddb 100644
+--- a/dist/runtime/vue/composables/useAppConfig.js
++++ b/dist/runtime/vue/composables/useAppConfig.js
+@@ -1,4 +1,4 @@
+ import { reactive } from "vue";
+ import appConfig from "#build/app.config";
+-const _appConfig = reactive(appConfig);
++const _appConfig = typeof window === "undefined" ? appConfig : reactive(appConfig);
+ export const useAppConfig = () => _appConfig;
 diff --git a/dist/runtime/vue/overrides/inertia/Link.vue b/dist/runtime/vue/overrides/inertia/Link.vue
 index 7a3b0de..767930a 100644
 --- a/dist/runtime/vue/overrides/inertia/Link.vue
