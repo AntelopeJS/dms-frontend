@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.13.4
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.3...v0.13.4)
+
+### 🩹 Fixes
+
+- **deps:** Update @antelopejs/dms to 0.31.13 so the nightly cli job type-checks ([#495](https://github.com/AntelopeJS/dms-frontend/pull/495))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.12 ([#494](https://github.com/AntelopeJS/dms-frontend/pull/494))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.3
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.2...v0.13.3)
