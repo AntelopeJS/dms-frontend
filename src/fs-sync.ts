@@ -14,7 +14,12 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { CliError } from "@antelopejs/core/cli";
 import ignore from "ignore";
-import { layerCopyIgnore, PNPM_LIFECYCLE_SCRIPTS } from "./config";
+import {
+  layerCopyIgnore,
+  PNPM_LIFECYCLE_SCRIPTS,
+  TYPES_MARKER,
+  TYPES_RUN_DIRECTORY,
+} from "./config";
 import { isText } from "./internal/guards";
 import { isPlainObject } from "./internal/plain-object";
 
@@ -56,7 +61,9 @@ export function toPosixPath(path: string, separator: string = sep): string {
 
 /**
  * True when `srcPath` (an absolute path under `src`) matches any
- * gitignore-style pattern in `LAYER_COPY_BLOCKLIST`. Used by both
+ * gitignore-style pattern in `LAYER_COPY_BLOCKLIST`, is a directory
+ * `prepare-types` wrote, which a run can replace at any time, or lies in one a
+ * run is filling or removing. Used by both
  * `copyLayerSource` and the dev watcher (via chokidar's `ignored`) to
  * guarantee a single source of truth. A path outside `src` is never
  * blocklisted; one inside it under a folder named like `..b` is checked.
@@ -69,7 +76,12 @@ export function isBlocklistedCopyPath(src: string, srcPath: string): boolean {
     resolve(stripExtendedLengthPrefix(srcPath)),
   );
   if (!rel || rel.split(sep)[0] === ".." || isAbsolute(rel)) return false;
-  return layerCopyIgnore.ignores(toPosixPath(rel));
+  const path = toPosixPath(rel);
+  return (
+    layerCopyIgnore.ignores(path) ||
+    TYPES_RUN_DIRECTORY.test(path) ||
+    existsSync(join(srcPath, TYPES_MARKER))
+  );
 }
 
 /** The fields of a module's `package.json` whose packages pnpm installs. */

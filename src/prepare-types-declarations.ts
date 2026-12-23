@@ -143,13 +143,14 @@ function keepVueDeclarations(directory: string): void {
  * skipped: it is the module's own to run. `vue-tsc` exits with a diagnostic for
  * each declaration that names a private type and writes none for that file;
  * the run fails when any `.vue` file the config includes is left without a
- * declaration, and lists each of them. The tree is emitted from the
- * filesystem root, then lifted to the `declarationsRoot` of the sources, of
- * every `.vue` declaration it holds and of every file the sources reach by
- * relative imports and references, and `writeTsconfig` writes the tsconfig
- * laid out from that directory. `vue-tsc` may write nothing outside
- * `context.workspace`: the declaration of a `.ts` file a component imports from
- * another drive than the sources is refused, not written beside that file.
+ * declaration, and lists each of them. The tree, which keeps nothing of the
+ * workspace's own files, is emitted from the filesystem root, then lifted to
+ * the `declarationsRoot` of the sources, of every `.vue` declaration it holds
+ * and of every file the sources reach by relative imports and references, and
+ * `writeTsconfig` writes the tsconfig laid out from that directory. `vue-tsc`
+ * may write nothing outside `context.workspace`: the declaration of a `.ts`
+ * file a component imports from another drive than the sources is refused, not
+ * written beside that file.
  */
 export async function emitVueDeclarations(
   context: VerificationContext,
@@ -198,6 +199,10 @@ export async function emitVueDeclarations(
   }
   const emitted = join(workspace, VUE_DECLARATIONS_DIR);
   const fromRoot = filesystemRoot(table);
+  rmSync(join(emitted, relative(fromRoot, workspace)), {
+    recursive: true,
+    force: true,
+  });
   keepVueDeclarations(emitted);
   const declared = listFiles(emitted).map((file) =>
     join(fromRoot, relative(emitted, file)).slice(

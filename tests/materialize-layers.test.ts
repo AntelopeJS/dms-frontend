@@ -20,6 +20,7 @@ import {
   type ResolvedLayer,
 } from "../src/common";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
+import { listNames } from "./helpers/files";
 
 const WORKSPACES_INSIDE_THE_LAYER = [
   [".cache", "dms-frontend", "workspace"],
@@ -63,6 +64,25 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
       }
     });
   }
+
+  void it("copies the layer but no directory a run of prepare-types wrote or is writing in it", () => {
+    const root = temporaryDirectory("materialize-types-");
+    const path = join(root, "module");
+    writePackage(path, { name: "@fixture/module" });
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+    mkdirSync(join(path, "types"));
+    writeFileSync(join(path, "types", "dms-types.json"), "{}\n");
+    mkdirSync(join(path, "types.next.1"));
+    mkdirSync(join(path, "types.previous.1"));
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+
+    materializeLayers(workspace, [layer]);
+
+    assert.deepEqual(listNames(getLayerWorkspacePath(workspace, layer)), [
+      "package.json",
+    ]);
+  });
 
   void it("copies a layer that lies inside the workspace", () => {
     const workspace = mkdtempSync(join(tmpdir(), "materialize-outer-"));

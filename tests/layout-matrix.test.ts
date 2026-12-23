@@ -18,13 +18,13 @@ import {
   materializeLayers,
   type ResolvedLayer,
 } from "../src/common";
+import { TYPES_MARKER } from "../src/config";
 import {
   assertOutsideSources,
   outputProblems,
   publishStaging,
   resetStaging,
   runInputs,
-  TYPES_MARKER,
 } from "../src/prepare-types-output";
 import { temporaryWorkspaceParent } from "../src/temporary-workspace";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
@@ -73,7 +73,8 @@ interface Choice<Build> {
 /**
  * The length of each of the three folders above the long project path.
  * Windows starts no process in a directory whose path reaches MAX_PATH, 260
- * characters, and prepare-types runs pnpm in `<project>\linked\.dms-types.next`.
+ * characters, and prepare-types runs pnpm in
+ * `<project>\linked\.dms-types.next.<pid>`.
  */
 const LONG_FOLDER = process.platform === "win32" ? 40 : 64;
 
@@ -363,7 +364,7 @@ async function prepareTypes(layout: Layout): Promise<void> {
   writeWorkspace(staging);
   materializeLayers(staging, [layout.layer]);
   await installDeps(staging, undefined, ["--ignore-scripts"]);
-  publishStaging(staging, out);
+  await publishStaging(staging, out);
 }
 
 /**
@@ -401,7 +402,7 @@ function installedCopy(workspace: string, layer: ResolvedLayer): InstalledCopy {
   };
 }
 
-/** The entries beside `path` that a run named after it: `<path>.next` and `<path>.previous`. */
+/** The entries beside `path` that a run named after it: `<path>.next.<pid>` and `<path>.previous.<pid>`. */
 function leftovers(path: string): string[] {
   return listNames(dirname(path)).filter((name) =>
     name.startsWith(`${basename(path)}.`),
