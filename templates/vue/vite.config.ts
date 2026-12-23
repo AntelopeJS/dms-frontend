@@ -27,6 +27,7 @@ import { autoImportSources } from "./auto-imports.mjs";
 import { frontendBuilds } from "./frontend-builds.generated.ts";
 import { orderHeadForFirstPaint } from "./head-order.mjs";
 import { iconScanGlobs } from "./icon-scan.mjs";
+import { sfcCompiler } from "./sfc-compiler.mjs";
 import {
   sfcGlobalTypesWatcher,
   writeSfcGlobalTypes,
@@ -297,7 +298,10 @@ export default defineConfig({
     uiLazyIcons(isNuxtUiFile),
     uiInertiaPage(isNuxtUiFile),
     uiRequestState(isNuxtUiFile),
-    vue({ script: { globalTypeFiles: [sfcGlobalTypesFile] } }),
+    vue({
+      compiler: sfcCompiler,
+      script: { globalTypeFiles: [sfcGlobalTypesFile] },
+    }),
     sfcGlobalTypesWatcher(
       importDirectories,
       import.meta.dirname,

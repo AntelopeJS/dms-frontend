@@ -102,7 +102,7 @@ function viteConfigWiresTheScanners(): Problem[] {
     ),
     ...expectMatch(
       config,
-      /vue\(\{ script: \{ globalTypeFiles: \[sfcGlobalTypesFile\] \} \}\)/,
+      /vue\(\{[^)]*script: \{ globalTypeFiles: \[sfcGlobalTypesFile\] \}/,
       "vite.config.ts does not hand the SFC global types to the Vue plugin",
     ),
     ...expectMatch(
