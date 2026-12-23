@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@nuxt/ui@4.13.1':
-    hash: 6221b5bb345ccdb609ba58e7d365f8f15b32bc0b57982433df72d7e7a2e64e16
+    hash: edd8cdfea4e69cbfc00ac9c2d75a182f54672188858b917ff44bb3fa1052a5fd
     path: templates/vue/patches/@nuxt__ui@4.13.1.patch
   '@vueuse/core@14.4.0':
     hash: e6a46bb783895532ecc138b0af4baf15f32d0b09343fc75e0af69c2531e22637
@@ -103,7 +103,7 @@ importers:
         version: 11.4.0(bare-buffer@3.7.4)(socks@2.8.7)
       nuxt-ui-auto-imports:
         specifier: npm:@nuxt/ui@4.13.1
-        version: '@nuxt/ui@4.13.1(patch_hash=6221b5bb345ccdb609ba58e7d365f8f15b32bc0b57982433df72d7e7a2e64e16)(5575c63a05b6422368cb821fdb001eb0)'
+        version: '@nuxt/ui@4.13.1(patch_hash=edd8cdfea4e69cbfc00ac9c2d75a182f54672188858b917ff44bb3fa1052a5fd)(5575c63a05b6422368cb821fdb001eb0)'
       ofetch:
         specifier: ^1.5.1
         version: 1.5.1
@@ -7164,7 +7164,7 @@ snapshots:
       pkg-types: 2.4.0
       std-env: 4.3.0
 
-  '@nuxt/ui@4.13.1(patch_hash=6221b5bb345ccdb609ba58e7d365f8f15b32bc0b57982433df72d7e7a2e64e16)(5575c63a05b6422368cb821fdb001eb0)':
+  '@nuxt/ui@4.13.1(patch_hash=edd8cdfea4e69cbfc00ac9c2d75a182f54672188858b917ff44bb3fa1052a5fd)(5575c63a05b6422368cb821fdb001eb0)':
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@iconify/vue': 5.0.5(vue@3.5.47(typescript@6.0.3))

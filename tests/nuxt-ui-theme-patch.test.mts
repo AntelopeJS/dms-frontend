@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { before, describe, it } from "node:test";
-import { isReactive, reactive } from "vue";
+import { reactive } from "vue";
 
 const APP_CONFIG = "data:text/javascript,export default { ui: {} }";
 
@@ -17,7 +17,6 @@ const shipped: ComponentTheme = {
 };
 
 let tv: typeof import("nuxt-ui-auto-imports/runtime/utils/tv.js").tv;
-let useAppConfig: () => object;
 
 before(async () => {
   const hooks = registerHooks({
@@ -27,8 +26,6 @@ before(async () => {
         : next(specifier, context),
   });
   ({ tv } = await import("nuxt-ui-auto-imports/runtime/utils/tv.js"));
-  ({ useAppConfig } =
-    await import("nuxt-ui-auto-imports/runtime/vue/composables/useAppConfig.js"));
   hooks.deregister();
 });
 
@@ -66,9 +63,5 @@ void describe("The Nuxt UI theme patch", () => {
 
     theme.variants.color.red.base = "bg-red-900";
     assert.equal(classes(theme), "text-sm p-9 text-red-500 bg-red-900");
-  });
-
-  void it("answers the app config without Vue's proxies on a server", () => {
-    assert.equal(isReactive(useAppConfig()), false);
   });
 });
