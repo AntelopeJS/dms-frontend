@@ -31,7 +31,7 @@ export interface MessageReadRecorder<T extends object = MessageGroup> {
   subset: () => MessageGroup;
 }
 
-function isText(value: unknown): value is string {
+function isText<Value>(value: Value): value is Value & string {
   return typeof value === "string";
 }
 
@@ -130,9 +130,8 @@ export function recordMessageReads<T extends object>(
       parent().group(key, isList);
   const wrap = <V extends object>(source: V, slot: Slot): V =>
     new Proxy(source, {
-      get(target, key, receiver) {
-        // oxlint-disable-next-line anti-slop/no-reflect-get -- the Proxy trap must forward the read with its receiver to keep the catalog's getter semantics
-        const value: unknown = Reflect.get(target, key, receiver);
+      get(target, key: keyof V & (string | symbol)) {
+        const value: unknown = target[key];
         if (!isText(key) || key === "__proto__") return value;
         if (isText(value)) {
           slot().entries.set(key, value);

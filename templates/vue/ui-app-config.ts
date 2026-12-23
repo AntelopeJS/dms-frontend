@@ -1,16 +1,9 @@
 import { defu } from "defu";
-
-/** A config object, whose values are the config's own to give. */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a config object's values are the config's own to give, merged unread
-export type PlainRecord = Record<string, unknown>;
-
-/** The value under a key of a config object. */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the value under a key of a config object is the config's own to give
-export type PlainValue = PlainRecord[string];
+import type { DeepPartial } from "./frontend-runtime/module-registration";
 
 interface MergeState {
-  pristine: PlainRecord;
-  mergedFrom: PlainRecord | null;
+  pristine: ReturnType<typeof clonePlainRecord>;
+  mergedFrom: object | null;
 }
 
 interface MergeOptions {
@@ -21,7 +14,10 @@ interface MergeOptions {
   isChanged?: boolean;
 }
 
-export function isPlainRecord(value: PlainValue): value is PlainRecord {
+/** Whether `value` is a config object, whose values are the config's own to give. */
+export function isPlainRecord(
+  value: unknown,
+): value is Record<string, unknown> {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -30,24 +26,23 @@ export function isPlainRecord(value: PlainValue): value is PlainRecord {
 }
 
 /** A deep copy of the records and arrays in `record`, sharing anything else. */
-export function clonePlainRecord(record: PlainRecord): PlainRecord {
-  return Object.fromEntries(
-    Object.entries(record).map(([key, entry]) => [key, clonePlain(entry)]),
-  );
+export function clonePlainRecord<Config extends Record<string, unknown>>(
+  record: Config,
+): Config {
+  const copy = { ...record };
+  for (const [key, entry] of Object.entries(record))
+    Reflect.set(copy, key, clonePlain(entry));
+  return copy;
 }
 
 /** A deep copy of the records and arrays in `value`, sharing anything else. */
-export function clonePlain(value: PlainValue): PlainValue {
-  if (Array.isArray(value)) return value.map(clonePlain);
-  if (!isPlainRecord(value)) return value;
-  return clonePlainRecord(value);
-}
-
-function replaceInPlace(target: PlainRecord, source: PlainRecord): void {
-  for (const key of Object.keys(target)) {
-    if (!Object.hasOwn(source, key)) delete target[key];
+export function clonePlain<Value>(value: Value): Value | object {
+  const held: unknown = value;
+  if (Array.isArray(held)) {
+    const items: unknown[] = held;
+    return items.map((item) => clonePlain(item));
   }
-  Object.assign(target, source);
+  return isPlainRecord(held) ? clonePlainRecord(held) : value;
 }
 
 /**
@@ -59,13 +54,13 @@ function replaceInPlace(target: PlainRecord, source: PlainRecord): void {
  * config a layer's edited app config changed in place, in the browser, once
  * the caller says so.
  */
-export function createUiAppConfigMerger(): (
-  uiAppConfig: PlainRecord,
-  dmsAppConfig: PlainRecord,
-  options?: MergeOptions,
-) => void {
+export function createUiAppConfigMerger() {
   const states = new WeakMap<object, MergeState>();
-  return (uiAppConfig, dmsAppConfig, { isChanged = false } = {}) => {
+  return <Config extends Record<string, unknown>>(
+    uiAppConfig: Config,
+    dmsAppConfig: DeepPartial<Config>,
+    { isChanged = false }: MergeOptions = {},
+  ): void => {
     let state = states.get(uiAppConfig);
     if (state === undefined) {
       state = {
@@ -75,10 +70,14 @@ export function createUiAppConfigMerger(): (
       states.set(uiAppConfig, state);
     }
     if (state.mergedFrom === dmsAppConfig && !isChanged) return;
-    replaceInPlace(
-      uiAppConfig,
-      defu(clonePlainRecord(dmsAppConfig), clonePlainRecord(state.pristine)),
+    const merged = defu(
+      clonePlainRecord(dmsAppConfig),
+      clonePlainRecord(state.pristine),
     );
+    for (const key of Object.keys(uiAppConfig)) {
+      if (!Object.hasOwn(merged, key)) Reflect.deleteProperty(uiAppConfig, key);
+    }
+    Object.assign(uiAppConfig, merged);
     state.mergedFrom = dmsAppConfig;
   };
 }

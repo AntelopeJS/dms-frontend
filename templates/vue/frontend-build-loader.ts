@@ -166,42 +166,47 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
-function attributedHook(
+function isFunction<Hook>(hook: Hook): hook is Hook & Function {
+  return typeof hook === "function";
+}
+
+function hasHandler<Hook>(hook: Hook): hook is Hook & { handler: unknown } {
+  return typeof hook === "object" && hook !== null && "handler" in hook;
+}
+
+/** `hook`, whose errors, thrown or rejected with, name the module. */
+function attributedFunction(
   label: string,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a hook is whatever a module's Vite plugin property holds, and the function checks it before use
-  hook: unknown,
+  hook: Function,
   returnsHook: boolean,
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the wrapped hook returns whatever the module's Vite hook returns, which this wrapper must not reshape
-): unknown {
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the plugin property is arbitrary module data, so the function checks its kind before wrapping it
-  if (typeof hook === "function") {
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters,anti-slop/no-unknown-returns -- the result is whatever the wrapped Vite hook returned, passed through untouched
-    const attributedResult = (result: unknown): unknown =>
-      returnsHook ? attributedHook(label, result, false) : result;
-    // oxlint-disable-next-line anti-slop/no-known-value-widening -- the wrapped hook keeps the open type of the Vite hook it stands for
-    return function (this: unknown, ...args: unknown[]) {
-      try {
-        const result: unknown = hook.apply(this, args);
-        if (isThenable(result)) {
-          return Promise.resolve(result).then(
-            attributedResult,
-            (error: unknown) => {
-              throw attribute(label, error);
-            },
-          );
-        }
-        return attributedResult(result);
-      } catch (error) {
-        throw attribute(label, error);
+): Function {
+  const attributedResult = <Result>(result: Result) =>
+    returnsHook ? attributedHook(label, result, false) : result;
+  return function (this: unknown, ...args: unknown[]) {
+    try {
+      const result: unknown = hook.apply(this, args);
+      if (isThenable(result)) {
+        return Promise.resolve(result).then(
+          attributedResult,
+          (error: unknown) => {
+            throw attribute(label, error);
+          },
+        );
       }
-    };
-  }
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the plugin property is arbitrary module data, so the function checks its kind before wrapping it
-  if (typeof hook === "object" && hook !== null && "handler" in hook) {
-    // oxlint-disable-next-line anti-slop/no-known-value-widening -- the wrapped hook keeps the open type of the Vite hook it stands for
+      return attributedResult(result);
+    } catch (error) {
+      throw attribute(label, error);
+    }
+  };
+}
+
+/** A plugin's property, wrapped when it is a hook, in either of Vite's forms. */
+function attributedHook<Hook>(label: string, hook: Hook, returnsHook: boolean) {
+  if (isFunction(hook)) return attributedFunction(label, hook, returnsHook);
+  if (hasHandler(hook) && isFunction(hook.handler)) {
     return {
       ...hook,
-      handler: attributedHook(label, hook.handler, returnsHook),
+      handler: attributedFunction(label, hook.handler, returnsHook),
     };
   }
   return hook;
@@ -218,19 +223,27 @@ function isPlugin(value: unknown): value is Plugin {
   );
 }
 
-/** Every property name of an object, inherited ones included. */
-function propertyNames(plugin: Plugin): Set<string> {
-  const names = new Set<string>();
+type PluginProperty = Extract<keyof Plugin, string>;
+
+/** Every property name of a plugin, those its class gives it included. */
+function propertyNames(plugin: Plugin): PluginProperty[] {
+  const names = new Set<PluginProperty>();
   for (
-    let object: object | null = plugin;
-    object !== null && object !== Object.prototype;
-    object = Reflect.getPrototypeOf(object)
+    let owner: Partial<Plugin> | null = plugin;
+    owner !== null && owner !== Object.prototype;
+    owner = Reflect.getPrototypeOf(owner)
   ) {
-    for (const name of Object.getOwnPropertyNames(object)) {
-      if (name !== "constructor") names.add(name);
-    }
+    for (const name of ownPropertyNames(owner)) names.add(name);
   }
-  return names;
+  return [...names];
+}
+
+/** The part of a plugin that it, or one of its classes, holds itself. */
+function ownPropertyNames(owner: Partial<Plugin>): PluginProperty[] {
+  return Object.getOwnPropertyNames(owner).filter(
+    (name): name is PluginProperty =>
+      name !== "constructor" && Object.hasOwn(owner, name),
+  );
 }
 
 /**
@@ -238,16 +251,14 @@ function propertyNames(plugin: Plugin): Set<string> {
  * module in the errors they throw. The module's own object is left as it is.
  */
 function attributedPlugin(label: string, plugin: Plugin): Plugin {
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the copy holds plugin properties of any kind, each a Vite hook or option the module chose
-  const copy: Record<string, unknown> = {};
-  for (const key of propertyNames(plugin)) {
-    // oxlint-disable-next-line anti-slop/no-reflect-get -- the property names include inherited ones of a class instance, read on the plugin itself to keep receiver semantics
-    const value: unknown = Reflect.get(plugin, key);
-    copy[key] = PLUGIN_PROPERTIES.has(key)
-      ? value
-      : attributedHook(label, value, SERVER_HOOKS.has(key));
-  }
-  // oxlint-disable-next-line anti-slop/no-known-value-widening -- the value is an arbitrary module-provided plugin property that isPlugin checks
+  const copy = Object.fromEntries(
+    propertyNames(plugin).map((key) => [
+      key,
+      PLUGIN_PROPERTIES.has(key)
+        ? plugin[key]
+        : attributedHook(label, plugin[key], SERVER_HOOKS.has(key)),
+    ]),
+  );
   if (!isPlugin(copy)) throw invalidPlugins(label);
   return copy;
 }

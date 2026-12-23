@@ -10,6 +10,7 @@ import {
   ref,
   shallowReactive,
 } from "vue";
+import { mergeLayerAppConfigs } from "../layer-app-config";
 import {
   type DmsFrontendRegistry,
   type DmsFrontendRuntime,
@@ -18,6 +19,7 @@ import {
 import {
   type DmsAppContext,
   type DmsErrorData,
+  type DmsPayload,
   type DmsRoute,
   type DmsServerFetch,
   type DmsRuntimeConfig,
@@ -50,8 +52,7 @@ export let registry = createDmsFrontendRegistry();
 export const runtimeConfig = ref<DmsRuntimeConfig>({
   public: {},
 } as DmsRuntimeConfig);
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- The app config is the merge of the layers' configs, which each module defines in its own shape.
-export const appConfig = ref<Record<string, unknown>>({});
+export const appConfig = ref(mergeLayerAppConfigs([]));
 const DMS_RUNTIME_KEY: InjectionKey<DmsFrontendRuntime> = Symbol("dms-runtime");
 type DmsRuntimeContext = DmsAppContext["runWithContext"];
 export const runtimeContexts = new WeakMap<
@@ -77,8 +78,7 @@ export function forgetBrowserRuntime(runtime: DmsFrontendRuntime): void {
  */
 export function createDmsFrontendRuntime(
   serverFetch?: DmsServerFetch,
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- The hydrated async data is the payload a server render hands over, unread until a useDmsAsyncData call claims its key.
-  hydratedAsyncData?: Record<string, unknown>,
+  hydratedAsyncData?: DmsPayload["data"],
   isServer = false,
   requestCookies?: string,
 ): DmsFrontendRuntime {

@@ -86,6 +86,17 @@ function isScalar(value: unknown): value is string | number | boolean {
   );
 }
 
+function isNil(value: unknown): value is null | undefined {
+  return value === undefined || value === null;
+}
+
+/** Whether JSON writes the value as one scalar: a date becomes its text. */
+function isJsonScalar(
+  value: unknown,
+): value is string | number | boolean | Date {
+  return value instanceof Date || isScalar(value);
+}
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
@@ -93,25 +104,26 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** JSON with sorted keys, or nothing for a value JSON cannot stand for. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- stableJson serialises whatever a caller puts in a request key or a body, which the API hands over unread.
 function stableJson(value: unknown): string | undefined {
-  if (value === undefined || value === null) return "null";
-  if (value instanceof Date || isScalar(value)) return JSON.stringify(value);
+  if (isNil(value)) return "null";
+  if (isJsonScalar(value)) return JSON.stringify(value);
   if (Array.isArray(value)) {
     const items = value.map(stableJson);
     return items.includes(undefined) ? undefined : `[${items.join(",")}]`;
   }
-  if (!isPlainRecord(value)) return undefined;
-  const members = Object.keys(value)
-    .filter((name) => value[name] !== undefined)
-    .sort()
-    .map((name) => {
-      const member = stableJson(value[name]);
-      return member === undefined
-        ? undefined
-        : `${JSON.stringify(name)}:${member}`;
-    });
-  return members.includes(undefined) ? undefined : `{${members.join(",")}}`;
+  if (isPlainRecord(value)) {
+    const members = Object.keys(value)
+      .filter((name) => value[name] !== undefined)
+      .sort()
+      .map((name) => {
+        const member = stableJson(value[name]);
+        return member === undefined
+          ? undefined
+          : `${JSON.stringify(name)}:${member}`;
+      });
+    return members.includes(undefined) ? undefined : `{${members.join(",")}}`;
+  }
+  return undefined;
 }
 
 const FETCH_KEY_PREFIX = "$dmsfetch:";
