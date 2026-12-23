@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import type { ConfigLoader } from "@antelopejs/core";
+import type { ConfigLoader, Module } from "@antelopejs/core";
 import { CliError, getProcessUi } from "@antelopejs/core/cli";
 import { isCallable, isObjectLike, isText } from "./internal/guards";
 import { readLayerPackage } from "./layers";
@@ -42,9 +42,11 @@ export interface FrontendModuleContext {
   dev: boolean;
 }
 
+/** A module's configuration, as AntelopeJS hands it to the module. */
+type ModuleConfig = Parameters<Module["construct"]>[0];
+
 type FrontendModuleFunction = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the configuration is the module's own, a shape only its `frontendModule` knows, so the type of that export takes it as `unknown`.
-  config: unknown,
+  config: ModuleConfig,
   context: FrontendModuleContext,
 ) => FrontendRegistration | undefined;
 
@@ -99,8 +101,7 @@ const NODE_FILE_SYSTEM: FileSystem = {
 /** What a provider publishes, as AntelopeJS types it. */
 type ConfigVars = Record<string, string | number | boolean>;
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the configuration is the provider module's own, a shape only its `configVars` knows, so the type of that export takes it as `unknown`.
-type ConfigVarsFunction = (config: unknown) => ConfigVars;
+type ConfigVarsFunction = (config: ModuleConfig) => ConfigVars;
 
 /** The `antelopeJs` fields of a provider the config variables come from. */
 interface ConfigVarsManifest {
@@ -167,8 +168,7 @@ function configVarsProvider(
 function computeConfigVars(
   id: string,
   provider: ConfigVarsProvider,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core types a module's configuration as `unknown` (`ExpandedModuleConfig.config`) and this passes it, unread, to the provider's `configVars`; a named type would only relabel it.
-  config: unknown,
+  config: ModuleConfig,
 ): ConfigVars {
   let computed: ConfigVars;
   try {
@@ -231,11 +231,9 @@ function configVarLookup(
  * that is only an unknown reference becomes undefined, so defaults apply.
  */
 function substituteConfigVars(
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- walks a module's configuration, which core types as `unknown` (`ExpandedModuleConfig.config`) and which has no fixed shape, so a named type would only relabel it.
-  value: unknown,
+  value: ModuleConfig,
   lookup: ConfigVarLookup,
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- it returns the same open shape with the references replaced, and the value goes on to the module's own `frontendModule`.
-): unknown {
+): ModuleConfig {
   if (isText(value)) {
     const pure = value.match(PURE_CONFIG_VAR);
     if (pure) return lookup(pure[1], pure[2]);
@@ -248,10 +246,12 @@ function substituteConfigVars(
     );
   }
   if (Array.isArray(value))
-    return value.map((item) => substituteConfigVars(item, lookup));
+    return value.map((item: ModuleConfig) =>
+      substituteConfigVars(item, lookup),
+    );
   if (isObjectLike(value)) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
+      Object.entries(value).map(([key, item]: [string, ModuleConfig]) => [
         key,
         substituteConfigVars(item, lookup),
       ]),
@@ -374,7 +374,7 @@ function warnUndeclaredFrontend(id: string, folder: string): void {
 function registrationOf(
   id: string,
   folder: string,
-  config: Parameters<FrontendModuleFunction>[0],
+  config: ModuleConfig,
   context: FrontendModuleContext,
 ): FrontendRegistration | undefined {
   const declaration = readLayerPackage(folder)?.[FRONTEND_DECLARATION_FIELD];
