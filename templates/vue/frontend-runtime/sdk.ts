@@ -62,8 +62,7 @@ import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, writeCookie } from "./cookies";
  * What the last setup of the modules changed in the layers' app configs, which
  * a development update of those configs keeps: see `updateDmsAppConfig`.
  */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the changes are any subset of the app config modules augment, so no key is required, which DmsAppConfig cannot express.
-let appConfigSetupChanges: Record<string, unknown> = {};
+let appConfigSetupChanges: ReturnType<typeof appConfigChanges> = {};
 
 export function useDmsInjection<T>(
   key: string | InjectionKey<T>,

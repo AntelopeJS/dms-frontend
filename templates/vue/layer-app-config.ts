@@ -1,11 +1,5 @@
 import { defu } from "defu";
-import {
-  clonePlain,
-  clonePlainRecord,
-  isPlainRecord,
-  type PlainRecord,
-  type PlainValue,
-} from "./ui-app-config";
+import { clonePlain, clonePlainRecord, isPlainRecord } from "./ui-app-config";
 
 /**
  * The DMS app config the layers' `app/app.config.ts` make: the layer configs, highest precedence first, merged into a new object that
@@ -13,11 +7,13 @@ import {
  * write into a config module's exports, which a development server keeps from
  * one setup of the modules to the next.
  */
-export function mergeLayerAppConfigs(configs: readonly unknown[]): PlainRecord {
+export function mergeLayerAppConfigs(
+  configs: readonly unknown[],
+): ReturnType<typeof clonePlainRecord> {
   return defu({}, ...configs.filter(isPlainRecord).map(clonePlainRecord));
 }
 
-function isSameValue(left: PlainValue, right: PlainValue): boolean {
+function isSameValue<Value>(left: Value, right: Value): boolean {
   if (Array.isArray(left) && Array.isArray(right))
     return (
       left.length === right.length &&
@@ -40,18 +36,18 @@ function isSameValue(left: PlainValue, right: PlainValue): boolean {
  * What `after` holds that `before` does not: each value added or changed, down
  * through the records both hold. An array counts as one value.
  */
-export function appConfigChanges(
-  before: PlainRecord,
-  after: PlainRecord,
-): PlainRecord {
-  const changes: PlainRecord = {};
+export function appConfigChanges<Config extends Record<string, unknown>>(
+  before: Config,
+  after: Config,
+): Partial<Config> {
+  const changes: Partial<Config> = {};
   for (const [key, value] of Object.entries(after)) {
     const previous = before[key];
     if (isPlainRecord(previous) && isPlainRecord(value)) {
       const nested = appConfigChanges(previous, value);
-      if (Object.keys(nested).length > 0) changes[key] = nested;
+      if (Object.keys(nested).length > 0) Reflect.set(changes, key, nested);
     } else if (!isSameValue(previous, value)) {
-      changes[key] = clonePlain(value);
+      Reflect.set(changes, key, clonePlain(value));
     }
   }
   return changes;
@@ -61,17 +57,20 @@ export function appConfigChanges(
  * `config` with `changes` on top: a record both hold is merged, anything else
  * the changes hold replaces what `config` has, arrays included.
  */
-export function withAppConfigChanges(
-  config: PlainRecord,
-  changes: PlainRecord,
-): PlainRecord {
+export function withAppConfigChanges<Config extends Record<string, unknown>>(
+  config: Config,
+  changes: Partial<Config>,
+): Config {
   const result = { ...config };
   for (const [key, value] of Object.entries(changes)) {
     const current = result[key];
-    result[key] =
+    Reflect.set(
+      result,
+      key,
       isPlainRecord(current) && isPlainRecord(value)
         ? withAppConfigChanges(current, value)
-        : clonePlain(value);
+        : clonePlain(value),
+    );
   }
   return result;
 }
@@ -82,14 +81,17 @@ export function withAppConfigChanges(
  * `useDmsAppConfig().branding` for instance, sees the new values too, and a
  * key `source` no longer has is removed.
  */
-export function assignInPlace(target: PlainRecord, source: PlainRecord): void {
+export function assignInPlace<Config extends Record<string, unknown>>(
+  target: Config,
+  source: Config,
+): void {
   for (const key of Object.keys(target)) {
-    if (!Object.hasOwn(source, key)) delete target[key];
+    if (!Object.hasOwn(source, key)) Reflect.deleteProperty(target, key);
   }
   for (const [key, value] of Object.entries(source)) {
     const current = target[key];
     if (isPlainRecord(current) && isPlainRecord(value))
       assignInPlace(current, value);
-    else target[key] = value;
+    else Reflect.set(target, key, value);
   }
 }

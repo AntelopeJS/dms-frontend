@@ -9,8 +9,7 @@ export interface EmailRuntimeConfig {
 
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the email app config is the application's own, which a template reads and the runtime does not shape
 export function useDmsAppConfig(): Record<string, unknown> {
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- the email app config is the application's own, which a template reads and the runtime does not shape
-  return inject<Record<string, unknown>>("dmsEmailAppConfig", {});
+  return inject("dmsEmailAppConfig", {});
 }
 
 export function useDmsRuntimeConfig(): EmailRuntimeConfig {

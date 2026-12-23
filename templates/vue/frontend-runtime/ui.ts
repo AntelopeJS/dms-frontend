@@ -16,6 +16,7 @@ import {
   onMounted,
   type Ref,
   ref,
+  type SetupContext,
 } from "vue";
 import { useI18n as useVueI18n } from "vue-i18n";
 import { type DmsFrontendRuntime } from "./module-registration";
@@ -59,10 +60,9 @@ export function withinFailedSetup(
   return false;
 }
 /** Shows the error page in place of the page, keeping the first failure. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A failure reaches the error page from any thrown value, which failPage turns into an Error.
-export function failPage(runtime: DmsFrontendRuntime, reason: unknown): void {
+export function failPage(runtime: DmsFrontendRuntime, cause: unknown): void {
   runtime.currentError.value ??=
-    reason instanceof Error ? reason : new Error(String(reason));
+    cause instanceof Error ? cause : new Error(String(cause));
 }
 export function abortDmsNavigation(): false {
   return false;
@@ -90,8 +90,7 @@ function shouldNavigateDmsLink(event: MouseEvent): boolean {
 }
 
 function dmsLinkNavigationOptions(
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- The attributes of a link are whatever the template passes it, read by name below.
-  attributes: Record<string, unknown>,
+  attributes: SetupContext["attrs"],
 ): DmsNavigationOptions {
   // SAFETY: The link's attributes are the navigation options DmsNavigationOptions names, which the Link component passes along with its own.
   const options = attributes as DmsNavigationOptions;

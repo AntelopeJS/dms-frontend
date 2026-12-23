@@ -84,11 +84,7 @@ import {
   showNetworkErrors,
 } from "./network-error";
 import { loadIconBundle } from "./icon-bundle";
-import {
-  createUiAppConfigMerger,
-  isPlainRecord,
-  type PlainRecord,
-} from "./ui-app-config";
+import { createUiAppConfigMerger, isPlainRecord } from "./ui-app-config";
 
 export interface DmsInertiaSetupProps {
   initialPage: unknown;
@@ -283,8 +279,7 @@ type PageAttrs = SetupContext["attrs"];
 
 function pagePropsOf(attrs: PageAttrs): DmsPageProps {
   // SAFETY: Inertia hands the page component its page props as attrs, and DmsPageProps is the shape the server renders every page with, so the attrs hold it.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- attrs is typed as open attrs and DmsPageProps is unrelated to it, so the cast goes through unknown
-  return attrs as unknown as DmsPageProps;
+  return attrs as PageAttrs & DmsPageProps;
 }
 
 const DmsInertiaPage = defineComponent({
@@ -456,7 +451,7 @@ function renderDmsPersistentLayout(
 
 const mergeUiAppConfig = createUiAppConfigMerger();
 
-function readUiAppConfig(): PlainRecord {
+function readUiAppConfig() {
   const config: unknown = useAppConfig();
   if (!isPlainRecord(config))
     throw new Error("Nuxt UI's app config is not a record");

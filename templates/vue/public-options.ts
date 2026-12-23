@@ -1,6 +1,7 @@
+import type { DmsModuleOptions } from "./frontend-runtime/types";
+
 /** Public options by module id, as `ajs dms start` computes them. */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a module's public options are its own, which the frontend passes on unread
-export type DmsPublicOptionsById = Record<string, Record<string, unknown>>;
+export type DmsPublicOptionsById = Record<string, DmsModuleOptions["public"]>;
 
 function isModuleOptions(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

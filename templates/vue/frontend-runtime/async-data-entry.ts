@@ -10,17 +10,18 @@ import {
 import { type DmsFrontendRuntime } from "./module-registration";
 import { createDmsError } from "./dms-error";
 
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- The guard narrows an arbitrary value to a string-keyed object whose members it has not read yet.
-function isKeyedObject<V>(value: V): value is V & Record<string, unknown> {
+function isObject<Value>(value: Value): value is Value & object {
   return typeof value === "object" && value !== null;
 }
 
 function pickValue<T>(value: Awaited<T>, keys?: string[]): T {
   const picked =
-    keys && isKeyedObject(value)
+    keys && isObject(value)
       ? Object.fromEntries(
           keys
-            .filter((key) => Object.hasOwn(value, key))
+            .filter((key): key is Extract<keyof Awaited<T>, string> =>
+              Object.hasOwn(value, key),
+            )
             .map((key) => [key, value[key]]),
         )
       : value;
