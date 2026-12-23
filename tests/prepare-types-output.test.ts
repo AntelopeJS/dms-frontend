@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import { execFile, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
 import { after, describe, it } from "node:test";
+import { promisify } from "node:util";
 import { runPrepareTypes } from "../src/commands/prepare-types-action";
 import { UsageError } from "../src/common";
 import { listNames, listTree, readText } from "./helpers/files";
@@ -191,6 +193,89 @@ void describe("publishStaging", () => {
       realpathSync.native(join(out, "node_modules", "local")),
       outside,
     );
+  });
+});
+
+const OUTPUT = join(__dirname, "..", "src", "prepare-types-output.ts");
+const RACERS = 4;
+const ROUNDS = 25;
+const DECLARATIONS = 20;
+
+/** The arguments of a Node.js process that runs `script` with the functions a run stages and publishes with. */
+function runArguments(script: string): string[] {
+  return [
+    "--import",
+    "tsx",
+    "-e",
+    `
+    const fs = require("node:fs");
+    const { join } = require("node:path");
+    const { publishStaging, resetStaging } = require(${JSON.stringify(OUTPUT)});
+    async function run(out, name) {
+      const staging = resetStaging(out);
+      for (let file = 0; file < ${DECLARATIONS}; file++) {
+        fs.mkdirSync(join(staging, String(file)));
+        fs.writeFileSync(join(staging, String(file), "index.d.ts"), name);
+      }
+      await publishStaging(staging, out);
+    }
+    (async () => { ${script} })().catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });`,
+  ];
+}
+
+/** The distinct contents of the declarations at `out`, which one run writes all alike. */
+function writers(out: string): string[] {
+  return [
+    ...new Set(
+      Array.from({ length: DECLARATIONS }, (_, file) =>
+        readText(join(out, String(file), "index.d.ts")),
+      ),
+    ),
+  ];
+}
+
+void describe("runs on one --out", () => {
+  void it("all succeed when they run at the same time, and leave the whole set of one of them", async () => {
+    const root = directory();
+    const out = join(root, "out");
+    const script = `
+      for (let round = 0; round < ${ROUNDS}; round++)
+        await run(${JSON.stringify(out)}, process.pid + "-" + round);`;
+    await Promise.all(
+      Array.from({ length: RACERS }, () =>
+        promisify(execFile)(process.execPath, runArguments(script)),
+      ),
+    );
+    assert.equal(writers(out).length, 1);
+    assert.deepEqual(listNames(root), ["out"]);
+  });
+
+  void it("succeed after runs that were killed while they staged and while they published, and remove what those left", async () => {
+    const root = directory();
+    const out = join(root, "out");
+    const die = 'process.kill(process.pid, "SIGKILL");';
+    const killed = [
+      `await run(${JSON.stringify(out)}, "first");`,
+      `resetStaging(${JSON.stringify(out)}); ${die}`,
+      `const { renameSync } = fs;
+       fs.renameSync = (from, to) => { renameSync(from, to); ${die} };
+       await run(${JSON.stringify(out)}, "second");`,
+    ].map((script) => spawnSync(process.execPath, runArguments(script)).status);
+    assert.deepEqual(
+      killed.map((status) => status === 0),
+      [true, false, false],
+    );
+    assert.notDeepEqual(listNames(root), ["out"]);
+    const { stderr } = await promisify(execFile)(
+      process.execPath,
+      runArguments(`await run(${JSON.stringify(out)}, "last");`),
+    );
+    assert.equal(stderr, "");
+    assert.deepEqual(writers(out), ["last"]);
+    assert.deepEqual(listNames(root), ["out"]);
   });
 });
 
