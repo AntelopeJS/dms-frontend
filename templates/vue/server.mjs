@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { RequestBodyError, UpstreamError } from "./server/auth/backend.mjs";
 import {
   backendJson,
@@ -510,10 +510,21 @@ export async function handleRequestSafely(request, response) {
   }
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+/**
+ * Whether Node was asked to run this file, by its own path or through a
+ * symbolic link, rather than to import it. Node names what it runs in
+ * `argv[1]`, which is no file when it runs its standard input or `--eval`.
+ */
+function isEntryPoint() {
+  const entry = process.argv[1];
+  return (
+    entry !== undefined &&
+    existsSync(entry) &&
+    realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  );
+}
+
+if (isEntryPoint()) {
   frontendHttpServer = createServer(SERVER_OPTIONS, handleRequestSafely);
   const server = frontendHttpServer;
   server.on("clientError", (error, socket) =>

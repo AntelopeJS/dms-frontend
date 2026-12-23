@@ -314,6 +314,21 @@ void describe("Frontend server startup", () => {
   );
 
   void it(
+    "starts through a link to its folder",
+    { timeout: 15_000 },
+    async (context) => {
+      const release = copiedServer(context, "dms-release-");
+      const current = join(serverDirectory(context, "dms-linked-"), "current");
+      symlinkSync(release, current, "junction");
+      const started = startServer(context, 0, false, {
+        script: join(current, "server.mjs"),
+      });
+      const [, port] = await printed(started, READY);
+      await assert.doesNotReject(canConnect(Number(port)));
+    },
+  );
+
+  void it(
     "loads the built renderer once it is ready, before any request",
     { timeout: 15_000 },
     async (context) => {
