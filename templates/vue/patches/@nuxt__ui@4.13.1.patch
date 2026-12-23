@@ -1,3 +1,47 @@
+diff --git a/dist/runtime/utils/tv.js b/dist/runtime/utils/tv.js
+index 9cd9157..481febd 100644
+--- a/dist/runtime/utils/tv.js
++++ b/dist/runtime/utils/tv.js
+@@ -1,3 +1,4 @@
++import { computed, isReactive } from "vue";
+ import { createTV, cnMerge } from "tailwind-variants";
+ import appConfig from "#build/app.config";
+ const appConfigTv = appConfig;
+@@ -156,10 +157,22 @@ function resolveReplacers(componentConfig) {
+ }
+ const componentCache = /* @__PURE__ */ new WeakMap();
+ const unmemoizable = Symbol("unmemoizable");
+-function componentCacheKey(componentConfig) {
++const sharedKeys = /* @__PURE__ */ new WeakMap();
++function sharedKey(value) {
++  let key = sharedKeys.get(value);
++  if (!key) {
++    key = computed(() => componentCacheKey(value, true));
++    sharedKeys.set(value, key);
++  }
++  if (key.value === void 0) {
++    throw unmemoizable;
++  }
++  return `\0${key.value}`;
++}
++function componentCacheKey(componentConfig, isShared = false) {
+   try {
+     return JSON.stringify(componentConfig, function(k, value) {
+-      if (this === componentConfig && k === "extend") {
++      if (!isShared && this === componentConfig && k === "extend") {
+         return void 0;
+       }
+       if (this[k] !== value) {
+@@ -169,6 +182,9 @@ function componentCacheKey(componentConfig) {
+         return "\0undefined";
+       }
+       const type = typeof value;
++      if (!isShared && type === "object" && isReactive(value)) {
++        return sharedKey(value);
++      }
+       if (type === "string" && value.startsWith("\0") || type === "function" || type === "symbol" || type === "bigint" || type === "number" && !Number.isFinite(value)) {
+         throw unmemoizable;
+       }
 diff --git a/dist/runtime/vue/composables/useAppConfig.js b/dist/runtime/vue/composables/useAppConfig.js
 index b4129f6..28bbddb 100644
 --- a/dist/runtime/vue/composables/useAppConfig.js
