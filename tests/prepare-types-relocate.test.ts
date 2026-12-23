@@ -168,21 +168,31 @@ void describe("relocateTsconfig", () => {
     );
   });
 
-  void it("mirrors no target outside the sources, such as a runtime entry of the workspace", () => {
-    assert.deepEqual(
-      pathEntries(relocate([CORE])).find(
-        ([alias]) => alias === "#dms/frontend-module",
-      ),
-      ["#dms/frontend-module", ["./frontend-module.ts"]],
-    );
+  void it("mirrors no target outside the sources, such as a runtime entry of the workspace, wherever the workspace lies", () => {
+    for (const out of [OUT, join(SHOP.source, ".dms-types")])
+      assert.deepEqual(
+        pathEntries(relocate([SHOP], out)).find(
+          ([alias]) => alias === "#dms/frontend-module",
+        ),
+        ["#dms/frontend-module", ["./frontend-module.ts"]],
+      );
   });
 
-  void it("excludes the output when it lies inside a source tree", () => {
-    const inside = relocate([SHOP], join(SHOP.source, ".dms-types"));
-    const outside = relocate([SHOP]);
+  void it("excludes the output and what every run on it writes when it lies inside a source tree", () => {
+    const [inside, outside] = [
+      join(SHOP.source, "types.next.12"),
+      join(OUT, "..", "types.next.12"),
+    ].map((out) => relocate([SHOP], out).exclude);
     assert.deepEqual(
-      [inside.exclude.includes("."), outside.exclude.includes(".")],
-      [true, false],
+      inside?.filter((glob) => !outside?.includes(glob)),
+      [
+        "../**/node_modules",
+        "../**/tests",
+        ".",
+        "../types",
+        "../types.next.*",
+        "../types.previous.*",
+      ],
     );
   });
 });

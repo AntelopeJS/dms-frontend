@@ -218,6 +218,16 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "jsconfig.*.json",
 ];
 
+/** The file that marks a directory as one `prepare-types` wrote. */
+export const TYPES_MARKER = "dms-types.json";
+
+/**
+ * A directory a `prepare-types` run works in, beside the one `--out` names:
+ * `<out>.next.<pid>`, which it fills, or `<out>.previous.<pid>`, the output it
+ * replaces. The pid is the run's own, so no two runs share one.
+ */
+export const TYPES_RUN_DIRECTORY = /\.(?:next|previous)\.(\d+)(?:\/|$)/;
+
 export const layerCopyIgnore = ignore().add([...LAYER_COPY_BLOCKLIST]);
 
 /**

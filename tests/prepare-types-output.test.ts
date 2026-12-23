@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, win32 } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { after, describe, it } from "node:test";
 import { promisify } from "node:util";
 import { runPrepareTypes } from "../src/commands/prepare-types-action";
@@ -23,9 +23,9 @@ import {
   publishStaging,
   resetStaging,
   runInputs,
-  TYPES_MARKER,
   writeRelocatedTypes,
 } from "../src/prepare-types-output";
+import { TYPES_MARKER } from "../src/config";
 import { layerTable } from "../src/prepare-types-relocate";
 
 const roots: string[] = [];
@@ -89,11 +89,11 @@ void describe("outputProblems", () => {
     assert.match(titles(out).join("\n"), /not empty and was not written/);
   });
 
-  void it("accepts a directory this command wrote", () => {
+  void it("accepts a directory this command wrote", async () => {
     const out = join(directory(), "out");
     const staging = resetStaging(out);
     writeFileSync(join(staging, "tsconfig.json"), "{}\n");
-    publishStaging(staging, out);
+    await publishStaging(staging, out);
     assert.deepEqual(titles(out), []);
   });
 
@@ -135,7 +135,7 @@ void describe("runPrepareTypes", () => {
 });
 
 void describe("resetStaging", () => {
-  void it("marks an empty sibling of out, dropping what a failed run left, and leaves out as it was", () => {
+  void it("marks an empty sibling of out, dropping what a failed run of an earlier version left, and leaves out as it was", () => {
     const root = directory();
     const out = join(root, "out");
     mkdirSync(out);
@@ -143,22 +143,22 @@ void describe("resetStaging", () => {
     mkdirSync(join(root, "out.next", "node_modules"), { recursive: true });
     writeFileSync(join(root, "out.next", TYPES_MARKER), "{}\n");
     const staging = resetStaging(out);
-    assert.equal(staging, join(root, "out.next"));
+    assert.deepEqual(listNames(root).sort(), ["out", basename(staging)]);
     assert.deepEqual(listNames(staging), [TYPES_MARKER]);
     assert.deepEqual(listNames(out), ["tsconfig.json"]);
   });
 
-  void it("refuses a sibling it did not write and keeps it", () => {
+  void it("keeps a sibling it did not write", () => {
     const root = directory();
     mkdirSync(join(root, "out.next"));
     writeFileSync(join(root, "out.next", "notes.md"), "mine\n");
-    assert.throws(() => resetStaging(join(root, "out")), /not written by/);
+    resetStaging(join(root, "out"));
     assert.deepEqual(listNames(join(root, "out.next")), ["notes.md"]);
   });
 });
 
 void describe("publishStaging", () => {
-  void it("puts the staged set in place of out and leaves no sibling", () => {
+  void it("puts the staged set in place of out and leaves no sibling", async () => {
     const root = directory();
     const out = join(root, "out");
     mkdirSync(out);
@@ -166,12 +166,12 @@ void describe("publishStaging", () => {
     writeFileSync(join(out, "stale.d.ts"), "");
     const staging = resetStaging(out);
     writeFileSync(join(staging, "tsconfig.json"), "{}\n");
-    publishStaging(staging, out);
+    await publishStaging(staging, out);
     assert.deepEqual(listNames(out).sort(), [TYPES_MARKER, "tsconfig.json"]);
     assert.deepEqual(listNames(root), ["out"]);
   });
 
-  void it("points the links that name the staged set by its absolute path into out", () => {
+  void it("points the links that name the staged set by its absolute path into out", async () => {
     const root = directory();
     const outside = directory();
     const out = join(root, "out");
@@ -185,7 +185,7 @@ void describe("publishStaging", () => {
       "junction",
     );
     symlinkSync(outside, join(staging, "node_modules", "local"), "junction");
-    publishStaging(staging, out);
+    await publishStaging(staging, out);
     assert.deepEqual(listNames(join(out, "node_modules", "dep")), [
       "index.d.ts",
     ]);

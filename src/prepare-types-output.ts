@@ -14,8 +14,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import * as nativePath from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { CliError, type CliProblem } from "@antelopejs/core/cli";
-import { LAYERS_SUBDIR } from "./config";
+import { LAYERS_SUBDIR, TYPES_MARKER, TYPES_RUN_DIRECTORY } from "./config";
+import { isPidAlive } from "./discovery";
 import { isJsonObject } from "./internal/json";
 import { isPlainObject } from "./internal/plain-object";
 import { isTextList } from "./internal/text-list";
@@ -36,9 +38,6 @@ import { dependencyRoots, readManifest } from "./prepare-types-packages";
 import type { ResolvedLayer } from "./common";
 
 type PathApi = typeof nativePath.win32;
-
-/** The file that marks a directory as one `prepare-types` wrote. */
-export const TYPES_MARKER = "dms-types.json";
 
 /** The variable `ajs dms prepare-types` passes the runner its `--out` in. */
 export const PREPARE_TYPES_OUT_VARIABLE = "DMS_PREPARE_TYPES_OUT";
@@ -160,38 +159,64 @@ function emptyButInstall(directory: string): void {
       });
 }
 
-/**
- * Removes the sibling `path` of `--out` when it is missing, empty or marked as
- * written by `prepare-types`, and refuses any other.
- */
-function removeWrittenSibling(path: string): void {
-  const stats = statSync(path, { throwIfNoEntry: false });
-  if (stats === undefined) return;
-  if (
-    !stats.isDirectory() ||
-    (!isEmptyDirectory(path) &&
-      !existsSync(nativePath.join(path, TYPES_MARKER)))
-  )
-    throw new CliError({
-      title: `${path} was not written by prepare-types`,
-      reason:
-        "The run writes and removes this sibling of --out to replace --out.",
-      fixes: ["Move or remove it"],
-    });
+/** The siblings that versions up to 0.13.5 wrote, under one name for every run. */
+const SHARED_SIBLINGS = [".next", ".previous"];
+
+/** The sibling of `path` that only this process writes, moves and removes. */
+function ownSibling(path: string, role: "next" | "previous"): string {
+  return `${path}.${role}.${process.pid}`;
+}
+
+function removeDirectory(path: string): void {
   rmSync(path, { recursive: true, force: true, maxRetries: 3 });
 }
 
+/** Whether `sibling` was written for `path` by a run that is over. */
+function isAbandoned(sibling: string, path: string): boolean {
+  if (SHARED_SIBLINGS.some((suffix) => sibling === `${path}${suffix}`))
+    return existsSync(nativePath.join(sibling, TYPES_MARKER));
+  const pid = TYPES_RUN_DIRECTORY.exec(nativePath.basename(sibling))?.[1];
+  return (
+    sibling.startsWith(`${path}.`) &&
+    pid !== undefined &&
+    !isPidAlive(Number(pid))
+  );
+}
+
 /**
- * Creates the directory a run writes before it takes the place of `out`: the
- * sibling `<out>.next`, emptied of what a failed run left there and holding
- * the marker that lets a later run replace `out` again. A sibling resolves
- * every path relative to it as `out` does.
+ * Removes the siblings of `path` that failed or killed runs left. Each is
+ * first renamed to a name of this process, so of two runs that start together
+ * one removes it. One that cannot be removed is left to a later run.
+ */
+function removeAbandoned(path: string): void {
+  const parent = nativePath.dirname(path);
+  if (!existsSync(parent)) return;
+  const claimed = ownSibling(path, "previous");
+  for (const name of readdirSync(parent)) {
+    const sibling = nativePath.join(parent, name);
+    if (!isAbandoned(sibling, path)) continue;
+    try {
+      renameSync(sibling, claimed);
+      removeDirectory(claimed);
+    } catch {}
+  }
+}
+
+/**
+ * Creates the directory a run writes before it takes the place of `out`: a
+ * sibling of `out` named after this process, so that runs on one `out` never
+ * share it. It holds the marker that lets a later run replace `out` again. A
+ * sibling resolves every path relative to it as `out` does. What dead runs
+ * left beside `out`, or beside the directory it links to, is removed first.
  *
  * @returns The absolute path of the staging directory
  */
 export function resetStaging(out: string): string {
-  const staging = `${nativePath.resolve(out)}.next`;
-  removeWrittenSibling(staging);
+  const path = nativePath.resolve(out);
+  const staging = ownSibling(path, "next");
+  removeDirectory(staging);
+  removeAbandoned(path);
+  removeAbandoned(realPath(path));
   mkdirSync(staging, { recursive: true });
   writeFileSync(
     nativePath.join(staging, TYPES_MARKER),
@@ -201,16 +226,16 @@ export function resetStaging(out: string): string {
 }
 
 /**
- * Moves `staging` to the sibling `<target>.next`, on the filesystem of
+ * Moves `staging` to this process's sibling of `target`, on the filesystem of
  * `target`: by a copy when `target` is on another one, such as the directory a
  * symlinked `out` links to on another mount. Symlinks are copied as they are.
  *
  * @returns The path the staged set now sits at
  */
 function stageBeside(staging: string, target: string): string {
-  const next = `${target}.next`;
+  const next = ownSibling(target, "next");
   if (realPath(staging) === next) return staging;
-  removeWrittenSibling(next);
+  removeDirectory(next);
   try {
     renameSync(staging, next);
   } catch (error) {
@@ -219,10 +244,10 @@ function stageBeside(staging: string, target: string): string {
     try {
       cpSync(staging, next, { recursive: true, verbatimSymlinks: true });
     } catch (copyError) {
-      rmSync(next, { recursive: true, force: true, maxRetries: 3 });
+      removeDirectory(next);
       throw copyError;
     }
-    rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
+    removeDirectory(staging);
   }
   return next;
 }
@@ -291,27 +316,62 @@ function retargetLinks(
 }
 
 /**
+ * How often a run tries to take the place of `--out`: another run can take it
+ * between two renames, and Windows renames no directory while a reader holds
+ * one of its files open.
+ */
+const PUBLISH_ATTEMPTS = 50;
+const PUBLISH_RETRY_MS = 100;
+
+/**
+ * Renames `ready` into the place of `target`, and what was there to
+ * `previous`, which is put back when `ready` cannot take the place.
+ */
+function replaceDirectory(
+  target: string,
+  ready: string,
+  previous: string,
+): void {
+  if (existsSync(target)) {
+    removeDirectory(previous);
+    renameSync(target, previous);
+  }
+  try {
+    renameSync(ready, target);
+  } catch (error) {
+    if (existsSync(previous) && !existsSync(target))
+      renameSync(previous, target);
+    throw error;
+  }
+}
+
+/**
  * Renames `staging` into the place of `out`, or of the directory `out` links
  * to, so a reader beside the run finds the files of the previous run or those
- * of this one, and never a directory being written. When the new set cannot
- * take its place, the previous one is put back. The links of the set lead
- * where they led from `staging` before it takes that place.
+ * of this one, and never a directory being written. Of two runs that end
+ * together, the last to take the place stays. When the new set cannot take its
+ * place, the previous one is put back. The links of the set lead where they
+ * led from `staging` before it takes that place.
  */
-export function publishStaging(staging: string, out: string): void {
+export async function publishStaging(
+  staging: string,
+  out: string,
+): Promise<void> {
   const target = realPath(out);
   const realStaging = realPath(staging);
   const ready = stageBeside(staging, target);
   retargetLinks(ready, staging, realStaging, target);
-  const previous = `${target}.previous`;
-  removeWrittenSibling(previous);
-  if (existsSync(target)) renameSync(target, previous);
-  try {
-    renameSync(ready, target);
-  } catch (error) {
-    if (existsSync(previous)) renameSync(previous, target);
-    throw error;
+  const previous = ownSibling(target, "previous");
+  for (let attempt = 1; ; attempt++) {
+    try {
+      replaceDirectory(target, ready, previous);
+      break;
+    } catch (error) {
+      if (attempt === PUBLISH_ATTEMPTS) throw error;
+    }
+    await delay(PUBLISH_RETRY_MS);
   }
-  rmSync(previous, { recursive: true, force: true, maxRetries: 3 });
+  removeDirectory(previous);
 }
 
 function readWorkspaceTsconfig(path: string): Tsconfig {

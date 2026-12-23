@@ -78,7 +78,7 @@ async function prepareTypes(): Promise<PreparationResult> {
     async () => emitVueDeclarations(context, layers, writeTsconfig),
     { done: "Declared the .vue files" },
   );
-  publishStaging(staging, out);
+  await publishStaging(staging, out);
   return {
     ok: true,
     modules: layers.length,

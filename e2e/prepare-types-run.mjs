@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { observe, runCli, scratch } from "./cli-run.mjs";
 import { writeProject } from "./verify-source-fixtures.mjs";
@@ -83,6 +83,14 @@ function undeclared(out) {
 }
 
 /**
+ * @param {string} out A directory `prepare-types` wrote
+ * @returns {{ paths: string[], tsconfig: string }} Every path and the `tsconfig.json` of a set of types, the installed packages left out
+ */
+function types(out) {
+  return { paths: tree(out).filter((path) => !path.includes("node_modules")), tsconfig: readFileSync(join(out, "tsconfig.json"), "utf8") };
+}
+
+/**
  * @param {Context} ctx The journey
  * @param {string} cwd Where to run
  * @param {string} out The `--out` argument
@@ -105,7 +113,7 @@ function typeCheck(ctx, project) {
 export const journeys = [
   {
     id: "prepare-types-on-a-real-layout",
-    title: "prepare-types declares every component of a module with its own install and an @types-only dependency, writes nothing outside --out, and the project still type-checks once moved",
+    title: "prepare-types declares every component of a module with its own install and an @types-only dependency, writes nothing outside --out, two runs at the same time leave the types of a run alone, and the project still type-checks once moved",
     entryPoint: "ajs dms prepare-types --out .dms-types from a project folder holding frontend-vue, then tsc -p .dms-types after a move",
     ...cliOnly,
     async run(/** @type {Context} */ ctx) {
@@ -123,14 +131,16 @@ export const journeys = [
         ],
         { critical: true },
       );
+      const alone = types(join(fixture.project, OUT));
       const tsconfig = join(fixture.project, OUT, "tsconfig.json");
       let missing = 0;
       const reader = setInterval(() => {
         if (!existsSync(tsconfig)) missing += 1;
       }, 10);
-      const rerun = await prepareTypes(ctx, fixture.project, OUT).finally(() => clearInterval(reader));
-      observe(ctx, "a second run beside a reader", { code: rerun.code, stderr: rerun.stderr }, [
-        ctx.equal("exit 0", rerun.code, 0),
+      const pair = await Promise.all([prepareTypes(ctx, fixture.project, OUT), prepareTypes(ctx, fixture.project, OUT)]).finally(() => clearInterval(reader));
+      observe(ctx, "two runs at the same time beside a reader", pair.map(({ code, stderr }) => ({ code, stderr })), [
+        ctx.equal("both exit 0", pair.map(({ code }) => code), [0, 0]),
+        ctx.equal("the types of a run alone", types(join(fixture.project, OUT)), alone),
         ctx.equal("the reader never finds --out without its tsconfig.json", missing, 0),
         ctx.equal("no file written outside --out", tree(fixture.project, OUT), before),
       ]);

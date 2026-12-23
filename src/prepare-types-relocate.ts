@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import {
+  basename,
   dirname,
   isAbsolute,
   join,
@@ -11,7 +12,7 @@ import {
 import { CliError } from "@antelopejs/core/cli";
 import { moduleAssetRoots } from "./asset-roots";
 import type { ResolvedLayer } from "./common";
-import { LAYERS_SUBDIR } from "./config";
+import { LAYERS_SUBDIR, TYPES_RUN_DIRECTORY } from "./config";
 import { toPosixPath } from "./fs-sync";
 import type { JsonValue } from "./internal/json";
 import { getLayerSafeName, getLayerWorkspacePath } from "./layers";
@@ -73,6 +74,16 @@ const VUE_GLOBAL_TYPES_FILE = "vue-global-types.d.ts";
 /** Excludes `outDir` itself: the directory a tsconfig `exclude` entry names, from its own directory. */
 const THIS_DIRECTORY = ".";
 
+/**
+ * The `exclude` entries of the output `outDir` is or takes the place of, and
+ * of the directories every run on that output works in.
+ */
+function outputGlobs(outDir: string): string[] {
+  const name = basename(outDir).replace(TYPES_RUN_DIRECTORY, "");
+  const out = `../${name}`;
+  return [THIS_DIRECTORY, out, `${out}.next.*`, `${out}.previous.*`];
+}
+
 /** A path in a tsconfig: POSIX, relative to `outDir`, `./` before a path below it. */
 function configPath(outDir: string, target: string): string {
   const relativePath = toPosixPath(relative(outDir, target));
@@ -94,14 +105,19 @@ function toSource(path: string, layers: RelocatedLayer[]): string {
 /**
  * `target`, an absolute path inside a module's sources, followed by where the
  * declarations emitted for the `.vue` files of those sources mirror it.
- * Anything else, such as a file of the workspace, has no such mirror.
+ * Anything else, such as a file of the workspace, which can lie inside those
+ * sources, has no such mirror.
  */
 function withDeclarations(
   target: string,
   { layers, outDir, rootDir }: Mirroring,
 ): string[] {
   const own = configPath(outDir, target);
-  if (!layers.some(({ source }) => isWithin(source, target))) return [own];
+  if (
+    isWithin(outDir, target) ||
+    !layers.some(({ source }) => isWithin(source, target))
+  )
+    return [own];
   const mirror = join(
     resolve(outDir, VUE_DECLARATIONS_DIR),
     relative(rootDir, target),
@@ -285,7 +301,7 @@ export function relocateTsconfig({
           ? sources.map((source) => `${source}/${glob}`)
           : [glob],
       ),
-      ...(insideSources ? [THIS_DIRECTORY] : []),
+      ...(insideSources ? outputGlobs(outDir) : []),
     ],
   };
 }
