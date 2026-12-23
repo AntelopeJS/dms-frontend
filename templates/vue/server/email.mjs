@@ -63,14 +63,23 @@ function renderFinished() {
   start();
 }
 
+/** @type {import("node:child_process").ChildProcess | undefined} */
+let builder;
+
 /**
  * Build the email bundle now and again on every template change, for
  * development: only the production build otherwise produces it. The builder
  * runs in a child process at low priority, so the dev server keeps answering
  * while it works. Lowering the priority is skipped where the platform does not
- * permit it: the build then runs at normal priority.
+ * permit it: the build then runs at normal priority. A builder already started
+ * is kept.
  */
 export function watchEmailBundle() {
+  builder ??= startEmailBuilder();
+  return builder;
+}
+
+function startEmailBuilder() {
   emailBuildStarted();
   const builder = fork(fileURLToPath(EMAIL_BUNDLE_WATCH_URL), {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
@@ -122,8 +131,9 @@ function loadEmailRenderer() {
 }
 
 /**
- * Renders an email template of the application's email bundle, waiting for a
- * development build in progress.
+ * Renders an email template of the application's email bundle. In development,
+ * the first render starts the bundle's builder, and a render waits for a build
+ * in progress.
  *
  * The render is counted with no await in between, so a build the builder asks
  * for now waits for this render, which imports templates and reads catalogs
@@ -134,6 +144,7 @@ function loadEmailRenderer() {
  * @param {{ locale?: string }} [options] `locale`, the language to render in
  */
 export async function renderEmailTemplate(template, props, options = {}) {
+  if (process.env.DMS_DEV === "true") watchEmailBundle();
   await waitForEmailBuild();
   rendersInProgress += 1;
   try {
