@@ -133,6 +133,27 @@ function firstMessage(started: Started): Promise<JsonObject> {
   });
 }
 
+/** The first match of `pattern` in what the server prints. */
+function printed(started: Started, pattern: RegExp): Promise<RegExpMatchArray> {
+  return new Promise((settle, fail) => {
+    present(started.server.stdout, "the server's stdout").on("data", () => {
+      const match = started.output().match(pattern);
+      if (match) settle(match);
+    });
+    void started.exited.then((code) =>
+      fail(new Error(`server exited (${code}): ${started.output()}`)),
+    );
+  });
+}
+
+/** Copies the server and its dependencies to a directory of its own. */
+function copiedServer(context: TestContext, prefix: string): string {
+  const root = serverDirectory(context, prefix);
+  cpSync(dirname(SERVER), root, { recursive: true });
+  symlinkSync(resolve("node_modules"), join(root, "node_modules"), "junction");
+  return root;
+}
+
 function canConnect(port: number): Promise<void> {
   return new Promise((settle, fail) => {
     const socket = connect(port, "127.0.0.1", () => {
@@ -274,16 +295,36 @@ void describe("Frontend server startup", () => {
     { timeout: 15_000 },
     async (context) => {
       const started = startServer(context, 0, false);
-      const port = await new Promise<number>((settle, fail) => {
-        present(started.server.stdout, "the server's stdout").on("data", () => {
-          const match = started.output().match(READY);
-          if (match) settle(Number(match[1]));
-        });
-        void started.exited.then((code) =>
-          fail(new Error(`server exited (${code}): ${started.output()}`)),
-        );
+      const [, port] = await printed(started, READY);
+      await assert.doesNotReject(canConnect(Number(port)));
+    },
+  );
+
+  void it(
+    "starts from a folder whose name a URL escapes or cuts",
+    { timeout: 15_000 },
+    async (context) => {
+      const root = copiedServer(context, "dms ~#%é-");
+      const started = startServer(context, 0, false, {
+        script: join(root, "server.mjs"),
       });
-      await assert.doesNotReject(canConnect(port));
+      const [, port] = await printed(started, READY);
+      await assert.doesNotReject(canConnect(Number(port)));
+    },
+  );
+
+  void it(
+    "starts through a link to its folder",
+    { timeout: 15_000 },
+    async (context) => {
+      const release = copiedServer(context, "dms-release-");
+      const current = join(serverDirectory(context, "dms-linked-"), "current");
+      symlinkSync(release, current, "junction");
+      const started = startServer(context, 0, false, {
+        script: join(current, "server.mjs"),
+      });
+      const [, port] = await printed(started, READY);
+      await assert.doesNotReject(canConnect(Number(port)));
     },
   );
 
@@ -291,13 +332,7 @@ void describe("Frontend server startup", () => {
     "loads the built renderer once it is ready, before any request",
     { timeout: 15_000 },
     async (context) => {
-      const root = serverDirectory(context, "dms-built-renderer-");
-      cpSync(dirname(SERVER), root, { recursive: true });
-      symlinkSync(
-        resolve("node_modules"),
-        join(root, "node_modules"),
-        "junction",
-      );
+      const root = copiedServer(context, "dms-built-renderer-");
       mkdirSync(join(root, "dist/ssr"), { recursive: true });
       writeFileSync(
         join(root, "dist/ssr/ssr-renderer.js"),
@@ -307,14 +342,7 @@ void describe("Frontend server startup", () => {
       const started = startServer(context, 0, false, {
         script: join(root, "server.mjs"),
       });
-      await new Promise<void>((settle, fail) => {
-        present(started.server.stdout, "the server's stdout").on("data", () => {
-          if (started.output().includes("renderer loaded")) settle();
-        });
-        void started.exited.then((code) =>
-          fail(new Error(`server exited (${code}): ${started.output()}`)),
-        );
-      });
+      await printed(started, /renderer loaded/);
       assert.match(started.output(), /Server ready[^]*renderer loaded/);
     },
   );
