@@ -34,6 +34,9 @@ const SHIPPED_TEMPLATE_DEPENDENCIES = [
 /** Run by path from a test workspace that links this package's `node_modules`, as the shipped workspace runs it. */
 const LINKED_TEST_DEPENDENCIES = ["vue-tsc"];
 
+/** Declared to choose the version that installs for a peer of `@antelopejs/dms-eslint-plugin`. */
+const PEER_VERSION_DEPENDENCIES = ["eslint"];
+
 export default antelopeKnipConfig({
   entry: [...TEST_SUITE_ENTRIES, ...FORMAL_CHECK_ENTRIES],
   project: [...TEST_SUITE_FILES, ...ESM_SCRIPT_FILES, ...FORMAL_CHECK_FILES],
@@ -41,5 +44,6 @@ export default antelopeKnipConfig({
   ignoreDependencies: [
     ...SHIPPED_TEMPLATE_DEPENDENCIES,
     ...LINKED_TEST_DEPENDENCIES,
+    ...PEER_VERSION_DEPENDENCIES,
   ],
 });
