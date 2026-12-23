@@ -115,5 +115,5 @@ This package is the frontend of [AntelopeJS DMS](https://github.com/AntelopeJS/d
 
 <!-- antelopejs-docs-node:start -->
 
-This package requires Node.js `>=22.12.0`.
+This package requires Node.js `>=24`.
 <!-- antelopejs-docs-node:end -->
