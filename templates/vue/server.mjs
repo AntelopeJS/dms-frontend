@@ -543,7 +543,9 @@ async function reportServerModules() {
 /**
  * Report the server ready. In development Vite and what every page loads
  * would otherwise start with the first request, so they are loaded here:
- * "ready" then means the first page is served without that wait.
+ * "ready" then means the first page is served without that wait. In
+ * production the renderer loads right after, so that ready is not delayed. One
+ * that fails to load is reported by the first page.
  */
 async function announceReady() {
   try {
@@ -559,4 +561,5 @@ async function announceReady() {
   const { address, port } = listening;
   await reportReady(address, port);
   await reportServerModules();
+  await ssrRenderer(await developmentServer()).catch(() => {});
 }
