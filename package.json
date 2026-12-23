@@ -107,6 +107,7 @@
     "@iconify/vue": "^5.0.1",
     "@inertiajs/vue3": "^3.7.1",
     "@playwright/test": "~1.65.0",
+    "@tailwindcss/oxide": "~4.3.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.19.4",
     "@types/semver": "^7.7.1",

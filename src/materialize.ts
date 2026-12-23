@@ -458,6 +458,13 @@ export function writeFrontendModuleRegistry(
  * The path is written into the stylesheet as the prefix of a glob, where a
  * native Windows separator would be read as an escape character and match
  * nothing, so it goes in with POSIX separators.
+ *
+ * A module's own stylesheet may also import Tailwind, which then scans the
+ * workspace by itself. When a parent `.gitignore` of a git repository lists the
+ * workspace, Tailwind drops every ignore rule inside it and reads
+ * `node_modules` and earlier builds. The workspace gets an empty `.git`
+ * directory, where Tailwind stops reading parent rules; git itself does not
+ * take it for a repository. A workspace that already has a `.git` keeps it.
  */
 export function writeDmsMainCss(
   workspaceDir: string,
@@ -478,4 +485,7 @@ ${sources}
 `;
 
   writeFileSync(join(workspaceDir, "dms-main.css"), content);
+
+  const boundary = join(workspaceDir, ".git");
+  if (!existsSync(boundary)) mkdirSync(boundary);
 }
