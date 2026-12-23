@@ -27,6 +27,7 @@ import { autoImportSources } from "./auto-imports.mjs";
 import { frontendBuilds } from "./frontend-builds.generated.ts";
 import { orderHeadForFirstPaint } from "./head-order.mjs";
 import { iconScanGlobs } from "./icon-scan.mjs";
+import { sfcCompiler } from "./sfc-compiler.mjs";
 import {
   sfcGlobalTypesWatcher,
   writeSfcGlobalTypes,
@@ -138,6 +139,19 @@ const importDirectories = autoImportDirectories(
 );
 const pluginContext = vitePluginContext(import.meta.dirname);
 /**
+ * The modules' plugins, less the backend boundary that one registers for its
+ * own package: `rejectBackendSources` checks every package at once, and each
+ * copy would resolve every import of the application again.
+ */
+function modulePlugins(): Plugin[] {
+  const covered = new Set(
+    backendPackages.map((name) => `${name}:backend-boundary`),
+  );
+  return vitePlugins(registry.modules, frontendBuilds, pluginContext).filter(
+    (plugin) => !covered.has(plugin.name),
+  );
+}
+/**
  * The auto-imported types, as declarations Vue's SFC compiler reads: without
  * them a prop typed with one compiles to the wrong runtime type.
  */
@@ -228,6 +242,28 @@ function paintBeforeHydrate(): Plugin {
   };
 }
 
+/**
+ * Imported from their package entry, `reka-ui` and Inertia's `es-toolkit` load
+ * 1,800 files on a server. The others import them, and must share their copy.
+ */
+const BUNDLED_ON_SERVER = [
+  "reka-ui",
+  "vaul-vue",
+  "@inertiajs/vue3",
+  "@inertiajs/core",
+  "laravel-precognition",
+  "es-toolkit",
+];
+
+/** A development server loads them as they are: bundling takes a build. */
+function bundleServerDependencies(): Plugin {
+  return {
+    name: "dms-bundle-server-dependencies",
+    apply: "build",
+    config: () => ({ ssr: { noExternal: BUNDLED_ON_SERVER } }),
+  };
+}
+
 const uiLinkImport = "@nuxt/ui/components/Link.vue";
 const uiInertiaLinkImport = resolve(
   import.meta.dirname,
@@ -262,7 +298,10 @@ export default defineConfig({
     uiLazyIcons(isNuxtUiFile),
     uiInertiaPage(isNuxtUiFile),
     uiRequestState(isNuxtUiFile),
-    vue({ script: { globalTypeFiles: [sfcGlobalTypesFile] } }),
+    vue({
+      compiler: sfcCompiler,
+      script: { globalTypeFiles: [sfcGlobalTypesFile] },
+    }),
     sfcGlobalTypesWatcher(
       importDirectories,
       import.meta.dirname,
@@ -292,10 +331,11 @@ export default defineConfig({
       },
     }),
     paintBeforeHydrate(),
-    ...vitePlugins(registry.modules, frontendBuilds, pluginContext),
+    bundleServerDependencies(),
+    ...modulePlugins(),
   ],
   worker: {
-    plugins: () => vitePlugins(registry.modules, frontendBuilds, pluginContext),
+    plugins: modulePlugins,
   },
   resolve: {
     dedupe: DEDUPED_PACKAGES,

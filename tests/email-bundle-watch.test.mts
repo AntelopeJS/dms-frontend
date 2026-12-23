@@ -70,7 +70,8 @@ async function stopBuilder(builder: ChildProcess | undefined): Promise<void> {
   await exited;
 }
 
-void it("builds the email bundle in development and rebuilds it when a template changes", async () => {
+void it("builds the email bundle at the first render in development and rebuilds it when a template changes", async () => {
+  const previousDev = process.env.DMS_DEV;
   const { workspace, moduleRoot, email } = await emailWorkspace({
     "Welcome.vue": "<template><p>Welcome, first edition</p></template>\n",
   });
@@ -78,8 +79,9 @@ void it("builds the email bundle in development and rebuilds it when a template 
   try {
     const render = () => email.renderEmailTemplate("Welcome", {});
 
-    builder = email.watchEmailBundle();
+    process.env.DMS_DEV = "true";
     assert.match(await render(), /Welcome, first edition/);
+    builder = email.watchEmailBundle();
 
     writeTemplate(moduleRoot, "Welcome, second edition");
     const deadline = Date.now() + 60_000;
@@ -90,6 +92,8 @@ void it("builds the email bundle in development and rebuilds it when a template 
     }
     assert.match(second, /Welcome, second edition/);
   } finally {
+    if (previousDev === undefined) delete process.env.DMS_DEV;
+    else process.env.DMS_DEV = previousDev;
     await stopBuilder(builder);
     rmSync(workspace, { recursive: true, force: true });
   }

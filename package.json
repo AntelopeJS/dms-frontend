@@ -158,6 +158,7 @@
   "packageManager": "pnpm@10.34.9",
   "pnpm": {
     "patchedDependencies": {
+      "@nuxt/ui@4.13.1": "templates/vue/patches/@nuxt__ui@4.13.1.patch",
       "@vueuse/core@14.4.0": "templates/vue/patches/@vueuse__core@14.4.0.patch"
     }
   },

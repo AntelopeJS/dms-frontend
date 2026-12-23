@@ -1,6 +1,13 @@
 import * as assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { connect, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -25,6 +32,8 @@ interface Started {
 }
 
 interface StartOptions {
+  /** The server's own file, that of the templates by default. */
+  script?: string;
   /** Where the server starts, and Vite finds its config. */
   cwd?: string;
   /** Starts Vite with the server, as `ajs dms dev` does. */
@@ -71,7 +80,12 @@ function startServer(
   context: TestContext,
   port: number,
   ipc: boolean,
-  { cwd, isDev = false, host = "127.0.0.1" }: StartOptions = {},
+  {
+    script = SERVER,
+    cwd,
+    isDev = false,
+    host = "127.0.0.1",
+  }: StartOptions = {},
 ): Started {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -80,7 +94,7 @@ function startServer(
   };
   if (host === null) delete env.HOST;
   else env.HOST = host;
-  const server = spawn(process.execPath, [SERVER], {
+  const server = spawn(process.execPath, [script], {
     cwd,
     env,
     stdio: ["ignore", "pipe", "pipe", ...(ipc ? ["ipc" as const] : [])],
@@ -270,6 +284,38 @@ void describe("Frontend server startup", () => {
         );
       });
       await assert.doesNotReject(canConnect(port));
+    },
+  );
+
+  void it(
+    "loads the built renderer once it is ready, before any request",
+    { timeout: 15_000 },
+    async (context) => {
+      const root = serverDirectory(context, "dms-built-renderer-");
+      cpSync(dirname(SERVER), root, { recursive: true });
+      symlinkSync(
+        resolve("node_modules"),
+        join(root, "node_modules"),
+        "junction",
+      );
+      mkdirSync(join(root, "dist/ssr"), { recursive: true });
+      writeFileSync(
+        join(root, "dist/ssr/ssr-renderer.js"),
+        'console.log("renderer loaded");\n',
+      );
+
+      const started = startServer(context, 0, false, {
+        script: join(root, "server.mjs"),
+      });
+      await new Promise<void>((settle, fail) => {
+        present(started.server.stdout, "the server's stdout").on("data", () => {
+          if (started.output().includes("renderer loaded")) settle();
+        });
+        void started.exited.then((code) =>
+          fail(new Error(`server exited (${code}): ${started.output()}`)),
+        );
+      });
+      assert.match(started.output(), /Server ready[^]*renderer loaded/);
     },
   );
 

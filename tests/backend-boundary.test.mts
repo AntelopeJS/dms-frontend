@@ -15,6 +15,7 @@ import {
   createServer,
   normalizePath,
   type Plugin,
+  resolveConfig,
   type ViteDevServer,
 } from "vite";
 import { createFrontendModuleRegistry } from "../src/derived-outputs";
@@ -230,15 +231,68 @@ void describe("The backend boundary plugin", () => {
   });
 });
 
-void describe("A generated workspace", () => {
-  function layerOf({ layer }: Layout): ResolvedLayer {
-    return {
-      path: layer,
-      sourcePath: layer,
-      packageName: `${BACKEND}-frontend-vue`,
-    };
-  }
+function layerOf({ layer }: Layout): ResolvedLayer {
+  return {
+    path: layer,
+    sourcePath: layer,
+    packageName: `${BACKEND}-frontend-vue`,
+  };
+}
 
+/** A generated workspace with the fixture's layer and a stand-in for Nuxt UI's plugin. */
+function workspaceOf(t: TestContext, fixture: Layout): string {
+  const workspace = realpathSync(mkdtempSync(resolve(".backend-boundary-")));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  copyStaticTemplates(workspace);
+  put(
+    workspace,
+    "node_modules/@nuxt/ui/package.json",
+    JSON.stringify({
+      name: "@nuxt/ui",
+      type: "module",
+      exports: { "./vite": "./vite.mjs" },
+    }),
+  );
+  put(
+    workspace,
+    "node_modules/@nuxt/ui/vite.mjs",
+    "export default () => ({ name: 'fixture-nuxt-ui' });\n",
+  );
+  put(workspace, "package.json", '{"type":"module"}');
+  materializeLayers(workspace, [layerOf(fixture)]);
+  writeFrontendModuleRegistry(workspace, [layerOf(fixture)]);
+  return workspace;
+}
+
+async function loadThroughGeneratedConfig(
+  t: TestContext,
+  fixture: Layout,
+  file: string,
+) {
+  const workspace = workspaceOf(t, fixture);
+  let server: ViteDevServer | undefined;
+  try {
+    server = await createServer({
+      root: workspace,
+      configFile: join(workspace, "vite.config.ts"),
+      logLevel: "silent",
+      appType: "custom",
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, ws: false, watch: null },
+    });
+    const module = join(
+      workspace,
+      "frontend-modules",
+      "antelopejs__dms-fixture-frontend-vue",
+      file,
+    );
+    return await server.ssrLoadModule(module).then(() => "built", failure);
+  } finally {
+    await server?.close();
+  }
+}
+
+void describe("A generated workspace", () => {
   void it("records the package that ships each module as its backend package", (t) => {
     const fixture = layout(t);
     const registry = createFrontendModuleRegistry(
@@ -251,49 +305,6 @@ void describe("A generated workspace", () => {
     );
   });
 
-  async function loadThroughGeneratedConfig(fixture: Layout, file: string) {
-    const workspace = realpathSync(mkdtempSync(resolve(".backend-boundary-")));
-    let server: ViteDevServer | undefined;
-    try {
-      copyStaticTemplates(workspace);
-      put(
-        workspace,
-        "node_modules/@nuxt/ui/package.json",
-        JSON.stringify({
-          name: "@nuxt/ui",
-          type: "module",
-          exports: { "./vite": "./vite.mjs" },
-        }),
-      );
-      put(
-        workspace,
-        "node_modules/@nuxt/ui/vite.mjs",
-        "export default () => ({ name: 'fixture-nuxt-ui' });\n",
-      );
-      put(workspace, "package.json", '{"type":"module"}');
-      materializeLayers(workspace, [layerOf(fixture)]);
-      writeFrontendModuleRegistry(workspace, [layerOf(fixture)]);
-      server = await createServer({
-        root: workspace,
-        configFile: join(workspace, "vite.config.ts"),
-        logLevel: "silent",
-        appType: "custom",
-        optimizeDeps: { noDiscovery: true },
-        server: { middlewareMode: true, ws: false, watch: null },
-      });
-      const module = join(
-        workspace,
-        "frontend-modules",
-        "antelopejs__dms-fixture-frontend-vue",
-        file,
-      );
-      return await server.ssrLoadModule(module).then(() => "built", failure);
-    } finally {
-      await server?.close();
-      rmSync(workspace, { recursive: true, force: true });
-    }
-  }
-
   void it("fails a module that imports the src of the package that ships it", async (t) => {
     const fixture = layout(t);
     put(
@@ -302,7 +313,7 @@ void describe("A generated workspace", () => {
       `import x from ${JSON.stringify(join(fixture.backend, "src/x.ts"))};\nexport default x;\n`,
     );
     assert.equal(
-      await loadThroughGeneratedConfig(fixture, "app/uses-backend.ts"),
+      await loadThroughGeneratedConfig(t, fixture, "app/uses-backend.ts"),
       "boundary",
     );
   });
@@ -315,8 +326,41 @@ void describe("A generated workspace", () => {
       `import x from ${JSON.stringify(join(fixture.backend, "dist/src/x.ts"))};\nexport default x;\n`,
     );
     assert.equal(
-      await loadThroughGeneratedConfig(fixture, "app/uses-dist.ts"),
+      await loadThroughGeneratedConfig(t, fixture, "app/uses-dist.ts"),
       "built",
     );
+  });
+
+  void it("leaves out a module's own check of a package it covers, and only that one", async (t) => {
+    const fixture = layout(t);
+    const own = `${BACKEND}:backend-boundary`;
+    const kept = ["@fixture/other:backend-boundary", `${BACKEND}:other`];
+    put(
+      fixture.layer,
+      "dms.frontend.build.ts",
+      `import { defineDmsFrontendBuild } from "#dms/frontend-build";
+export default defineDmsFrontendBuild((build) => {
+  build.registerVitePlugins(() => ${JSON.stringify([own, ...kept].map((name) => ({ name })))});
+});
+`,
+    );
+    const workspace = workspaceOf(t, fixture);
+    const config = await resolveConfig(
+      {
+        root: workspace,
+        configFile: join(workspace, "vite.config.ts"),
+        logLevel: "silent",
+      },
+      "build",
+    );
+    const { plugins: workerPlugins } = await config.worker.plugins([]);
+    for (const plugins of [config.plugins, workerPlugins]) {
+      const names = plugins.map((plugin) => plugin.name);
+      assert.ok(names.includes("dms-backend-boundary"));
+      assert.deepEqual(
+        names.filter((name) => [own, ...kept].includes(name)),
+        kept,
+      );
+    }
   });
 });

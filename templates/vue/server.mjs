@@ -34,7 +34,6 @@ import {
 } from "./server/vite-errors.mjs";
 import { documentStyleTags } from "./server/dev-styles.mjs";
 import { warmFirstPage } from "./server/dev-warmup.mjs";
-import { watchEmailBundle } from "./server/email.mjs";
 import { withFaviconPlaceholder } from "./server/favicon.mjs";
 import { DEV_FS_DENY, denyPrivateFiles } from "./server/dev-private-files.mjs";
 import {
@@ -544,10 +543,9 @@ async function reportServerModules() {
 /**
  * Report the server ready. In development Vite and what every page loads
  * would otherwise start with the first request, so they are loaded here:
- * "ready" then means the first page is served without that wait.
- *
- * Only the production build produces the email bundle otherwise. The watcher
- * starts once the server answers, so it never delays the first page.
+ * "ready" then means the first page is served without that wait. In
+ * production the renderer loads right after, so that ready is not delayed. One
+ * that fails to load is reported by the first page.
  */
 async function announceReady() {
   try {
@@ -563,5 +561,5 @@ async function announceReady() {
   const { address, port } = listening;
   await reportReady(address, port);
   await reportServerModules();
-  if (process.env.DMS_DEV === "true") watchEmailBundle();
+  await ssrRenderer(await developmentServer()).catch(() => {});
 }

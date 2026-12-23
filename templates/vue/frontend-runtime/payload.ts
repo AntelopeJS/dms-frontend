@@ -148,6 +148,11 @@ export function useDmsState<T>(
 export function useDmsRuntimeConfig(): DmsRuntimeConfig {
   return runtimeConfig.value;
 }
+/**
+ * The app config: the layers' configs merged, with what the modules' `setup`
+ * changed. On a server, one object serves every request, so a plugin never
+ * writes a visitor's data into it.
+ */
 export function useDmsAppConfig(): DmsAppConfig {
   // SAFETY: The app config is the merge of the layers' configs, and each layer fills DmsAppConfig, which modules augment with their keys.
   return appConfig.value as DmsAppConfig;
