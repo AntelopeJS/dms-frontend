@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { observe, runCli, scratch } from "./cli-run.mjs";
 import { writeProject } from "./verify-source-fixtures.mjs";
@@ -8,6 +8,8 @@ import { cliOnly } from "./standalone.mjs";
 
 const TIMEOUT_MS = 600_000;
 const OUT = ".dms-types";
+const LOOK_MS = 10;
+const LOOKS_PER_SECOND = 1000 / LOOK_MS;
 const COMPONENTS = ["app/components/Callout.vue", "app/components/Table.vue", "app/components/nested/Badge.vue"];
 
 const TABLE = `<script lang="ts">
@@ -91,6 +93,20 @@ function types(out) {
 }
 
 /**
+ * What a type check beside a run finds at `out`. The run replaces the folder, so `out` is absent for an instant, and a
+ * `tsconfig.json` is missing only when the same folder sits at `out` before and after the look.
+ *
+ * @param {string} out The directory `prepare-types` writes
+ * @returns {"absent" | "incomplete" | "complete"} `incomplete` for a folder without its `tsconfig.json`
+ */
+function lookAt(out) {
+  const folder = () => statSync(out, { throwIfNoEntry: false })?.ino;
+  const found = folder();
+  if (found === undefined) return "absent";
+  return existsSync(join(out, "tsconfig.json")) || folder() !== found ? "complete" : "incomplete";
+}
+
+/**
  * @param {Context} ctx The journey
  * @param {string} cwd Where to run
  * @param {string} out The `--out` argument
@@ -132,16 +148,16 @@ export const journeys = [
         { critical: true },
       );
       const alone = types(join(fixture.project, OUT));
-      const tsconfig = join(fixture.project, OUT, "tsconfig.json");
-      let missing = 0;
+      const looks = { absent: 0, incomplete: 0, complete: 0 };
       const reader = setInterval(() => {
-        if (!existsSync(tsconfig)) missing += 1;
-      }, 10);
+        looks[lookAt(join(fixture.project, OUT))] += 1;
+      }, LOOK_MS);
       const pair = await Promise.all([prepareTypes(ctx, fixture.project, OUT), prepareTypes(ctx, fixture.project, OUT)]).finally(() => clearInterval(reader));
       observe(ctx, "two runs at the same time beside a reader", pair.map(({ code, stderr }) => ({ code, stderr })), [
         ctx.equal("both exit 0", pair.map(({ code }) => code), [0, 0]),
         ctx.equal("the types of a run alone", types(join(fixture.project, OUT)), alone),
-        ctx.equal("the reader never finds --out without its tsconfig.json", missing, 0),
+        ctx.equal("the reader never finds a folder at --out without its tsconfig.json", looks.incomplete, 0),
+        ctx.holds("the reader finds --out absent for less than a second", looks.absent < LOOKS_PER_SECOND, looks),
         ctx.equal("no file written outside --out", tree(fixture.project, OUT), before),
       ]);
       const moved = `${fixture.project}-moved`;
