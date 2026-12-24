@@ -101,6 +101,26 @@ void describe("the output a failure replays", () => {
     assert.equal(problem.details?.[15], VERBOSE_OUTPUT_HINT);
   });
 
+  void it("says the heap is full when Node aborts on it, and keeps another abort's output", () => {
+    const abort = (line: string) =>
+      describeChildFailure({
+        title: "Type check failed",
+        command: "vue-tsc --noEmit",
+        code: 134,
+        lines: [line],
+        isVerbose: false,
+      });
+    assert.match(
+      abort("FATAL ERROR: Reached heap limit - JavaScript heap out of memory")
+        .reason ?? "",
+      /ran out of JavaScript heap/,
+    );
+    assert.equal(
+      abort("Assertion failed").reason,
+      "vue-tsc --noEmit exited with code 134.",
+    );
+  });
+
   void it("is not replayed when a verbose run streamed it", () => {
     const problem = describeChildFailure({
       title: "Dependency install failed",
