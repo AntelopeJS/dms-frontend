@@ -15,9 +15,14 @@ export function copyEmailRendererFiles(workspace: string): void {
       name === "message-subset.ts" ||
       name === "frontend-build.ts" ||
       name === "frontend-build-loader.ts" ||
+      name === "backend-boundary.mjs" ||
       name === "vite.email.config.ts",
   ))
     cpSync(join(TEMPLATE, file), join(workspace, file));
+  cpSync(
+    join(TEMPLATE, "server/type-guards.mjs"),
+    join(workspace, "server/type-guards.mjs"),
+  );
 }
 
 /** The pnpm settings of the generated workspace that a test reads. */
