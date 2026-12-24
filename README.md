@@ -61,13 +61,13 @@ Each DMS release declares the renderer releases it runs on in `engines["@antelop
 
 ## Documentation
 
-- [Introduction](https://dms.antelopejs.com/docs/frontend/introduction) and [Installation](https://dms.antelopejs.com/docs/frontend/installation)
-- [CLI reference](https://dms.antelopejs.com/docs/frontend/cli/overview)
+- [Introduction](https://dms.antelopejs.com/docs/frontend/introduction) and [Installation](https://dms.antelopejs.com/docs/getting-started/installation)
+- [The DMS CLI](https://dms.antelopejs.com/docs/frontend/cli)
 - [Configuration and environment variables](https://dms.antelopejs.com/docs/frontend/configuration)
-- [Writing a frontend module](https://dms.antelopejs.com/docs/frontend/frontend-modules/anatomy)
-- [Rendering model](https://dms.antelopejs.com/docs/frontend/rendering/model)
-- [Deploying to production](https://dms.antelopejs.com/docs/frontend/deployment/production)
-- [Troubleshooting](https://dms.antelopejs.com/docs/frontend/troubleshooting)
+- [Frontend modules](https://dms.antelopejs.com/docs/frontend/frontend-modules)
+- [Rendering](https://dms.antelopejs.com/docs/frontend/rendering)
+- [Deployment](https://dms.antelopejs.com/docs/shipping/deployment)
+- [Troubleshooting](https://dms.antelopejs.com/docs/shipping/troubleshooting)
 
 The guide's sources live in [`docs/`](./docs). The package also ships the `dms-frontend` skill for coding agents in [`skills/`](./skills), declared under `antelopeJs.skills`.
 
@@ -83,7 +83,7 @@ pnpm typecheck
 pnpm test
 ```
 
-`pnpm docs:reference` regenerates the environment-variable table of `docs/4.configuration.md` from the list `ajs dms help environment` prints. `pnpm lint` fails when the table is stale.
+`pnpm docs:reference` regenerates the environment-variable table of `docs/3.configuration.md` from the list `ajs dms help environment` prints. `pnpm lint` fails when the table is stale.
 
 ## Part of AntelopeJS DMS
 

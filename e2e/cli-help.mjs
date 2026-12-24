@@ -6,17 +6,8 @@ import { cliOnly } from "./standalone.mjs";
 /** @typedef {import("./cli-run.mjs").Context} Context */
 
 const COMMANDS = ["dev", "build", "start", "prepare", "workspaces", "clean", "verify-source", "prepare-types"];
-/** @type {Record<string, string>} */
-const COMMAND_PAGES = {
-  dev: "3.cli/2.dev.md",
-  build: "3.cli/3.build.md",
-  start: "3.cli/4.start.md",
-  prepare: "3.cli/5.prepare.md",
-  workspaces: "3.cli/6.workspaces.md",
-  clean: "3.cli/7.clean.md",
-  "verify-source": "3.cli/8.verify-source.md",
-  "prepare-types": "3.cli/9.prepare-types.md",
-};
+/** The commands the page on testing a module documents; the CLI page has the others. */
+const MODULE_COMMANDS = new Set(["verify-source", "prepare-types"]);
 
 /**
  * @param {string} help A root help text
@@ -72,8 +63,7 @@ export const journeys = [
         bare: await runCli(ctx, []),
         help: await runCli(ctx, ["help"]),
       };
-      const overview = docsPage(ctx, "3.cli/1.overview.md");
-      const documented = exampleOutput(overview, "ajs dms --help");
+      const documented = exampleOutput(docsPage(ctx, "2.cli.md"), "ajs dms --help");
       const root = spellings["--help"].stdout;
       observe(ctx, "root help in every spelling", spellings, [
         ...Object.entries(spellings).flatMap(([name, result]) => [
@@ -82,7 +72,7 @@ export const journeys = [
         ]),
         sameText(ctx, "the first line names the release and the product", root.split("\n")[0], `ajs dms ${release} · DMS frontend for AntelopeJS (Vue 3, Vite, Inertia)`),
         ctx.equal("the commands listed, in order", listedCommands(root), [...COMMANDS, "help"]),
-        ctx.holds("the overview page shows this help", documented !== undefined && maskVersion(root.trimEnd()) === maskVersion(documented), documented === undefined ? "no block on the page" : "differs from the page"),
+        ctx.holds("the CLI page shows this help", documented !== undefined && maskVersion(root.trimEnd()) === maskVersion(documented), documented === undefined ? "no block on the page" : "differs from the page"),
         ctx.holds("the global options are listed", ["-v, --version", "--no-color", "--verbose [=channels]", "-q, --quiet", "--no-update-check", "-h, --help"].every((option) => root.includes(option)), root),
       ]);
 
@@ -95,14 +85,14 @@ export const journeys = [
           topic: await runCli(ctx, ["help", name]),
         };
         rows.push({ name, forms });
-        const page = exampleOutput(docsPage(ctx, COMMAND_PAGES[name]), `ajs dms ${name} --help`);
+        const page = exampleOutput(docsPage(ctx, MODULE_COMMANDS.has(name) ? "5.test-a-module.md" : "2.cli.md"), `ajs dms ${name} --help`);
         const text = body(forms.long.stdout);
         checks.push(
           ctx.equal(`${name} --help, -h and help ${name} exit 0 and print to stdout only`, Object.values(forms).map((form) => [form.code, form.stderr]), [[0, ""], [0, ""], [0, ""]]),
           ctx.equal(`${name} -h and help ${name} print the text of --help`, [body(forms.short.stdout), body(forms.topic.stdout)], [text, text]),
           ctx.holds(`${name} --help also has Global Options (with --no-update-check) and Examples`, text.includes("\nGlobal Options:\n") && text.includes("--no-update-check") && text.includes("\nExamples:\n  #"), text.slice(-300)),
           ctx.holds(`${name} --help starts with its usage line`, text.trimStart().startsWith(`Usage: ajs dms ${name}`), text.slice(0, 120)),
-          ctx.holds(`the ${name} page shows this help`, page !== undefined && flatten(documentedPart(text)) === flatten(page), page === undefined ? "no block on the page" : `page: ${flatten(page).slice(0, 160)} | actual: ${flatten(text).slice(0, 160)}`),
+          ctx.holds(`the page of ${name} shows this help`, page !== undefined && flatten(documentedPart(text)) === flatten(page), page === undefined ? "no block on the page" : `page: ${flatten(page).slice(0, 160)} | actual: ${flatten(text).slice(0, 160)}`),
         );
       }
       observe(ctx, "every command's help is the text of its docs page", rows, checks);
@@ -118,12 +108,12 @@ export const journeys = [
   {
     id: "environment-topic",
     title: "help environment lists every variable the configuration page lists, in its order and words, then the .env rules",
-    entryPoint: "ajs dms help environment, and docs/4.configuration.md",
+    entryPoint: "ajs dms help environment, and docs/3.configuration.md",
     ...cliOnly,
     async run(/** @type {Context} */ ctx) {
       const topic = await runCli(ctx, ["help", "environment"]);
       const flat = flatten(topic.stdout);
-      const rows = environmentRows(docsPage(ctx, "4.configuration.md"));
+      const rows = environmentRows(docsPage(ctx, "3.configuration.md"));
       let cursor = 0;
       const missing = [];
       for (const row of rows) {

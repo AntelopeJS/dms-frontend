@@ -33,10 +33,10 @@ export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** The backend paths the server reads for a page visit. */
 export const PAGE_READS = new Set(["/dms/page", "/dms/sitelayout"]);
 
-/** The prefix of the headers a module's client code sets, which every backend request carries as the browser sent them (`5.security.md`, "Same-origin checks"). */
+/** The prefix of the headers a module's client code sets, which every backend request carries as the browser sent them (`11.security.md`, "Same-origin checks"). */
 const UI_HEADER_PREFIX = "x-dms-ui-";
 
-/** The visitor's headers an `auth: "bearer"` proxy relays as received (`3.routing-and-proxy.md`, "Declaring a backend prefix"). */
+/** The visitor's headers an `auth: "bearer"` proxy relays as received (`10.routing-and-proxy.md`, "Declare a proxy"). */
 export const BEARER_HEADERS = new Set(["authorization", "mcp-session-id", "mcp-protocol-version", "last-event-id"]);
 
 /** The visitor's headers every backend request may carry, as received. */
