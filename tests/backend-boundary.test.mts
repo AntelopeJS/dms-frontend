@@ -239,8 +239,8 @@ function layerOf({ layer }: Layout): ResolvedLayer {
   };
 }
 
-/** A generated workspace with the fixture's layer and a stand-in for Nuxt UI's plugin. */
-function workspaceOf(t: TestContext, fixture: Layout): string {
+/** A generated workspace with these layers and a stand-in for Nuxt UI's plugin. */
+function workspaceOf(t: TestContext, ...layers: ResolvedLayer[]): string {
   const workspace = realpathSync(mkdtempSync(resolve(".backend-boundary-")));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   copyStaticTemplates(workspace);
@@ -259,8 +259,8 @@ function workspaceOf(t: TestContext, fixture: Layout): string {
     "export default () => ({ name: 'fixture-nuxt-ui' });\n",
   );
   put(workspace, "package.json", '{"type":"module"}');
-  materializeLayers(workspace, [layerOf(fixture)]);
-  writeFrontendModuleRegistry(workspace, [layerOf(fixture)]);
+  materializeLayers(workspace, layers);
+  writeFrontendModuleRegistry(workspace, layers);
   return workspace;
 }
 
@@ -269,7 +269,7 @@ async function loadThroughGeneratedConfig(
   fixture: Layout,
   file: string,
 ) {
-  const workspace = workspaceOf(t, fixture);
+  const workspace = workspaceOf(t, layerOf(fixture));
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
@@ -344,7 +344,7 @@ export default defineDmsFrontendBuild((build) => {
 });
 `,
     );
-    const workspace = workspaceOf(t, fixture);
+    const workspace = workspaceOf(t, layerOf(fixture));
     const config = await resolveConfig(
       {
         root: workspace,
@@ -362,5 +362,116 @@ export default defineDmsFrontendBuild((build) => {
         kept,
       );
     }
+  });
+});
+
+const ASKED = "dmsBoundaryFixtureAsked";
+const UNRESOLVED = "./nothing-resolves.ts";
+
+/** Registers a module's own check, as `@antelopejs/tooling-configs` writes it, and a plugin beside it; both record each ask for the unresolved import. */
+const moduleCheck = (
+  backend: string,
+) => `import { defineDmsFrontendBuild } from "#dms/frontend-build";
+export default defineDmsFrontendBuild((build) => {
+  build.registerVitePlugins(() => [
+    {
+      name: ${JSON.stringify(`${backend}:backend-boundary`)},
+      enforce: "pre",
+      resolveId(source, importer, options) {
+        if (source === ${JSON.stringify(UNRESOLVED)}) globalThis.${ASKED}.push(importer);
+        return this.resolve(source, importer, { ...options, skipSelf: true });
+      },
+    },
+    {
+      name: ${JSON.stringify(`${backend}:count`)},
+      enforce: "pre",
+      resolveId(source, importer) {
+        if (source === ${JSON.stringify(UNRESOLVED)}) globalThis.${ASKED}.push(importer);
+        return null;
+      },
+    },
+  ]);
+});
+`;
+
+/** The layers of `count` modules that each register their own check, the first with an e-mail registry that runs `email`. */
+function modulesWithEmail(
+  t: TestContext,
+  count: number,
+  email: string,
+): ResolvedLayer[] {
+  const root = realpathSync(
+    realpathSync.native(mkdtempSync(join(tmpdir(), "dms-boundary-email-"))),
+  );
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return Array.from({ length: count }, (_, index) => {
+    const name = `@fixture/module-${index}`;
+    const backend = join(root, `module-${index}`);
+    const layer = join(backend, "frontend-vue");
+    const packageName = `${name}-frontend-vue`;
+    put(backend, "package.json", JSON.stringify({ name }));
+    put(backend, "src/x.ts", 'export default "backend";\n');
+    put(
+      layer,
+      "package.json",
+      JSON.stringify({ name: packageName, type: "module" }),
+    );
+    put(layer, "dms.frontend.build.ts", moduleCheck(name));
+    if (index === 0)
+      put(
+        layer,
+        "dms.email.ts",
+        `${email}\nexport const serverEmailTemplates = {};\n`,
+      );
+    return { path: layer, sourcePath: layer, packageName };
+  });
+}
+
+/** What the e-mail bundle of these layers fails with, or `undefined` when it builds. */
+async function emailBundleError(
+  t: TestContext,
+  layers: ResolvedLayer[],
+): Promise<string | undefined> {
+  const workspace = workspaceOf(t, ...layers);
+  try {
+    await build({
+      root: workspace,
+      configFile: join(workspace, "vite.email.config.ts"),
+      logLevel: "silent",
+      build: { write: false },
+    });
+    return undefined;
+  } catch (error) {
+    assert.ok(error instanceof Error, "Vite fails with an Error");
+    return error.message;
+  }
+}
+
+void describe("The e-mail bundle", () => {
+  void it("asks each plugin for an unresolved import as often with five modules as with one", async (t) => {
+    t.after(() => Reflect.deleteProperty(globalThis, ASKED));
+    const askedPerModule = async (count: number) => {
+      const asked: unknown[] = [];
+      Reflect.set(globalThis, ASKED, asked);
+      const error = await emailBundleError(
+        t,
+        modulesWithEmail(t, count, `import "${UNRESOLVED}";`),
+      );
+      assert.match(error ?? "built", /nothing-resolves/);
+      return asked.length / count;
+    };
+    assert.equal(await askedPerModule(5), await askedPerModule(1));
+  });
+
+  void it("fails when an e-mail imports the src of the package that ships it", async (t) => {
+    const [layer] = modulesWithEmail(t, 1, "");
+    const source = join(dirname(layer.path), "src/x.ts");
+    put(
+      layer.path,
+      "dms.email.ts",
+      `import x from ${JSON.stringify(source)};\nexport const serverEmailTemplates = { x };\n`,
+    );
+    const error = await emailBundleError(t, [layer]);
+    assert.ok(error?.includes("Backend boundary: "), error);
   });
 });
