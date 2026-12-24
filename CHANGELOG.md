@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.14.0
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.5...v0.14.0)
+
+### 🔥 Performance
+
+- Use less CPU and memory in development and production ([#499](https://github.com/AntelopeJS/dms-frontend/pull/499))
+
+### 🩹 Fixes
+
+- **build:** Write the same stylesheet wherever the project sits ([#501](https://github.com/AntelopeJS/dms-frontend/pull/501))
+- **prepare-types:** Let two runs on one --out succeed at the same time ([#503](https://github.com/AntelopeJS/dms-frontend/pull/503))
+- **server:** Start from any path, through a link too ([#504](https://github.com/AntelopeJS/dms-frontend/pull/504))
+
+### 💅 Refactors
+
+- Remove the lint suppressions the package can fix by itself ([#500](https://github.com/AntelopeJS/dms-frontend/pull/500))
+
+### 📦 Build
+
+- **deps:** Install ESLint 10 for the DMS ESLint plugin ([#502](https://github.com/AntelopeJS/dms-frontend/pull/502))
+- **deps:** Require Node.js 24 and move to tooling-configs 0.12 ([#505](https://github.com/AntelopeJS/dms-frontend/pull/505))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#507](https://github.com/AntelopeJS/dms-frontend/pull/507))
+
+### ✅ Tests
+
+- **prepare-types:** Accept the instant --out is away between two renames ([#506](https://github.com/AntelopeJS/dms-frontend/pull/506))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.5
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.4...v0.13.5)
