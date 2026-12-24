@@ -14,6 +14,7 @@ import {
   runWorkspacePnpm,
 } from "./common";
 import { toPosixPath } from "./fs-sync";
+import { HEAP_OPTION } from "./node-options";
 import { isTextList } from "./internal/text-list";
 import { isPlainObject } from "./internal/plain-object";
 import {
@@ -294,7 +295,11 @@ const INCLUDED_FILES_PROGRAM: TypeCheckProgram = {
   ownFilesOnly: true,
 };
 
-/** Runs `vue-tsc` in the workspace, with every line of its output read. */
+/**
+ * Runs `vue-tsc` in the workspace, with every line of its output read. Without
+ * a heap size of the caller's, it gets the loader's: Node's default, 2 GB on
+ * an 8 GB machine, is too small for a program that holds the DMS core layer.
+ */
 function runVueTsc(
   context: VerificationContext,
   args: string[],
@@ -311,6 +316,10 @@ function runVueTsc(
     {
       name: "vue-tsc",
       cwd: context.workspace,
+      env: {
+        ...context.env,
+        NODE_OPTIONS: context.env.NODE_OPTIONS ?? HEAP_OPTION,
+      },
       mapLine: context.mapLine,
       onLine,
     },

@@ -1,5 +1,5 @@
-/** The heap the Nuxt servers and builds get unless the caller sets its own. */
-const HEAP_OPTION = "--max-old-space-size=4096";
+/** The heap the Nuxt servers, builds and type checks get unless the caller sets its own. */
+export const HEAP_OPTION = "--max-old-space-size=4096";
 
 /**
  * The `NODE_OPTIONS` a dev server or a build runs with: the default heap, then the caller's own options, so a
