@@ -25,28 +25,48 @@ import {
   type RouteLocationRaw,
 } from "./types";
 
+/** What the `setup` of a module's `dms.frontend.ts` receives. */
 export interface DmsFrontendSdk {
+  /** The module's public options from the manifest, under `public`. */
   options: DmsModuleOptions;
+  /**
+   * Makes a component available by name to every template and to the page
+   * trees the backend sends. It places the component on no page.
+   */
   registerComponent(
     name: string,
     component: Component,
     options?: DmsComponentRegistrationOptions,
   ): void;
+  /**
+   * Draws a page of the backend with `component`. `name` is matched on the
+   * page's component name, then its `fullSlug`, then its request path, without
+   * leading or trailing slashes. It creates no route and no menu entry.
+   */
   registerPage(
     name: string,
     component: Component,
     preload?: DmsComponentPreloader,
   ): void;
+  /**
+   * Draws the pages that no `registerPage` matches. The one named `[...slug]`
+   * comes first, then the one named `default`.
+   */
   registerDynamicPage(
     name: string,
     component: Component,
     preload?: DmsComponentPreloader,
   ): void;
+  /** A layout that pages render in, by the name their page layout gives. */
   registerLayout(
     name: string,
     component: Component,
     preload?: DmsComponentPreloader,
   ): void;
+  /**
+   * The page shown in place of one that failed. The first registered, from the
+   * module of highest priority, is used.
+   */
   registerErrorPage(
     component: Component,
     preload?: DmsComponentPreloader,
@@ -59,10 +79,15 @@ export interface DmsFrontendSdk {
    * the module of highest priority, is the outermost.
    */
   registerAppWrapper(component: Component): void;
+  /** Runs `setup` when the application starts, on the server and in the browser. */
   registerPlugin(
     setup: DmsPluginSetup,
     options?: DmsPluginRegistrationOptions,
   ): void;
+  /**
+   * A navigation middleware, which runs on the pages whose meta names it, or
+   * on every navigation with `{ global: true }`.
+   */
   registerMiddleware(
     name: string,
     handler: DmsMiddleware,
@@ -74,7 +99,12 @@ export interface DmsFrontendSdk {
    * redirect before anything renders, so a reload lands on `path` directly.
    */
   registerAccessRedirect(code: string, path: string): void;
+  /**
+   * Provides a value to Vue's `inject`. The first value given for a key, from
+   * the module of highest priority, is kept.
+   */
   provide<T>(key: string | InjectionKey<T>, value: T): void;
+  /** Installs a Vue plugin into the application. */
   use(plugin: Plugin): void;
 }
 export interface DmsFrontendModule {

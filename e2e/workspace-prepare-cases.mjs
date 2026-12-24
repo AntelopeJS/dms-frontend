@@ -43,7 +43,7 @@ export const journeys = [
 
         const down = await runCli(ctx, ["prepare", "-b", closed], { home });
         const downStrict = await runCli(ctx, ["prepare", "-b", closed, "--strict"], { home });
-        const page = exampleOutput(docsPage(ctx, "3.cli/5.prepare.md"), "ajs dms prepare -b http://localhost:5999");
+        const page = exampleOutput(docsPage(ctx, "2.cli.md"), "ajs dms prepare -b http://localhost:5999");
         const pageText = (page ?? "").replaceAll("5999", String(closedPort));
         observe(ctx, "a backend that is not there", { down, downStrict, page }, [
           ctx.equal("skipped, exit 0, with the page's words", [down.code, down.stderr.trimEnd()], [0, pageText]),
