@@ -115,7 +115,7 @@ export const journeys = [
   {
     id: "exit-codes",
     title: "a usage error exits 2 with the fix on stderr, a failure exits 1, a success exits 0; ports and the session secret are checked at their limits",
-    entryPoint: "ajs dms start / clean with bad input; the exit-code table of docs/3.cli/1.overview.md",
+    entryPoint: "ajs dms start / clean with bad input; the exit-code table of docs/2.cli.md",
     ...cliOnly,
     async run(/** @type {Context} */ ctx) {
       const cwd = scratch(ctx, "cwd");
@@ -155,10 +155,10 @@ export const journeys = [
       }
       observe(ctx, "exit codes and messages", results, checks);
 
-      const overview = docsPage(ctx, "3.cli/1.overview.md");
+      const page = docsPage(ctx, "2.cli.md");
       const strict = await runCli(ctx, ["prepare", "--strict"], { cwd });
-      const documented = exampleOutput(overview, "ajs dms prepare --strict");
-      observe(ctx, "the usage error shown on the overview page", { strict, documented }, [
+      const documented = exampleOutput(page, "ajs dms prepare --strict");
+      observe(ctx, "the usage error shown on the CLI page", { strict, documented }, [
         sameText(ctx, "prepare --strict without a backend prints the page's text", strict.stderr.trimEnd(), documented ?? "<no block>"),
         ctx.equal("it exits 2", strict.code, 2),
       ]);

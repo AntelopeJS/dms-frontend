@@ -7,7 +7,7 @@
 | `src`       | The `ajs-dms` CLI and the loader, compiled to `dist`                                           |
 | `templates` | The Vue renderer, shipped as source and compiled in the consumer's project, not here           |
 | `skills`    | The agent skill shipped in the package (`antelopeJs.skills`)                                   |
-| `docs`      | The user docs. `pnpm docs:reference` writes the environment table in `docs/4.configuration.md` |
+| `docs`      | The user docs. `pnpm docs:reference` writes the environment table in `docs/3.configuration.md` |
 | `tests`     | The `node:test` suite                                                                          |
 | `e2e`       | The journeys, run as a Playwright suite by `pnpm e2e` and as `node:test` suites                |
 
@@ -18,7 +18,7 @@ oxlint skips `templates/**/*.{ts,tsx,vue}` and knip skips `templates/**`: they r
 - `@antelopejs/core` is a peer dependency (`~1.26.0`).
 - `@vueuse/core` stays pinned at `14.4.0`: `templates/vue/patches/@vueuse__core@14.4.0.patch` is applied to that exact version.
 - `@nuxt/ui` stays pinned at `4.13.1` in `templates/vue/package.json`: `templates/vue/pnpm-workspace.yaml` applies `patches/@nuxt__ui@4.13.1.patch` to that exact version.
-- `pnpm lint` runs `docs:reference:check`, which fails when the environment table in `docs/4.configuration.md` differs from `ajs dms help environment`.
+- `pnpm lint` runs `docs:reference:check`, which fails when the environment table in `docs/3.configuration.md` differs from `ajs dms help environment`.
 
 ## Tests
 

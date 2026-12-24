@@ -73,12 +73,12 @@ export const journeys = [
       const fromFile = await runCli(ctx, ["start", "-b", "http://127.0.0.1:9"], { cwd: secret, home });
       const cleaning = await runCli(ctx, ["clean"], { cwd: dotenv, home, env: { DMS_API_BASE_URL: "http://127.0.0.1:9" } });
       const cleaningFile = await runCli(ctx, ["clean"], { cwd: dotenv, home });
-      const page = exampleOutput(docsPage(ctx, "3.cli/7.clean.md"), "ajs dms clean");
+      const page = exampleOutput(docsPage(ctx, "2.cli.md"), "ajs dms clean");
       observe(ctx, "secrets come from the file; clean never reads the backend url from the environment", { fromFile, cleaning, cleaningFile }, [
         ctx.equal("DMS_SESSION_SECRET in .env satisfies start", [fromFile.code, fromFile.stderr.startsWith("✖ No production build to serve")], [1, true]),
         ctx.equal("clean ignores DMS_API_BASE_URL of the shell", [cleaning.code, cleaning.stderr.split("\n")[0]], [2, "✖ Nothing to clean: pass -b <url> or --all"]),
         ctx.equal("clean ignores DMS_API_BASE_URL of ./.env", [cleaningFile.code, cleaningFile.stderr.split("\n")[0]], [2, "✖ Nothing to clean: pass -b <url> or --all"]),
-        sameText(ctx, "the clean page shows this error", cleaning.stderr.trimEnd(), page ?? "<no block>"),
+        sameText(ctx, "the CLI page shows this error", cleaning.stderr.trimEnd(), page ?? "<no block>"),
       ]);
     },
   },
