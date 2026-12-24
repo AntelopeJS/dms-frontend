@@ -139,19 +139,6 @@ const importDirectories = autoImportDirectories(
 );
 const pluginContext = vitePluginContext(import.meta.dirname);
 /**
- * The modules' plugins, less the backend boundary that one registers for its
- * own package: `rejectBackendSources` checks every package at once, and each
- * copy would resolve every import of the application again.
- */
-function modulePlugins(): Plugin[] {
-  const covered = new Set(
-    backendPackages.map((name) => `${name}:backend-boundary`),
-  );
-  return vitePlugins(registry.modules, frontendBuilds, pluginContext).filter(
-    (plugin) => !covered.has(plugin.name),
-  );
-}
-/**
  * The auto-imported types, as declarations Vue's SFC compiler reads: without
  * them a prop typed with one compiles to the wrong runtime type.
  */
@@ -332,10 +319,10 @@ export default defineConfig({
     }),
     paintBeforeHydrate(),
     bundleServerDependencies(),
-    ...modulePlugins(),
+    ...vitePlugins(registry.modules, frontendBuilds, pluginContext),
   ],
   worker: {
-    plugins: modulePlugins,
+    plugins: () => vitePlugins(registry.modules, frontendBuilds, pluginContext),
   },
   resolve: {
     dedupe: DEDUPED_PACKAGES,
