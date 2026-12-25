@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { CliError } from "@antelopejs/core/cli";
-import { displayUrl, ServedWithPath } from "./manifest";
+import { ServedWithPath } from "./manifest";
 import { ManifestModule, ResolvedLayer } from "./workspace";
+import { displayUrl } from "./backend-url";
 import { LAYERS_SUBDIR } from "./config";
 import { formatAge } from "./output";
 import { isText } from "./internal/guards";

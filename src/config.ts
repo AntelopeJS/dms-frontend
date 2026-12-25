@@ -265,43 +265,6 @@ export class UsageError extends CliError {
   }
 }
 
-const BACKEND_URL_PROTOCOLS = ["http:", "https:"];
-
-/**
- * Reject a backend URL `fetch` could never reach, before any work starts.
- * `localhost:5010` parses as a URL with the scheme `localhost:`, so checking
- * that it parses is not enough.
- */
-export function parseBackendUrl(value: string): string {
-  let protocol: string | undefined;
-  try {
-    protocol = new URL(value.trim()).protocol;
-  } catch {
-    protocol = undefined;
-  }
-  if (protocol && BACKEND_URL_PROTOCOLS.includes(protocol)) return value;
-  throw new UsageError({
-    title: `Invalid backend URL '${value}'`,
-    fixes: [
-      value.includes("://")
-        ? "Use an http:// or https:// URL: -b http://localhost:5010"
-        : `Include the scheme: -b http://${value.trim()}`,
-    ],
-  });
-}
-
-/**
- * The backend URL of a command that cannot discover one, as given by `-b` or
- * `DMS_API_BASE_URL`.
- */
-export function requireBackendUrl(value: string | undefined): string {
-  if (value) return parseBackendUrl(value);
-  throw new UsageError({
-    title: "Backend URL is required",
-    fixes: ["Pass -b <url> or set DMS_API_BASE_URL"],
-  });
-}
-
 /**
  * Parse a port option strictly: `parseInt` would read `3001abc` as 3001, and
  * a number out of the TCP range only fails later, inside the server. 0 asks

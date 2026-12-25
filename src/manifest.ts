@@ -5,7 +5,8 @@ import {
   type CliProblem,
   FAILURE_EXIT_CODE,
 } from "@antelopejs/core/cli";
-import { parseBackendUrl, UsageError, writeSecretBearingFile } from "./config";
+import { displayUrl, parseBackendUrl } from "./backend-url";
+import { UsageError, writeSecretBearingFile } from "./config";
 import { formatAge } from "./output";
 import {
   Manifest,
@@ -74,7 +75,10 @@ export class BackendUnreachableError extends CliError {
     const reason = (hasProperties(cause) ? cause.cause : undefined) ?? cause;
     const code = hasProperties(reason) ? errorCode(reason) : undefined;
     const message = () =>
-      reason instanceof Error ? reason.message : String(reason);
+      (reason instanceof Error ? reason.message : String(reason)).replace(
+        /https?:\/\/\S+/g,
+        displayUrl,
+      );
     const detail = code
       ? (UNREACHABLE_REASONS.get(code) ?? message())
       : `The request failed: ${message()}`;
@@ -113,15 +117,6 @@ function errorCode(err: ErrorProperties): string | undefined {
   if (!Array.isArray(errors)) return undefined;
   const first: unknown = errors[0];
   return hasProperties(first) ? errorCode(first) : undefined;
-}
-
-/**
- * A URL as shown in a message: without the query string the CLI adds for the
- * backend, and without credentials a user may have put in it.
- */
-export function displayUrl(url: string | URL): string {
-  const { origin, pathname } = new URL(url);
-  return `${origin}${pathname.replace(/\/$/, "")}`;
 }
 
 /**

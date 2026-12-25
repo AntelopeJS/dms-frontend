@@ -20,12 +20,12 @@ import {
   type WorkspaceRecord,
 } from "../src/commands/workspaces-action";
 import {
-  flagOrEnv,
+  displayUrl,
   parseBackendUrl,
-  parsePort,
   requireBackendUrl,
-  UsageError,
-} from "../src/config";
+  writtenUrl,
+} from "../src/backend-url";
+import { flagOrEnv, parsePort, UsageError } from "../src/config";
 import {
   resolveSessionSecret,
   type SessionSecretCommand,
@@ -95,6 +95,27 @@ void describe("DMS CLI plugin", () => {
       usageError(/Invalid backend URL/, /http:\/\/ or https:\/\//),
     );
     assert.throws(() => parseBackendUrl("not a url"), UsageError);
+  });
+
+  void it("shows a backend URL without its credentials and query", () => {
+    for (const [given, shown] of [
+      ["http://127.0.0.1:5010/", "http://127.0.0.1:5010"],
+      ["https://u:hunter2@dms.test/api?token=hunter2", "https://dms.test/api"],
+      ["https://dms.test/@scope/api", "https://dms.test/@scope/api"],
+      ["u:hunter2@dms.test:5010", "dms.test:5010"],
+      ["ftp://u:hunter2@dms.test", "ftp://dms.test"],
+      ["http://u:hunter/2@dms.test", "http://dms.test"],
+    ])
+      assert.equal(displayUrl(given), shown);
+    for (const given of ["http://LOCALHOST:5010/", "https://dms.test/@a/b"])
+      assert.equal(writtenUrl(given), given);
+    assert.equal(writtenUrl("http://u:hunter2@dms.test"), "http://dms.test");
+    for (const given of ["u:hunter2@dms.test", "http://u:hunter/2@dms.test"])
+      assert.throws(
+        () => parseBackendUrl(given),
+        (error: UsageError) =>
+          !JSON.stringify(error.problem).includes("hunter"),
+      );
   });
 
   void it("accepts only ports from 0 to 65535", () => {

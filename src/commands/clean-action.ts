@@ -3,6 +3,7 @@ import { createPrompter, getProcessUi, pluralize } from "@antelopejs/core/cli";
 import {
   directorySize,
   getWorkspaceDir,
+  writtenUrl,
   parseBackendUrl,
   UsageError,
 } from "../common";
@@ -45,7 +46,7 @@ export function describeWorkspaces(
 ): string[] {
   const rows = records.map((record) => [
     workspaceId(record.dir, isTerminal),
-    record.backendUrl,
+    writtenUrl(record.backendUrl),
     describeKey(record),
   ]);
   const widths = rows[0].map((_, column) =>
@@ -158,7 +159,10 @@ export async function runClean(options: CleanOptions): Promise<void> {
   const workspaceDir = getWorkspaceDir(backendUrl);
 
   if (!existsSync(workspaceDir)) {
-    ui.message("info", `No workspace for ${backendUrl}: nothing to clean`);
+    ui.message(
+      "info",
+      `No workspace for ${writtenUrl(backendUrl)}: nothing to clean`,
+    );
     return;
   }
 
@@ -168,7 +172,7 @@ export async function runClean(options: CleanOptions): Promise<void> {
     "success",
     [
       `Removed workspace ${showWorkspace(workspaceDir)}`,
-      backendUrl,
+      writtenUrl(backendUrl),
       `freed ${formatSize(freedBytes)}`,
     ].join(ui.symbols.separator),
   );

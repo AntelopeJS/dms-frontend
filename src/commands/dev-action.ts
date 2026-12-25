@@ -9,6 +9,7 @@ import {
   canonicalizeBackendUrl,
   describeSecretSources,
   getWorkspaceDirForKey,
+  writtenUrl,
   parseBackendUrl,
   parsePort,
   projectWorkspaceKey,
@@ -139,7 +140,7 @@ export async function runDev(options: DevOptions): Promise<void> {
   );
   const ui = getProcessUi();
 
-  writeHeader("dev", [backendUrl, "development"]);
+  writeHeader("dev", [writtenUrl(backendUrl), "development"]);
   if (projectDir) {
     ui.message("info", `Backend discovered from ${showPath(projectDir)}`);
   }
@@ -344,7 +345,7 @@ function runDevServer(
       writeReadyBlock({
         title: `Dev server ready in ${formatDuration(Date.now() - session.startedAt)}`,
         lines: readyLines(address, [
-          { label: "Backend", value: session.backendUrl },
+          { label: "Backend", value: writtenUrl(session.backendUrl) },
           { label: "Workspace", value: showWorkspace(setup.workspaceDir) },
           ...(secretSources
             ? [{ label: "Secrets", value: secretSources }]
