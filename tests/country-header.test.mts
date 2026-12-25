@@ -57,25 +57,27 @@ void describe("client country header", () => {
     api.close();
   });
 
-  void it("relays CF-IPCountry from a trusted proxy by default", () => {
+  void it("relays nothing while DMS_COUNTRY_HEADER is unset, even from a trusted proxy", () => {
     process.env.DMS_TRUSTED_PROXY_HOPS = "1";
-    assert.deepEqual(clientCountryHeader(request({ "cf-ipcountry": " FR " })), {
-      "cf-ipcountry": "FR",
-    });
+    assert.deepEqual(
+      clientCountryHeader(request({ "cf-ipcountry": "FR" })),
+      {},
+    );
   });
 
-  void it("relays the header DMS_COUNTRY_HEADER names instead", () => {
+  void it("relays the header DMS_COUNTRY_HEADER names", () => {
     process.env.DMS_TRUSTED_PROXY_HOPS = "1";
     process.env.DMS_COUNTRY_HEADER = "X-Country-Code";
     assert.deepEqual(
       clientCountryHeader(
-        request({ "cf-ipcountry": "FR", "x-country-code": "BR" }),
+        request({ "cf-ipcountry": "FR", "x-country-code": " BR " }),
       ),
       { "x-country-code": "BR" },
     );
   });
 
   void it("relays nothing without a trusted proxy, since any caller can set it", () => {
+    process.env.DMS_COUNTRY_HEADER = "CF-IPCountry";
     assert.deepEqual(
       clientCountryHeader(request({ "cf-ipcountry": "FR" })),
       {},
@@ -95,12 +97,14 @@ void describe("client country header", () => {
 
   void it("relays nothing when the request has no value", () => {
     process.env.DMS_TRUSTED_PROXY_HOPS = "1";
+    process.env.DMS_COUNTRY_HEADER = "CF-IPCountry";
     assert.deepEqual(clientCountryHeader(request({})), {});
     assert.deepEqual(clientCountryHeader(request({ "cf-ipcountry": " " })), {});
   });
 
   void it("sends the country to the backend with the client address", async () => {
     process.env.DMS_TRUSTED_PROXY_HOPS = "1";
+    process.env.DMS_COUNTRY_HEADER = "CF-IPCountry";
     await backend(
       "/api/auth/login",
       request({
@@ -128,6 +132,7 @@ void describe("client country header", () => {
 
   void it("forwards the country on a proxied API request", async () => {
     process.env.DMS_TRUSTED_PROXY_HOPS = "1";
+    process.env.DMS_COUNTRY_HEADER = "CF-IPCountry";
     const response = await fetch(`${base}/api/items`, {
       headers: { "cf-ipcountry": "FR" },
     });
@@ -138,6 +143,7 @@ void describe("client country header", () => {
   });
 
   void it("drops the country on a proxied request without a trusted proxy", async () => {
+    process.env.DMS_COUNTRY_HEADER = "CF-IPCountry";
     const response = await fetch(`${base}/api/items`, {
       headers: { "cf-ipcountry": "FR" },
     });

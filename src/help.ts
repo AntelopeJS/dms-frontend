@@ -52,7 +52,7 @@ export const ENVIRONMENT_VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "DMS_COUNTRY_HEADER",
-    "Proxy country header relayed to the backend when a proxy is trusted (default: CF-IPCountry; empty: none)",
+    "Country header a trusted proxy sets, relayed to the backend, e.g. CF-IPCountry (default: none)",
   ],
   [
     "DMS_HTML_RENDER_SECRET",

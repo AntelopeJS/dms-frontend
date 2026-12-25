@@ -154,25 +154,21 @@ export function clientIp(request) {
   return chain[Math.max(0, chain.length - hops - 1)] ?? socketIp;
 }
 
-const DEFAULT_COUNTRY_HEADER = "CF-IPCountry";
-
 /**
  * The client's country header, as the backend request headers to add.
  *
- * The header is the one `DMS_COUNTRY_HEADER` names (`CF-IPCountry` by
- * default, empty to relay none), the name the DMS reads from
- * `auth.signInCountry.header`. Like `X-Forwarded-For`, it is only believed
- * from a trusted reverse proxy (the platform's client IP header, or
- * `DMS_TRUSTED_PROXY_HOPS` above `0`): otherwise any caller could have set
- * it, so nothing is relayed.
+ * The header is the one `DMS_COUNTRY_HEADER` names, the name the DMS reads
+ * from `auth.signInCountry.header`. Nothing is relayed while it is unset: a
+ * trusted proxy that does not set a country header passes on the caller's
+ * own. Like `X-Forwarded-For`, it is only believed from a trusted reverse
+ * proxy (the platform's client IP header, or `DMS_TRUSTED_PROXY_HOPS` above
+ * `0`).
  *
  * @param {ForwardedRequest} request
  * @returns {Record<string, string>}
  */
 export function clientCountryHeader(request) {
-  const name = headerName(
-    process.env.DMS_COUNTRY_HEADER ?? DEFAULT_COUNTRY_HEADER,
-  );
+  const name = headerName(process.env.DMS_COUNTRY_HEADER);
   if (!name || !isProxyTrusted(request)) return {};
   const value = request.headers?.[name];
   return isString(value) && value.trim() ? { [name]: value.trim() } : {};
