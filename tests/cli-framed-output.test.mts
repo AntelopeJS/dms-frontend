@@ -100,7 +100,7 @@ function registerInstallAndBuildTests(): void {
     assert.equal(install.env.updateNotifier, "false");
   });
 
-  void it("installs again without the release age when no mature version matches", async () => {
+  void it("lifts the release age only for the packages that have no mature version", async () => {
     const run = await cli.run(["prepare", "-b", backend.url], {
       scenario: "immature-only",
     });
@@ -109,16 +109,14 @@ function registerInstallAndBuildTests(): void {
     assert.match(run.stderr, new RegExp(`✔ Installed 3 packages${DONE}`));
     assert.doesNotMatch(run.stderr, /ERR_PNPM/);
     assert.deepEqual(
-      run.calls.map((call) => call.args),
+      run.calls.map((call) => call.args.slice(3)),
       [
-        ["install", "--no-frozen-lockfile", "--reporter=append-only"],
-        [
-          "install",
-          "--no-frozen-lockfile",
-          "--reporter=append-only",
-          "--config.minimum-release-age=0",
-        ],
-      ],
+        [],
+        ["@antelopejs/*", "tldts-core"],
+        ["@antelopejs/*", "tldts-core", "@scope/late"],
+      ].map((names) =>
+        names.map((name) => `--config.minimum-release-age-exclude=${name}`),
+      ),
     );
   });
 
