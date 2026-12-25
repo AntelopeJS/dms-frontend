@@ -239,6 +239,9 @@ void describe("Sealed cookies replayed under another name", () => {
           server.registerRoute("GET", "/api/_auth/session", (event) => ({
             session: event.session.read() ?? null,
           }));
+          server.registerRoute("GET", "/api/_auth/sealed/:name", (event) => ({
+            value: event.cookies.readSealed(event.params.name, anything),
+          }));
         }),
       },
       {
@@ -306,6 +309,17 @@ void describe("Sealed cookies replayed under another name", () => {
           value: { name: "first" },
         },
       );
+      for (const name of [SESSION_COOKIE, `__Host-${SESSION_COOKIE}`]) {
+        const answer: Response = await fetch(
+          `${served.url}/api/_auth/sealed/${name}`,
+          {
+            headers: {
+              cookie: `${scopedCookieName(SESSION_COOKIE)}=${session}`,
+            },
+          },
+        );
+        assert.equal(answer.status, 502, name);
+      }
     } finally {
       await served.close();
     }

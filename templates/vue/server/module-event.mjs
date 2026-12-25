@@ -11,6 +11,7 @@ import {
   clearSession,
   readSealedCookie,
   readSession,
+  scopedCookieName,
   SESSION_COOKIE,
   setRequestSession,
   writeSealedCookie,
@@ -147,7 +148,7 @@ async function readJson(webRequestValue) {
 function checkedCookieName(name) {
   if (!isString(name) || !COOKIE_NAME.test(name))
     throw new Error(`Invalid cookie name: ${String(name)}`);
-  if (name === SESSION_COOKIE)
+  if (scopedCookieName(name) === scopedCookieName(SESSION_COOKIE))
     throw new Error(
       `The ${SESSION_COOKIE} cookie is the session's: use event.session`,
     );
