@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { CliProblem } from "@antelopejs/core/cli";
 import { showPath } from "./output";
@@ -40,14 +40,30 @@ export interface DiscoveryOptions {
 }
 
 /** EPERM means the process exists but belongs to another user. */
-export function isPidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
+function probePid(pid: number): "own" | "foreign" | "dead" {
+  if (!Number.isInteger(pid) || pid <= 0) return "dead";
   try {
     process.kill(pid, 0);
-    return true;
+    return "own";
   } catch (err: any) {
-    return err?.code === "EPERM";
+    return err?.code === "EPERM" ? "foreign" : "dead";
   }
+}
+
+export function isPidAlive(pid: number): boolean {
+  return probePid(pid) !== "dead";
+}
+
+/**
+ * Whether the process that wrote `file` still runs as `pid`. A process of
+ * another user never wrote a file of the current user: the writer is dead
+ * and its pid was given out again.
+ */
+function isWriterAlive(pid: number, file: string): boolean {
+  const holder = probePid(pid);
+  return holder === "foreign"
+    ? statSync(file).uid !== process.geteuid?.()
+    : holder === "own";
 }
 
 function isEndpoint(value: unknown): value is DevRegistryEndpoint {
@@ -158,7 +174,7 @@ export function discoverBackend(
   cwd: string,
   options: DiscoveryOptions = {},
 ): DiscoveryResult {
-  const alive = options.isPidAlive ?? isPidAlive;
+  const alive = options.isPidAlive ?? isWriterAlive;
 
   let dir = resolve(cwd);
   while (true) {
@@ -172,7 +188,7 @@ export function discoverBackend(
       if (!registry) {
         return { status: "malformed", projectDir: dir };
       }
-      if (!alive(registry.pid)) {
+      if (!alive(registry.pid, file)) {
         return { status: "stale", projectDir: dir, pid: registry.pid };
       }
       const endpoint = registry.servers.api?.endpoints?.[0];
@@ -299,10 +315,10 @@ export function readDevBootstrapCredential(
   projectDir: string,
   options: DiscoveryOptions = {},
 ): string | undefined {
-  const alive = options.isPidAlive ?? isPidAlive;
+  const alive = options.isPidAlive ?? isWriterAlive;
   const file = join(projectDir, DEV_HANDSHAKE_RELATIVE_PATH);
   if (!existsSync(file)) return undefined;
   const handshake = parseHandshake(file);
-  if (!handshake || !alive(handshake.pid)) return undefined;
+  if (!handshake || !alive(handshake.pid, file)) return undefined;
   return handshake.bootstrapSecret;
 }

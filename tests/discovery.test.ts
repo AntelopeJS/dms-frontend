@@ -193,4 +193,16 @@ void describe("the user behind a registry", () => {
       });
     },
   );
+
+  void it(
+    "ignores a registry whose pid now names another user's process",
+    {
+      skip: process.platform === "win32" || process.geteuid?.() === 0,
+    },
+    () => {
+      const initPid = 1;
+      const { nested } = makeProject({ ...validRegistry, pid: initPid });
+      assert.equal(discoverBackend(nested).status, "stale");
+    },
+  );
 });
