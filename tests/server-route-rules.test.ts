@@ -32,6 +32,11 @@ import { requestOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
+/** A long run of slashes. */
+const LONGEST_PATH = 60_000;
+/** A linear read stays well under this; a quadratic one would not. */
+const LINEAR_TIME_MS = 500;
+
 const PUBLIC_CACHE = {
   public: true as const,
   maxAge: 300,
@@ -466,3 +471,31 @@ function registerFramingTests(
     );
   });
 }
+
+void describe("A page's path", () => {
+  void it("names one page whatever the slashes around its path", () => {
+    const { rules } = resolved([
+      {
+        id: "site",
+        setup: (server) =>
+          server.registerRouteRules({
+            "/": { headers: { "x-page": "root" } },
+            "/legal/terms": { headers: { "x-page": "terms" } },
+          }),
+      },
+    ]);
+    const pageOf = (path: string) =>
+      routeRuleFor(rules, path).headers["x-page"];
+    for (const path of ["/", "//", "///"]) assert.equal(pageOf(path), "root");
+    for (const path of ["/legal/terms", "//legal/terms", "/legal/terms//"])
+      assert.equal(pageOf(path), "terms");
+    assert.equal(pageOf("/legal//terms"), undefined);
+  });
+
+  void it("is read in time linear in its length", () => {
+    const path = `/a${"/".repeat(LONGEST_PATH)}b`;
+    const started = performance.now();
+    routeRuleFor([], path);
+    assert.ok(performance.now() - started < LINEAR_TIME_MS);
+  });
+});

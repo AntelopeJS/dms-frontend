@@ -1,3 +1,4 @@
+import { trimSlashes } from "../trim-slashes.mjs";
 import { compilePathPattern, PATH_PATTERN_FORMS } from "./path-patterns.mjs";
 import {
   isNonNullObject,
@@ -124,7 +125,7 @@ export function ruleRejection(pattern, rule) {
  * @param {string} pathname
  */
 function pagePath(pathname) {
-  return `/${pathname.replace(/^\/+|\/+$/g, "")}`;
+  return `/${trimSlashes(pathname)}`;
 }
 
 /**

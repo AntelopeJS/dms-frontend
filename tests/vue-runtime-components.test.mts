@@ -22,6 +22,7 @@ import {
   defineDmsPageMeta,
   dmsPageSuspenseProps,
   type DmsSession,
+  hasDmsPage,
   hydrateDmsPageProps,
   provideDmsFrontendRuntime,
   registerDmsComponent,
@@ -356,6 +357,32 @@ void describe("Page loading state", () => {
   void it("never turns on for a page that does not suspend", () => {
     const { loading } = mountPage(defineComponent({ render: () => h("p") }));
     assert.equal(loading(), false);
+  });
+});
+
+void describe("Page lookup by path", () => {
+  void it("finds a page whatever the slashes around its path and its query", async () => {
+    await setupFrontendModules([
+      {
+        options: { public: {} },
+        module: {
+          setup: (sdk) => sdk.registerPage("legal/terms", defineComponent({})),
+        },
+      },
+    ]);
+    for (const path of ["/legal/terms", "//legal/terms//", "legal/terms?a=/"])
+      assert.equal(hasDmsPage(path), true, path);
+    assert.equal(hasDmsPage("/legal//terms"), false);
+  });
+
+  void it("reads a long run of slashes in linear time", () => {
+    const path = `/a${"/".repeat(60_000)}b`;
+    const started = performance.now();
+    assert.equal(hasDmsPage(path), false);
+    assert.ok(
+      performance.now() - started < 500,
+      "a quadratic read takes seconds",
+    );
   });
 });
 

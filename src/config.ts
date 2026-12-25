@@ -125,6 +125,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["sfc-compiler.mjs", "sfc-compiler.mjs"],
   ["sfc-global-types.mjs", "sfc-global-types.mjs"],
   ["icon-api.mjs", "icon-api.mjs"],
+  ["trim-slashes.mjs", "trim-slashes.mjs"],
   ["icon-scan.mjs", "icon-scan.mjs"],
   ["auto-imports.mjs", "auto-imports.mjs"],
   ["ui-kbd.mjs", "ui-kbd.mjs"],
