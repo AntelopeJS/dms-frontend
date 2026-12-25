@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { chmodSync, mkdirSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
@@ -196,3 +197,38 @@ void it("lets verifications of different layers run side by side", () => {
     release();
   }
 });
+
+/** Locks a layer in a process whose temporary directory is `temporary`. */
+function lockIn(temporary: string) {
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "-e",
+      `require(${JSON.stringify(LOCK)}).lockVerification("/layer")();`,
+    ],
+    { encoding: "utf8", env: { ...process.env, TMPDIR: temporary } },
+  );
+}
+
+void it(
+  "keeps its locks in a directory only its user can write, never behind a link",
+  {
+    skip: process.platform === "win32",
+  },
+  () => {
+    const name = `ajs-dms-verify-source-${process.getuid?.()}`;
+    const shared = temporaryDirectory("verify-source-lock-");
+    mkdirSync(join(shared, name));
+    chmodSync(join(shared, name), 0o777);
+    assert.equal(lockIn(shared).status, 0);
+    assert.equal(statSync(join(shared, name)).mode & 0o777, 0o700);
+
+    const linked = temporaryDirectory("verify-source-lock-");
+    symlinkSync(join(shared, name), join(linked, name));
+    const refused = lockIn(linked);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /is not a directory of the current user/);
+  },
+);
