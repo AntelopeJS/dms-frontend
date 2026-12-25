@@ -6,6 +6,7 @@ import { isText } from "../../src/internal/guards";
 /** The modules of `templates/vue` a test loads from a copy of it, by their path there. */
 interface TemplateModules {
   "server.mjs": typeof import("../../templates/vue/server.mjs");
+  "server/backend-request.mjs": typeof import("../../templates/vue/server/backend-request.mjs");
   "server/email.mjs": typeof import("../../templates/vue/server/email.mjs");
   "server/module-server.mjs": typeof import("../../templates/vue/server/module-server.mjs");
   "ssr-renderer.ts": typeof import("../../templates/vue/ssr-renderer.ts");

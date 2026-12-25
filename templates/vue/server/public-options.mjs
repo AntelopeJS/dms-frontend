@@ -1,7 +1,13 @@
-import { isRecord } from "./type-guards.mjs";
+import { readFileSync } from "node:fs";
+import { frontendRegistryOf } from "./generated-files.mjs";
+import { isRecord, isString } from "./type-guards.mjs";
 
 const VARIABLE = "DMS_PUBLIC_OPTIONS";
 export const PUBLIC_OPTIONS_ELEMENT_ID = "dms-public-options";
+const REGISTRY_FILE = new URL(
+  "../generated-frontend-modules.json",
+  import.meta.url,
+);
 
 /**
  * The registry the workspace was materialized with.
@@ -52,6 +58,31 @@ export function publicOptionsOf(registry) {
         : undefined) ?? module.options,
     ]),
   );
+}
+
+/** The public options by module id, none in a workspace without a registry. */
+export function readPublicOptions() {
+  /** @type {unknown} */
+  let registry = { modules: [] };
+  try {
+    registry = JSON.parse(readFileSync(REGISTRY_FILE, "utf8"));
+  } catch {}
+  return publicOptionsOf(frontendRegistryOf(registry));
+}
+
+/**
+ * The backend's public addresses, as the modules' options give them to the
+ * pages: `dms.baseURL`, the DMS's `apiBaseUrl`. A page that names the backend
+ * in full uses it, and it may differ from `DMS_API_BASE_URL`, the address this
+ * server calls.
+ *
+ * @returns {string[]}
+ */
+export function publicBackendUrls() {
+  return Object.values(readPublicOptions()).flatMap((options) => {
+    const dms = isRecord(options) ? options.dms : undefined;
+    return isRecord(dms) && isString(dms.baseURL) ? [dms.baseURL] : [];
+  });
 }
 
 /**
