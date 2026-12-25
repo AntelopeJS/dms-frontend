@@ -60,6 +60,30 @@ export function routerSafeStatus(request, response, status) {
 }
 
 /**
+ * One type, of a document no script runs in and whose viewer the browser does
+ * not open in a sandbox.
+ */
+const UNSANDBOXED_TYPE =
+  /^(?:application\/pdf|(?:audio|video)\/[\w.+-]+)\s*(?:;[^,]*)?$/i;
+
+/**
+ * Has the browser show a stored file, which someone uploaded, apart from the
+ * dashboard whose address it is on: the declared type is the type, and a
+ * document it opens runs no script and has no origin. A `Content-Disposition`
+ * tells a file from a page the backend serves; XML, SVG included, is a file
+ * either way. A policy the backend states itself is kept.
+ *
+ * @param {Record<string, string>} headers The backend's headers, by lower-case name
+ */
+function isolateStoredFile(headers) {
+  headers["x-content-type-options"] ??= "nosniff";
+  const type = headers["content-type"] ?? "";
+  const isFile = "content-disposition" in headers || /xml/i.test(type);
+  if (isFile && !UNSANDBOXED_TYPE.test(type.trim()))
+    headers["content-security-policy"] ??= "sandbox";
+}
+
+/**
  * Writes the backend's status and end-to-end headers on `response`. With an
  * `encoding`, the proxy compresses the body itself: its length is no longer
  * known, and a strong validator no longer names these bytes. A `Location` on
@@ -98,6 +122,7 @@ export function writeProxyHeaders(
       upstream.url,
       isProxiedPath,
     );
+  isolateStoredFile(headers);
   if (encoding || varies)
     headers.vary = varyWith(headers.vary, "Accept-Encoding");
   if (encoding) {
