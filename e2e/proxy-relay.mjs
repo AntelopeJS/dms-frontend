@@ -91,11 +91,11 @@ export const journeys = [
         const chained = await relayRequest(server, { "x-forwarded-for": "1.1.1.1, 2.2.2.2", "x-forwarded-proto": "https", "x-forwarded-host": "dms.example.com", "cf-ipcountry": "BE" });
         const single = await relayRequest(server, { "x-forwarded-for": "5.5.5.5", "x-forwarded-proto": "ftp, http", "cf-ipcountry": "FR" });
         observe(ctx, "DMS_TRUSTED_PROXY_HOPS=2", { chained: seenHeaders(chained, ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "cf-ipcountry"]), single: seenHeaders(single, ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "cf-ipcountry"]) }, [
-          ctx.equal("the client's X-Forwarded-For is extended with the socket's address", chained.headers["x-forwarded-for"], "1.1.1.1, 2.2.2.2, 127.0.0.1"),
+          ctx.equal("X-Forwarded-For is the address the outermost trusted proxy saw", chained.headers["x-forwarded-for"], "1.1.1.1"),
           ctx.equal("a trusted X-Forwarded-Proto is taken", chained.headers["x-forwarded-proto"], "https"),
           ctx.equal("a trusted X-Forwarded-Host is taken", chained.headers["x-forwarded-host"], "dms.example.com"),
           ctx.equal("the country header of a trusted proxy is relayed", chained.headers["cf-ipcountry"], "BE"),
-          ctx.equal("a one-entry chain is extended too", single.headers["x-forwarded-for"], "5.5.5.5, 127.0.0.1"),
+          ctx.equal("a chain shorter than the trusted hops gives its first address", single.headers["x-forwarded-for"], "5.5.5.5"),
           ctx.equal("the last valid X-Forwarded-Proto wins", single.headers["x-forwarded-proto"], "http"),
           ctx.equal("the client's X-Forwarded-Host is trusted behind trusted hops", single.headers["x-forwarded-host"], "evil.example"),
         ]);
@@ -122,7 +122,7 @@ export const journeys = [
         const emptied = await relayRequest(server, { "cf-ipcountry": "BE", "x-forwarded-for": "4.4.4.4" });
         observe(ctx, "an empty DMS_COUNTRY_HEADER relays none", { received: seenHeaders(emptied, ["cf-ipcountry", "x-forwarded-for"]) }, [
           ctx.equal("no country header is relayed", emptied.headers["cf-ipcountry"] ?? null, null),
-          ctx.equal("the chain is still extended", emptied.headers["x-forwarded-for"], "4.4.4.4, 127.0.0.1"),
+          ctx.equal("X-Forwarded-For is still the client's address", emptied.headers["x-forwarded-for"], "4.4.4.4"),
         ]);
       });
 
