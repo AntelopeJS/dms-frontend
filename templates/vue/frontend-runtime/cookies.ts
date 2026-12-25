@@ -10,6 +10,7 @@ const COOKIE_STATE_PREFIX = "dms-cookie:";
  */
 const browserCookieRefs = new Map<string, Ref<unknown>>();
 
+/** A value that is not URI-encoded, which any script may have written, reads as no cookie. */
 function readCookie(
   source: string | undefined,
   name: string,
@@ -17,7 +18,11 @@ function readCookie(
   const match = source
     ?.split(/;\s*/)
     .find((entry) => entry.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
+  try {
+    return match && decodeURIComponent(match.slice(name.length + 1));
+  } catch {
+    return undefined;
+  }
 }
 
 function parseCookieValue<T>(
@@ -92,12 +97,8 @@ export function readDmsLocaleCookie(
 ): string | undefined {
   const source =
     typeof document === "undefined" ? runtime.requestCookies : document.cookie;
-  try {
-    const locale = parseCookieValue(readCookie(source, LOCALE_COOKIE), {});
-    return supportedLocales.find((supported) => supported === locale);
-  } catch {
-    return undefined;
-  }
+  const locale = parseCookieValue(readCookie(source, LOCALE_COOKIE), {});
+  return supportedLocales.find((supported) => supported === locale);
 }
 
 /**

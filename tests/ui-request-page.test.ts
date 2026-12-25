@@ -241,3 +241,33 @@ void it("keeps Nuxt UI's state, such as a toast, to the request that set it", as
     assert.equal(await toasts("/orders?fail=1"), "could not load");
   });
 });
+
+/** A page that shows a preference its visitor's browser keeps in a cookie. */
+const COOKIE_PAGE = `
+import { defineComponent, h } from "vue";
+import { useDmsCookie } from "#dms/frontend-module";
+
+export default defineComponent({
+  setup() {
+    const density = useDmsCookie("density", { default: () => "default" });
+    return () => h("main", "density:" + density.value);
+  },
+});
+`;
+
+void it("renders a page whose cookie is not URI-encoded with the cookie's default", async () => {
+  await withServerRenderer(COOKIE_PAGE, async (renderer) => {
+    const density = async (cookies: string) =>
+      /density:([^<]*)/.exec(
+        (
+          await renderer.renderDmsPage(
+            inertiaPage("/orders"),
+            undefined,
+            cookies,
+          )
+        ).body,
+      )?.[1];
+    assert.equal(await density("a=1; density=%22compact%22"), "compact");
+    assert.equal(await density("a=1; density=100%"), "default");
+  });
+});
