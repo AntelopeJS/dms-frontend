@@ -271,3 +271,49 @@ void it("renders a page whose cookie is not URI-encoded with the cookie's defaul
     assert.equal(await density("a=1; density=100%"), "default");
   });
 });
+
+/**
+ * A page that waits for the other request's, then reads its own route: at
+ * "/restored" as Vue compiles an `await` in a setup, which puts the page's
+ * instance back, and elsewhere as an awaited helper does, which puts none.
+ */
+const RESUMED_PAGE = `
+import { defineComponent, h, withAsyncContext } from "vue";
+import { useDmsRoute } from "#dms/frontend-module";
+
+let arrived = 0;
+let release;
+const gate = new Promise((settle) => (release = settle));
+
+export default defineComponent({
+  async setup() {
+    const isRestored = useDmsRoute().path === "/restored";
+    let path;
+    if (isRestored) {
+      const [pending, restore] = withAsyncContext(() => gate);
+      if (++arrived === 2) release();
+      await pending;
+      restore();
+      path = useDmsRoute().path;
+    } else {
+      if (++arrived === 2) release();
+      await gate.then(() => undefined);
+      path = useDmsRoute().path;
+    }
+    return () => h("main", "path:" + path);
+  },
+});
+`;
+
+void it("gives a page its own request's runtime when two renders resume together", async () => {
+  await withServerRenderer(RESUMED_PAGE, async (renderer) => {
+    const paths = ["/restored", "/orders"];
+    const renders = await Promise.all(
+      paths.map((path) => renderer.renderDmsPage(inertiaPage(path))),
+    );
+    assert.deepEqual(
+      renders.map(({ body }) => /path:([^<]*)/.exec(body)?.[1]),
+      paths,
+    );
+  });
+});
