@@ -204,6 +204,9 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
  * as it reads a `tsconfig.json`, and a layer's `extends` points into its
  * source tree. Generic build and tool caches are also omitted.
+ * A module's environment files and `.npmrc` stay with its source: they can
+ * hold secrets, other users can read the workspace, and neither Vite nor pnpm
+ * reads them there.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
@@ -218,6 +221,12 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "tsconfig.*.json",
   "jsconfig.json",
   "jsconfig.*.json",
+  ".env",
+  ".env.*",
+  "!.env.example",
+  "!.env.sample",
+  "!.env.template",
+  ".npmrc",
 ];
 
 /** The file that marks a directory as one `prepare-types` wrote. */
