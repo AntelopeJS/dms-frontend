@@ -262,6 +262,18 @@ export function clearSession(response) {
 }
 
 /**
+ * Whether `response` writes or clears the session cookie.
+ *
+ * @param {import("node:http").ServerResponse} response
+ */
+export function writesSession(response) {
+  const prefix = `${scopedCookieName(SESSION_COOKIE)}=`;
+  return [response.getHeader("set-cookie") ?? []]
+    .flat()
+    .some((line) => String(line).startsWith(prefix));
+}
+
+/**
  * Whether `clearSession` cleared the session on `response`.
  *
  * @param {import("node:http").ServerResponse} response
