@@ -66,7 +66,7 @@ export async function startServer() {
       answer.end();
       return;
     }
-    serveStaticFile(file, incoming, answer, { immutable: true });
+    serveStaticFile(file, incoming, answer, { immutable: true }).catch(() => answer.destroy());
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const address = server.address();

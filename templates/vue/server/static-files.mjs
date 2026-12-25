@@ -1,5 +1,6 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { acceptedCodings } from "./content.mjs";
 import { SAME_ORIGIN_FRAMING } from "./inertia.mjs";
 
@@ -115,13 +116,14 @@ function isNotModified(request, tag, stats) {
  * Send `file`, a file the caller already resolved and checked (see
  * `publicBuildFile`), as the variant the client accepts, or answer 304 when the
  * client's copy is current. `immutable` for a file named after its content.
+ * Rejects when the file cannot be read or the client leaves, the file closed.
  *
  * @param {string} file
  * @param {import("node:http").IncomingMessage} request
  * @param {import("node:http").ServerResponse} response
  * @param {{ immutable: boolean }} options
  */
-export function serveStaticFile(file, request, response, { immutable }) {
+export async function serveStaticFile(file, request, response, { immutable }) {
   const selected = acceptedVariant(file, request);
   const stats = statSync(selected.file);
   const tag = entityTag(stats);
@@ -143,6 +145,6 @@ export function serveStaticFile(file, request, response, { immutable }) {
   headers["content-length"] = stats.size;
   if (selected.encoding) headers["content-encoding"] = selected.encoding;
   response.writeHead(200, headers);
-  if (request.method === "HEAD") response.end();
-  else createReadStream(selected.file).pipe(response);
+  if (request.method === "HEAD" || response.destroyed) response.end();
+  else await pipeline(createReadStream(selected.file), response);
 }

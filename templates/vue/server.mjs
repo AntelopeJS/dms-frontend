@@ -177,12 +177,12 @@ function pageProps(request, auth) {
  * @param {string} pathname
  * @param {IncomingMessage} request
  * @param {ServerResponse} response
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-function serveAsset(pathname, request, response) {
+async function serveAsset(pathname, request, response) {
   const file = publicBuildFile(CLIENT_ROOT, pathname);
   if (!file) return false;
-  serveStaticFile(file, request, response, {
+  await serveStaticFile(file, request, response, {
     immutable: pathname.startsWith("/assets/"),
   });
   return true;
@@ -397,7 +397,7 @@ function hasRendererFile(devServer, requested) {
 async function serveRendererFile(devServer, request, response, pathname) {
   const answered = devServer
     ? await answeredByVite(devServer, request, response)
-    : serveAsset(pathname, request, response);
+    : await serveAsset(pathname, request, response);
   if (answered) return;
   response.writeHead(404, { "content-type": "text/plain" });
   response.end("Not found");
