@@ -6,7 +6,7 @@ import { noBrowser } from "./standalone.mjs";
 const SOURCE = readFileSync(new URL("./routing-fixture-rules.mjs", import.meta.url), "utf8");
 const PUBLIC_CACHE = "public, max-age=300, stale-while-revalidate=3600";
 const PRIVATE_CACHE = "private, no-cache";
-const SHARED_VARY = "X-Inertia, Cookie, Accept-Encoding";
+const SHARED_VARY = "X-Inertia, Cookie, X-Inertia-Partial-Component, X-Inertia-Partial-Data, X-Inertia-Partial-Except, X-Inertia-Except-Once-Props, Accept-Encoding";
 const SHELL = /<script data-page="app" type="application\/json">.*<\/script><div id="app"><\/div>/s;
 
 /**
@@ -89,7 +89,7 @@ export const journeys = [
         };
         const cacheOf = (/** @type {import("./proxy-http.mjs").Exchange} */ answer) => [answer.status, answer.headers["cache-control"] ?? null];
         observe(ctx, "a public cache rule applies to an anonymous GET of a public page, and only then", Object.fromEntries(Object.entries(table).map(([name, answer]) => [name, { status: answer.status, cache: answer.headers["cache-control"], vary: answer.headers.vary }])), [
-          ctx.equal("a document: public, max-age and stale-while-revalidate, Vary on X-Inertia and Cookie", [table.document.status, table.document.headers["cache-control"], table.document.headers.vary], [200, PUBLIC_CACHE, SHARED_VARY]),
+          ctx.equal("a document: public, max-age and stale-while-revalidate, Vary on Cookie and the Inertia request headers", [table.document.status, table.document.headers["cache-control"], table.document.headers.vary], [200, PUBLIC_CACHE, SHARED_VARY]),
           ctx.equal("an Inertia answer: the same", [table.inertia.status, table.inertia.headers["cache-control"], table.inertia.headers.vary], [200, PUBLIC_CACHE, SHARED_VARY]),
           ctx.equal("without staleWhileRevalidate the directive is left out", cacheOf(table.noSwr), [200, "public, max-age=60"]),
           ctx.equal("a maxAge of 0 is valid", cacheOf(table.zero), [200, "public, max-age=0"]),

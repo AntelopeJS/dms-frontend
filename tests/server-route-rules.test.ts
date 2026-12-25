@@ -244,7 +244,7 @@ void describe("Route rule headers", () => {
       {
         "x-section": "legal",
         "cache-control": "public, max-age=300, stale-while-revalidate=3600",
-        vary: "X-Inertia, Cookie",
+        vary: "X-Inertia, Cookie, X-Inertia-Partial-Component, X-Inertia-Partial-Data, X-Inertia-Partial-Except, X-Inertia-Except-Once-Props",
       },
     );
   });
@@ -258,6 +258,11 @@ void describe("Route rule headers", () => {
       ],
       [
         requestOf({ method: "GET", headers: { "x-content-language": "fr" } }),
+        { publicAccess: true },
+        200,
+      ],
+      [
+        requestOf({ method: "GET", headers: { "x-dms-ui-shop": "1" } }),
         { publicAccess: true },
         200,
       ],
@@ -322,6 +327,7 @@ void describe("Route rules in the production server", () => {
               path?.startsWith("/legal") || path?.startsWith("/builder"),
           },
           layout: {},
+          shared: { siteLayout: {} },
         }),
       );
     });
@@ -405,13 +411,41 @@ void describe("Route rules in the production server", () => {
     assert.match(html, /<div id="app"><\/div>/);
   });
 
+  registerVaryTest(visit);
   registerFramingTests(() => frontendUrl, visit);
 });
 
-function registerFramingTests(
-  frontendUrl: () => string,
-  visit: (path: string, headers?: Record<string, string>) => Promise<Response>,
-): void {
+type Visit = (
+  path: string,
+  headers?: Record<string, string>,
+) => Promise<Response>;
+
+function registerVaryTest(visit: Visit): void {
+  void it("names in Vary every header that changes a public page's props", async () => {
+    const inertia = { "x-inertia": "true" };
+    const whole = await visit("/legal/terms", inertia);
+    const props = await whole.text();
+    const [onceKey] = /shared:[\w-]{16}/.exec(props) ?? ["shared:unsent"];
+    const partial = {
+      ...inertia,
+      "x-inertia-partial-component": "DmsDynamicPage",
+    };
+    for (const headers of [
+      { ...partial, "x-inertia-partial-data": "page" },
+      { ...partial, "x-inertia-partial-except": "path" },
+      { ...inertia, "x-inertia-except-once-props": onceKey },
+    ]) {
+      const response = await visit("/legal/terms", headers);
+      assert.match(response.headers.get("cache-control") ?? "", /^public/);
+      assert.notEqual(await response.text(), props);
+      const vary = (response.headers.get("vary") ?? "").toLowerCase();
+      for (const name of Object.keys(headers))
+        assert.ok(vary.split(", ").includes(name), name);
+    }
+  });
+}
+
+function registerFramingTests(frontendUrl: () => string, visit: Visit): void {
   const SELF_ONLY = "frame-ancestors 'self'";
   const WIDENED = "frame-ancestors 'self' https://docs.example";
   const DOCUMENT_AND_INERTIA: Record<string, string>[] = [

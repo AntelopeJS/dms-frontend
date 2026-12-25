@@ -1,4 +1,5 @@
 import { trimSlashes } from "../trim-slashes.mjs";
+import { UI_HEADER_PREFIX } from "./auth/backend.mjs";
 import { compilePathPattern, PATH_PATTERN_FORMS } from "./path-patterns.mjs";
 import {
   isNonNullObject,
@@ -166,10 +167,37 @@ function publicCacheControl(cache) {
 }
 
 /**
+ * What the browser asks a public page by, besides its address: a document or
+ * an Inertia answer, the props of a partial reload, and the ones it holds.
+ */
+const PUBLIC_PAGE_VARY = [
+  "X-Inertia",
+  "Cookie",
+  "X-Inertia-Partial-Component",
+  "X-Inertia-Partial-Data",
+  "X-Inertia-Partial-Except",
+  "X-Inertia-Except-Once-Props",
+].join(", ");
+
+/**
+ * Whether the request tells the backend something about its page that no
+ * `Vary` names: its content language, or a module's own `x-dms-ui-*` header.
+ *
+ * @param {import("node:http").IncomingMessage} request
+ */
+function asksOwnPage(request) {
+  return Object.keys(request.headers).some(
+    (name) =>
+      name === "x-content-language" || name.startsWith(UI_HEADER_PREFIX),
+  );
+}
+
+/**
  * The headers a page answer adds for its rule. A public `cache` only applies
- * to a page the backend serves to anyone, asked without any cookie or
- * content language: the answer then holds nobody's data, and `Vary: Cookie`
- * keeps a shared cache from serving it to a visitor who has some.
+ * to a page the backend serves to anyone, asked without any cookie, content
+ * language or `x-dms-ui-*` header: the answer then holds nobody's data, and
+ * its `Vary` keeps a shared cache from serving it to a visitor who has some or
+ * who asked for other props.
  *
  * @param {MergedRouteRule} rule What `routeRuleFor` returned
  * @param {import("node:http").IncomingMessage} request The page request
@@ -183,12 +211,12 @@ export function ruleHeaders(rule, request, route, status) {
     status === 200 &&
     request.method === "GET" &&
     !request.headers.cookie &&
-    !request.headers["x-content-language"] &&
+    !asksOwnPage(request) &&
     isObjectLike(route) &&
     route.publicAccess === true
   ) {
     headers["cache-control"] = publicCacheControl(rule.cache);
-    headers.vary = "X-Inertia, Cookie";
+    headers.vary = PUBLIC_PAGE_VARY;
   }
   return headers;
 }
