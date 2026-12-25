@@ -200,7 +200,7 @@ export const journeys = [
     ...standalone,
     async run(/** @type {Context} */ ctx) {
       const backend = await startCliBackend();
-      const secretLines = "▲ DMS_HTML_RENDER_SECRET is not set: e-mail renders will be refused\n▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend\n  → Set them in the server's environment, with the values the backend uses\n";
+      const secretLines = "▲ DMS_HTML_RENDER_SECRET is not set: e-mail renders will be refused\n▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out\n  → Set them in the server's environment, with the values the backend uses\n";
       const page = docsPage(ctx, "2.cli.md");
       try {
         const none = await serve(ctx, backend.url, { env: { DMS_HTML_RENDER_SECRET: undefined, DMS_OAUTH_RELAY_SECRET: undefined } });
@@ -212,8 +212,8 @@ export const journeys = [
         observe(ctx, "secrets the server runs without", { noneOutput, onlyRenderOutput }, [
           ctx.holds("both missing: one warning each, one hint, before the server starts", noneOutput.includes(secretLines) && noneOutput.indexOf(secretLines) < noneOutput.indexOf("✔ Production server ready"), noneOutput),
           ctx.holds("both missing: no Secrets line", !noneOutput.includes("Secrets:"), noneOutput),
-          ctx.holds("the CLI page words the warnings the same", page.includes("▲ DMS_HTML_RENDER_SECRET is not set: e-mail renders will be refused") && page.includes("▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend"), "page"),
-          ctx.holds("only the relay secret missing: its warning alone, with the singular hint", onlyRenderOutput.includes("▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend\n  → Set it in the server's environment, with the value the backend uses\n") && !onlyRenderOutput.includes("DMS_HTML_RENDER_SECRET is not set"), onlyRenderOutput),
+          ctx.holds("the CLI page words the warnings the same", page.includes("▲ DMS_HTML_RENDER_SECRET is not set: e-mail renders will be refused") && page.includes("▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out"), "page"),
+          ctx.holds("only the relay secret missing: its warning alone, with the singular hint", onlyRenderOutput.includes("▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out\n  → Set it in the server's environment, with the value the backend uses\n") && !onlyRenderOutput.includes("DMS_HTML_RENDER_SECRET is not set"), onlyRenderOutput),
           ctx.equal("only the relay secret missing: the Secrets line names the one that is set", /^ {5}Secrets: {3}(.*)$/m.exec(onlyRenderOutput)?.[1], "DMS_HTML_RENDER_SECRET from the environment"),
         ]);
 

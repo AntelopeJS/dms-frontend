@@ -60,7 +60,7 @@ export const ENVIRONMENT_VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "DMS_OAUTH_RELAY_SECRET",
-    "OAuth relay secret the backend expects; start needs it, a build keeps none",
+    "Relay secret the backend expects, for OAuth sign-in and to stay signed in after a password change; start needs it, a build keeps none",
   ],
   [
     "DMS_PRIVATE_OPTIONS",

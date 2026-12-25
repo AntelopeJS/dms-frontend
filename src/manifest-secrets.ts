@@ -27,7 +27,8 @@ const SECRET_NAMES = Object.keys(MANIFEST_SECRET_ENV).filter(isSecretName);
 /** What the generated server does when a secret reaches it unset. */
 const UNSET_CONSEQUENCE: Record<ManifestSecretName, string> = {
   DMS_HTML_RENDER_SECRET: "e-mail renders will be refused",
-  DMS_OAUTH_RELAY_SECRET: "OAuth sign-in will be refused by the backend",
+  DMS_OAUTH_RELAY_SECRET:
+    "OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out",
 };
 
 /** A secret found in the manifest, with the module that published it. */

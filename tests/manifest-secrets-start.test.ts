@@ -265,7 +265,7 @@ void describe("ajs dms start", { concurrency: true }, () => {
     );
     assert.match(
       log,
-      /▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend\n {2}→ Set them in the server's environment, with the values the backend uses/,
+      /▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out\n {2}→ Set them in the server's environment, with the values the backend uses/,
     );
     assert.doesNotMatch(log, /Secrets:/);
   });
