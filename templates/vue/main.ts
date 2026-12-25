@@ -13,6 +13,7 @@ import { setupFrontendModules, withPublicOptions } from "./frontend-module";
 import { parsePublicOptions } from "./public-options";
 import { frontendModules } from "./frontend-modules.generated";
 import { sameOriginIconProvider } from "./icon-api.mjs";
+import { serverRenderedScript } from "./server-rendered-script";
 
 const DEV_STYLE_ATTRIBUTE = "data-dms-dev-style";
 /** Mirrors `PUBLIC_OPTIONS_ELEMENT_ID` in `server/public-options.mjs`. */
@@ -101,7 +102,7 @@ function showServedUrl(url: string): void {
  */
 async function startDmsApp(): Promise<void> {
   const runtimeOptions = parsePublicOptions(
-    document.getElementById(PUBLIC_OPTIONS_ELEMENT_ID)?.textContent,
+    serverRenderedScript(PUBLIC_OPTIONS_ELEMENT_ID)?.textContent,
   );
   await setupFrontendModules(
     withPublicOptions(frontendModules, runtimeOptions),

@@ -111,6 +111,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["frontend-build-loader.ts", "frontend-build-loader.ts"],
   ["server-module.ts", "server-module.ts"],
   ["icon-hydration.ts", "icon-hydration.ts"],
+  ["server-rendered-script.ts", "server-rendered-script.ts"],
   ["icon-bundle.ts", "icon-bundle.ts"],
   ["globals.d.ts", "globals.d.ts"],
   ["compress-assets.mjs", "compress-assets.mjs"],

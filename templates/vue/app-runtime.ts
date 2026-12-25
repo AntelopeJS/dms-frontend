@@ -84,6 +84,7 @@ import {
   showNetworkErrors,
 } from "./network-error";
 import { loadIconBundle } from "./icon-bundle";
+import { serverRenderedScript } from "./server-rendered-script";
 import { createUiAppConfigMerger, isPlainRecord } from "./ui-app-config";
 
 export interface DmsInertiaSetupProps {
@@ -243,19 +244,19 @@ function initialLocale(
 }
 
 /**
- * What the server rendered into the element `id`, parsed by `parseText`, which
- * answers `undefined` for anything it does not recognize. The element is
- * removed once read.
+ * What the server rendered under `id`, parsed by `parseText`, which answers
+ * `undefined` for anything it does not recognize. Read from the server's own
+ * `<script type="application/json">` alone (see {@link serverRenderedScript}).
+ * The script is removed once read.
  */
 function readServerRendered<T>(
   id: string,
   parseText: (text: string) => T | undefined,
 ): T | undefined {
-  if (typeof document === "undefined") return undefined;
-  const element = document.getElementById(id);
-  if (!element?.textContent) return undefined;
-  const value = parseText(element.textContent);
-  element.remove();
+  const script = serverRenderedScript(id);
+  if (!script?.textContent) return undefined;
+  const value = parseText(script.textContent);
+  script.remove();
   return value;
 }
 
