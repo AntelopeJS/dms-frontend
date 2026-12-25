@@ -46,6 +46,8 @@ export class ManifestUnauthorizedError extends CliError {
   }
 }
 
+const JSON_TYPE = "application/json";
+
 const UNREACHABLE_REASONS = new Map([
   ["ECONNREFUSED", "Connection refused"],
   ["ECONNRESET", "Connection reset"],
@@ -141,6 +143,53 @@ export function backendEndpoint(backendUrl: string, path: string): URL {
   }
 }
 
+/** The redirects `fetch` itself follows, the first three with a `GET`. */
+const GET_REDIRECT_STATUSES = [301, 302, 303];
+const REDIRECT_STATUSES = [...GET_REDIRECT_STATUSES, 307, 308];
+const MAX_REDIRECTS = 20;
+
+/** Whether `next` is `url`'s own origin, or the same host moved to HTTPS. */
+function isSameBackend(url: URL, next: URL): boolean {
+  const secured = new URL(url);
+  if (!url.port) secured.protocol = "https:";
+  return [url.origin, secured.origin].includes(next.origin);
+}
+
+/**
+ * `fetch` with the bootstrap credential, which goes to the backend alone: a
+ * redirect to another origin is followed without it. `fetch` itself drops
+ * only the credentials it knows, such as `Authorization`.
+ */
+export async function fetchWithCredential(
+  url: URL,
+  bootstrapSecret: string | undefined,
+  init: { method?: string; body?: string; signal?: AbortSignal } = {},
+  redirectsLeft = MAX_REDIRECTS,
+): Promise<Response> {
+  const type: Record<string, string> =
+    init.body === undefined ? {} : { "content-type": JSON_TYPE };
+  if (!bootstrapSecret) return fetch(url, { ...init, headers: type });
+  const response = await fetch(url, {
+    ...init,
+    headers: { ...type, ...bootstrapHeaders(bootstrapSecret) },
+    redirect: "manual",
+  });
+  const location = response.headers.get("location");
+  if (!location || !REDIRECT_STATUSES.includes(response.status))
+    return response;
+  await response.body?.cancel();
+  if (redirectsLeft === 0) throw new Error("too many redirects");
+  const next = new URL(location, url);
+  return fetchWithCredential(
+    next,
+    isSameBackend(url, next) ? bootstrapSecret : undefined,
+    GET_REDIRECT_STATUSES.includes(response.status)
+      ? { signal: init.signal }
+      : init,
+    redirectsLeft - 1,
+  );
+}
+
 /**
  * Request an endpoint of the backend, presenting the bootstrap credential
  * when there is one. A backend that cannot be reached fails with its URL and
@@ -153,7 +202,7 @@ export async function fetchFromBackend(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: bootstrapHeaders(bootstrapSecret) });
+    response = await fetchWithCredential(url, bootstrapSecret);
   } catch (err) {
     throw new BackendUnreachableError(displayUrl(backendUrl), err);
   }
