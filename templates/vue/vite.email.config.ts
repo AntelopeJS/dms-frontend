@@ -3,12 +3,14 @@ import { basename, resolve } from "node:path";
 import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
 import { defineConfig, type LogLevel, normalizePath, type Plugin } from "vite";
+import { rejectBackendSources } from "./backend-boundary.mjs";
 import { vitePluginContext, vitePlugins } from "./frontend-build-loader.ts";
 import { frontendBuilds } from "./frontend-builds.generated.ts";
 
 interface FrontendModuleRegistryEntry {
   id: string;
   name?: string;
+  backendPackage?: string;
   root: string;
 }
 
@@ -23,6 +25,8 @@ function isRegistryEntry(value: unknown): value is FrontendModuleRegistryEntry {
     "id" in value &&
     typeof value.id === "string" &&
     (!("name" in value) || typeof value.name === "string") &&
+    (!("backendPackage" in value) ||
+      typeof value.backendPackage === "string") &&
     "root" in value &&
     typeof value.root === "string"
   );
@@ -121,6 +125,9 @@ function emailLocaleAssets(): Plugin {
 export default defineConfig({
   logLevel,
   plugins: [
+    rejectBackendSources(
+      registry.modules.flatMap((module) => module.backendPackage ?? []),
+    ),
     emailLocaleAssets(),
     vue(),
     AutoImport({

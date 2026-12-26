@@ -30,6 +30,7 @@ const PRIVATE_DIRECTORY = /(?:^|\/)app\/build(?:\/|$)/;
 interface FrontendModuleName {
   id: string;
   name?: string;
+  backendPackage?: string;
 }
 
 type VitePluginFactory = Parameters<DmsFrontendBuild["registerVitePlugins"]>[0];
@@ -310,6 +311,11 @@ function createdPlugins(
  * message naming the module, and so does an error thrown by a hook of one of
  * its plugins. As in a Vite configuration, false, null and undefined entries
  * are skipped and nested arrays are flattened.
+ *
+ * The backend boundary that a module registers for its own package is left out,
+ * so a configuration lists `rejectBackendSources`, which checks every package at
+ * once. Copies ask each other again: ten of them ask for an import that nothing
+ * resolves millions of times.
  */
 export function vitePlugins(
   modules: readonly FrontendModuleName[],
@@ -319,12 +325,19 @@ export function vitePlugins(
   const names = new Map(
     modules.map((module) => [module.id, module.name ?? module.id]),
   );
+  const covered = new Set(
+    modules.flatMap(({ backendPackage }) =>
+      backendPackage === undefined
+        ? []
+        : [`${backendPackage}:backend-boundary`],
+    ),
+  );
   return buildDeclarations.flatMap(({ id, setup }) => {
     const label = names.get(id) ?? id;
     return declared(setup).pluginFactories.flatMap((create) =>
-      createdPlugins(label, create, context).map((plugin) =>
-        attributedPlugin(label, plugin),
-      ),
+      createdPlugins(label, create, context)
+        .filter((plugin) => !covered.has(plugin.name))
+        .map((plugin) => attributedPlugin(label, plugin)),
     );
   });
 }
