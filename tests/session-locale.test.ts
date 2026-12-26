@@ -249,6 +249,10 @@ void it("takes the interface language from the session, not from a restored page
 
     props.value = page("en", 1, "account-b");
     await settle();
+    assert.equal(localeOf(app), "de");
+
+    props.value = page("en", 4, "account-b");
+    await settle();
     assert.equal(localeOf(app), "en");
 
     app.unmount();

@@ -380,14 +380,16 @@ void describe("Session hydration", () => {
     hydrate(app, "fr", { updatedAt: 2 });
     hydrate(app, "en", { updatedAt: 1 });
     assert.equal(currentLanguage(app), "fr");
+    hydrate(app, "en", { accountId: "account-b", updatedAt: 1 });
+    assert.equal(currentLanguage(app), "fr");
   });
 
-  void it("takes the session of a fresh page, or of another account", () => {
+  void it("takes the session of a fresh page, of another account too", () => {
     const { app } = application("first");
     hydrate(app, "fr", { updatedAt: 2 });
     hydrate(app, "de", { updatedAt: 3 });
     assert.equal(currentLanguage(app), "de");
-    hydrate(app, "en", { accountId: "account-b", updatedAt: 1 });
+    hydrate(app, "en", { accountId: "account-b", updatedAt: 4 });
     assert.equal(currentLanguage(app), "en");
   });
 

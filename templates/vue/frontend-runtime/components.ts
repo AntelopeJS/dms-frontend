@@ -266,10 +266,11 @@ export function getDmsLayoutProps(props: DmsPageProps) {
 }
 
 /**
- * Whether a page carries an older session of the same account than the one
- * the app holds: Inertia restores a page from history, or serves it from the
- * prefetch cache, with the props it was fetched with, and those must not undo
- * a later `useDmsUserSession().fetch()`.
+ * Whether a page carries an older session than the one the app holds, of
+ * this account or another: Inertia restores a page from history, or serves it
+ * from the prefetch cache, with the props it was fetched with, and those must
+ * not undo a later `useDmsUserSession().fetch()`, a password change that
+ * opens a new account entry included.
  */
 function isStaleSession(
   incoming: DmsSession | undefined,
@@ -278,7 +279,6 @@ function isStaleSession(
   return (
     !!incoming &&
     !!current &&
-    incoming.accountId === current.accountId &&
     (incoming.updatedAt ?? 0) < (current.updatedAt ?? 0)
   );
 }
