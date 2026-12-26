@@ -33,6 +33,17 @@ function withoutValue(line) {
   return (line ?? "").replace(/^([^=]+)=[^;]*/, "$1=VALUE");
 }
 
+/**
+ * What a cookie value says to whoever holds it: its own text, and the text of its base64url from each of the four
+ * offsets a run of base64 can start at.
+ *
+ * @param {string} value A cookie value
+ * @returns {string[]} The texts
+ */
+function readings(value) {
+  return [value, ...[0, 1, 2, 3].map((start) => Buffer.from(value.slice(start), "base64url").toString("latin1"))];
+}
+
 export const journeys = [
   {
     id: "sessions-cookie",
@@ -53,13 +64,14 @@ export const journeys = [
       const indexLine = (/** @type {{ cookies: string[] }} */ entry) => lineOf(entry.cookies, `dms_account_index_${scope}=`);
       const accountLine = (/** @type {{ cookies: string[] }} */ entry) => entry.cookies.find((line) => new RegExp(`^dms_account_[0-9a-f]{32}_${scope}=`).test(line));
       const tokenWords = /access_token|refresh_token|accessToken|refreshToken|"token"/;
+      const jwt = /eyJ[\w-]+\.eyJ[\w-]+\./;
       observe(ctx, "POST /auth/login sets the session as sealed cookies", { kept: kept.cookies.map(withoutValue), session: session.cookies.map(withoutValue), keys: keysOf(kept.body) }, [
         ctx.equal("keep_login: the session cookie is named dms_session_<12 hex of the backend URL's hash> and lasts 30 days", withoutValue(sessionLine(kept)), `dms_session_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MONTH}; Secure`),
         ctx.equal("keep_login: the account cookies last as long", [withoutValue(indexLine(kept)), withoutValue(accountLine(kept)).replace(/dms_account_[0-9a-f]{32}/, "dms_account_ID")], [`dms_account_index_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MONTH}; Secure`, `dms_account_ID_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MONTH}; Secure`]),
         ctx.equal("without keep_login the cookie ends with the browser: no Max-Age", withoutValue(sessionLine(session)), `dms_session_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Secure`),
         ctx.equal("without keep_login the account cookies end with the browser too", [withoutValue(indexLine(session)), withoutValue(accountLine(session)).replace(/dms_account_[0-9a-f]{32}/, "dms_account_ID")], [`dms_account_index_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Secure`, `dms_account_ID_${scope}=VALUE; Path=/; HttpOnly; SameSite=Lax; Secure`]),
         ctx.equal("the answer holds the user and the account, no token", [keysOf(kept.body).sort(), tokenWords.test(kept.answer.text)], [["account", "user"], false]),
-        ctx.equal("the cookie value does not contain the session's data", tokenWords.test(Buffer.from(/^[^=]+=([^;]*)/.exec(sessionLine(kept))[1], "base64url").toString("latin1")) || /eyJ/.test(sessionLine(kept)), false),
+        ctx.equal("the cookie value does not contain the session's data", readings(/^[^=]+=([^;]*)/.exec(sessionLine(kept))[1]).some((text) => tokenWords.test(text) || jwt.test(text)), false),
       ]);
 
       const cookie = cookieHeader(kept.cookies);

@@ -1,4 +1,4 @@
-import { keysOf, listAt, parseJson, rowAt } from "./json.mjs";
+import { keysOf, listAt, parseJson, rowAt, textAt } from "./json.mjs";
 import { signIn } from "./signin.mjs";
 import { get, header, payloadText, visibleText } from "./web.mjs";
 import { PRIVATE, HTML, CLICKS, CLICK_WAIT_MS, HYDRATION_WAIT_MS, signedIn } from "./rendering-protocol.mjs";
@@ -13,7 +13,6 @@ export const journeys = [
     id: "the-data-a-page-read-is-drawn-by-the-server-and-handed-over",
     title: "the server waits for a page's data, draws it, carries it in the payload, and the browser does not read it again",
     entryPoint: "GET /table-view/table-view-users, then the same page in the browser",
-    knownFailures: { "requests for the users' data": "the dms table view at 1313dd7 reads /api/user/list again once it hydrates, although the server handed the list over in the payload" },
     async run(/** @type {Ctx} */ ctx) {
       const { tab, cookie } = await signedIn(ctx);
       const answer = await get(ctx, "/table-view/table-view-users", { cookie, headers: HTML });
@@ -91,13 +90,13 @@ export const journeys = [
   {
     id: "the-payload-is-escaped-so-data-cannot-close-its-script",
     title: "a stored value holding a closing script tag reaches the page only with its slashes and angle brackets escaped",
-    entryPoint: "POST /api/user/new, then GET /table-view/table-view-users",
+    entryPoint: "POST /api/user/new, then GET /table-view/table-view-users/table/<id>/edit",
     async run(/** @type {Ctx} */ ctx) {
       const { cookie } = await signedIn(ctx);
       const name = "a</script><b>x/y";
       const created = await ctx.api("create a user whose name closes a script tag", { method: "POST", path: "/api/user/new", body: { name, email: ctx.email("payload") } });
       await ctx.verify("the user is stored", [ctx.equal("status", created.status, 200)]);
-      const answer = await get(ctx, "/table-view/table-view-users", { cookie, headers: HTML });
+      const answer = await get(ctx, `/table-view/table-view-users/table/${textAt(created, "body", "_id")}/edit`, { cookie, headers: HTML });
       const payload = payloadText(answer.text) ?? "";
       await ctx.verify("the payload holds the name with the slash as \\/ and the bracket escaped", [
         ctx.holds("the escaped name is in the payload", payload.includes("a\\u003C\\/script>\\u003Cb>x\\/y"), payload.slice(0, 120)),
