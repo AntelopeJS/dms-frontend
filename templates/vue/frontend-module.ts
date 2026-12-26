@@ -106,10 +106,9 @@ export {
   defineDmsMiddleware,
   defineDmsPageMeta,
 } from "./frontend-runtime/payload";
+export { useHead, useSeoMeta } from "@unhead/vue";
 export {
   abortDmsNavigation,
-  useHead,
-  useSeoMeta,
   useI18n,
   DmsLink,
   provideDmsKbdPlatform,

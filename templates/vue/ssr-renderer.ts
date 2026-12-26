@@ -10,7 +10,6 @@ import {
   SSR_ASYNC_COMPONENTS_ID,
   configureDmsApp,
   resolveDmsInertiaPage,
-  trackDmsAsyncComponents,
 } from "./app-runtime";
 import {
   type DmsErrorData,
@@ -27,6 +26,7 @@ import {
   serializeDmsPayload,
   setDmsServerRuntimeResolver,
   setupFrontendModules,
+  trackDmsAsyncComponents,
   trackDmsServerScopes,
   withPublicOptions,
 } from "./frontend-module";
