@@ -99,10 +99,10 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.26.0",
+    "@antelopejs/core": "~1.27.0",
     "@antelopejs/dms": "~0.32.1",
     "@antelopejs/interface-dms": "~0.22.0",
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/tooling-configs": "~0.13.0",
     "@iconify/utils": "^3.1.0",
     "@iconify/vue": "^5.0.1",
     "@inertiajs/vue3": "^3.7.1",
@@ -125,8 +125,8 @@
     "mongodb-memory-server": "^11.3.0",
     "nuxt-ui-auto-imports": "npm:@nuxt/ui@4.13.1",
     "ofetch": "^1.5.1",
-    "oxfmt": "^0.81.0",
-    "oxlint": "1.96.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "^7.0.2001",
     "pixelmatch": "^8.0.0",
     "playwright-core": "~1.65.1",
@@ -144,7 +144,7 @@
     "vue-tsc": "3.3.14"
   },
   "peerDependencies": {
-    "@antelopejs/core": "~1.26.0"
+    "@antelopejs/core": "~1.27.0"
   },
   "optionalDependencies": {
     "@oxc-parser/binding-darwin-arm64": "^0.160.0",

@@ -52,7 +52,6 @@ import {
   resolveDmsAsyncComponents,
   resolveDmsComponent,
   restoreDmsPayload,
-  trackDmsAsyncComponents,
   updateDmsAppConfig,
   useDmsAppConfig,
   useDmsState,
@@ -605,5 +604,3 @@ export async function configureDmsApp(
     runtime,
   };
 }
-
-export { trackDmsAsyncComponents };

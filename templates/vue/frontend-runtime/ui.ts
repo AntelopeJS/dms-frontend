@@ -1,9 +1,5 @@
 import { Link as InertiaLink } from "@inertiajs/vue3";
 import {
-  useHead as useUnhead,
-  useSeoMeta as useUnheadSeoMeta,
-} from "@unhead/vue";
-import {
   type App,
   type Component,
   type ComponentInternalInstance,
@@ -67,8 +63,6 @@ export function failPage(runtime: DmsFrontendRuntime, cause: unknown): void {
 export function abortDmsNavigation(): false {
   return false;
 }
-export const useHead = useUnhead;
-export const useSeoMeta = useUnheadSeoMeta;
 export function useI18n(): DmsI18n {
   // SAFETY: vue-i18n's composer exposes the translation functions DmsI18n names, and the layer's i18n setup installs it.
   return useVueI18n() as DmsI18n;

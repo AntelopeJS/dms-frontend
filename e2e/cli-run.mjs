@@ -7,7 +7,7 @@
  */
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdirSync, openSync, closeSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isText } from "./json.mjs";
 
@@ -341,5 +341,3 @@ export function readText(file) {
 export function openLog(file) {
   return openSync(file, "w");
 }
-
-export { closeSync };
