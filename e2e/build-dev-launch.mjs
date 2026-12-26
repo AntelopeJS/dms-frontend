@@ -65,7 +65,7 @@ export const journeys = [
       const cwd = scratch(ctx, "cwd");
       const home = scratch(ctx, "home");
       const nowhere = await runCli(ctx, ["dev"], { cwd, home });
-      const page = exampleOutput(docsPage(ctx, "3.cli/2.dev.md"), "ajs dms dev");
+      const page = exampleOutput(docsPage(ctx, "2.cli.md"), "ajs dms dev");
       const secrets = {
         short: await runCli(ctx, ["dev", "-b", "http://127.0.0.1:9"], { cwd, home, env: { DMS_SESSION_SECRET: "short" } }),
         empty: await runCli(ctx, ["dev", "-b", "http://127.0.0.1:9"], { cwd, home, env: { DMS_SESSION_SECRET: "" } }),

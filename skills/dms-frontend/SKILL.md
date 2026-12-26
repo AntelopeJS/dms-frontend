@@ -42,11 +42,13 @@ tags: [frontend, cli, renderer, vue, inertia, ssr, deployment, dms-module]
 | Task | Page |
 | --- | --- |
 | Where to read the renderer releases a DMS release runs on | `/docs/frontend/introduction#compatibility` |
-| One command in depth | `/docs/frontend/cli/<command>` |
+| One command in depth | `/docs/frontend/cli#<command>`. `verify-source` and `prepare-types` are at `/docs/frontend/test-a-module` |
 | Variables and secrets | `/docs/frontend/configuration` |
-| Module files and SDK | `/docs/frontend/frontend-modules/anatomy`, then `server-routes`, `sessions-and-sign-in`, `route-rules`, `emails` |
-| SSR, navigation, data, icons | `/docs/frontend/rendering/model`, `navigation`, `data-loading`, `icons` |
-| Production, proxy, security | `/docs/frontend/deployment/production`, `routing-and-proxy`, `public-endpoints`, `security` |
-| An error message | `/docs/frontend/troubleshooting` |
+| Module files and SDK | `/docs/frontend/frontend-modules`, `server-routes`, `sessions-and-sign-in` |
+| E-mail templates | `/docs/backend-services/emails` |
+| SSR, navigation, icons, data | `/docs/frontend/rendering`, `data-loading` |
+| Proxy, public endpoints, security | `/docs/frontend/routing-and-proxy`, `security` |
+| Production | `/docs/shipping/deployment` |
+| An error message | `/docs/shipping/troubleshooting` |
 
-The same pages ship in this package's repository under `docs/`.
+The `/docs/frontend` pages are in this package's repository, under `docs/`.

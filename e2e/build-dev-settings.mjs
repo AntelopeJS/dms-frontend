@@ -160,16 +160,16 @@ export const journeys = [
   },
   {
     id: "dev-secret-precedence",
-    title: "the e-mail render secret the manifest publishes for a module of the project wins over DMS_HTML_RENDER_SECRET, as the configuration page says and the dev page does not contradict (AntelopeJS/dms-frontend#282)",
+    title: "the e-mail render secret the manifest publishes for a module of the project wins over DMS_HTML_RENDER_SECRET, as the configuration page says and the CLI page does not contradict (AntelopeJS/dms-frontend#282)",
     entryPoint: "ajs dms dev -b <backend> with DMS_HTML_RENDER_SECRET set and a manifest that publishes htmlRender.serviceSecret for the playground's @antelopejs/dms-frontend-vue",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
       const home = scratch(ctx, "home");
-      const configuration = docsPage(ctx, "4.configuration.md");
-      const devPage = docsPage(ctx, "3.cli/2.dev.md");
-      observe(ctx, "docs", { configuration: configuration.includes("The manifest value wins over a variable you set"), devPage: devPage.includes("wins over the manifest") }, [
-        ctx.holds("the configuration page says the manifest value wins", configuration.includes("The manifest value wins over a variable you set"), "4.configuration.md"),
-        ctx.holds("the dev page does not say a variable wins over the manifest", !devPage.includes("wins over the manifest"), "3.cli/2.dev.md"),
+      const configuration = docsPage(ctx, "3.configuration.md");
+      const cliPage = docsPage(ctx, "2.cli.md");
+      observe(ctx, "docs", { configuration: configuration.includes("The manifest value wins over a variable you set"), cliPage: cliPage.includes("wins over the manifest") }, [
+        ctx.holds("the configuration page says the manifest value wins", configuration.includes("The manifest value wins over a variable you set"), "3.configuration.md"),
+        ctx.holds("the CLI page does not say a variable wins over the manifest", !cliPage.includes("wins over the manifest"), "2.cli.md"),
       ]);
       const module = writeModule(join(scratch(ctx, "module"), "mod"), { name: "@antelopejs/dms-frontend-vue", privateOptions: undefined });
       const published = { ...module, privateOptions: { htmlRender: { serviceSecret: "manifest-render-secret-0123456789" } } };

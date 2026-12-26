@@ -353,6 +353,7 @@ export type DmsI18n = Composer & {
 };
 export type DmsPluginSetup = (context: DmsAppContext) => void | Promise<void>;
 export interface DmsMiddlewareRegistrationOptions {
+  /** Runs on every navigation, not only on the pages whose meta names it. */
   global?: boolean;
   /**
    * Runs at the same time as the parallel middlewares next to it, for one
@@ -363,6 +364,7 @@ export interface DmsMiddlewareRegistrationOptions {
   parallel?: boolean;
 }
 export interface DmsPluginRegistrationOptions {
+  /** Runs the plugin in the browser only, not in a server render. */
   clientOnly?: boolean;
   /**
    * When the plugin runs, as Nuxt's `enforce`: every module's `"pre"`

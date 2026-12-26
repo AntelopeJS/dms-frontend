@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { ENVIRONMENT_VARIABLES } from "../src/help";
 
-const PAGE = resolve(__dirname, "..", "docs", "4.configuration.md");
+const PAGE = resolve(__dirname, "..", "docs", "3.configuration.md");
 const START_MARKER = "<!-- env-reference:start -->";
 const END_MARKER = "<!-- env-reference:end -->";
 const CHECK_FLAG = "--check";

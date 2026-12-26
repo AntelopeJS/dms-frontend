@@ -127,7 +127,7 @@ export const journeys = [
         ctx.equal("nine blocks", blocks.filter((block) => block.includes("BACKEND")).length, 9),
       ]);
 
-      const page = docsPage(ctx, "3.cli/6.workspaces.md");
+      const page = docsPage(ctx, "2.cli.md");
       observe(ctx, "docs", { example: exampleOutput(page, "ajs dms workspaces") }, [
         sameText(ctx, "the page's terminal example uses these labels", (exampleOutput(page, "ajs dms workspaces") ?? "").split("\n").filter((line) => /^[A-Z ]+ {2,}/.test(line)).slice(0, 5).map((line) => line.split(/ {2,}/)[0]).join(","), "ID,BACKEND,KEY,SIZE,LAST USED"),
       ]);
@@ -194,7 +194,7 @@ export const journeys = [
       const refused = await runCli(ctx, ["clean", "--all"], { home });
       const refusedCi = await runCli(ctx, ["clean", "--all"], { home, env: { CI: "1" }, input: "y\n" });
       const refusedShort = await runCli(ctx, ["clean", "-a"], { home });
-      const page = exampleOutput(docsPage(ctx, "3.cli/7.clean.md"), "ajs dms clean --all < /dev/null");
+      const page = exampleOutput(docsPage(ctx, "2.cli.md"), "ajs dms clean --all < /dev/null");
       observe(ctx, "without a terminal", { refused, refusedCi, refusedShort }, [
         ctx.equal("exit 2, nothing removed", [refused.code, present()], [2, [true, true, true]]),
         sameText(ctx, "the page's text", refused.stderr.trimEnd(), page ?? "<no block>"),

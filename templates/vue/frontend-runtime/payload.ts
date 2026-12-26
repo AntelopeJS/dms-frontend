@@ -133,6 +133,10 @@ export function restoreDmsPayload(
     runtime.sharedState.set(key, ref(value));
 }
 
+/**
+ * State shared by every component that uses `key`, for the life of the
+ * application or of one server render. `init` gives the first value.
+ */
 export function useDmsState<T>(
   key: string,
   init?: () => T,
@@ -145,6 +149,10 @@ export function useDmsState<T>(
   // SAFETY: The shared state holds a ref under this key that useDmsState created with the T its caller passed for that key.
   return runtime.sharedState.get(key) as Ref<T>;
 }
+/**
+ * The runtime config. `public` holds the public options of every module,
+ * merged: for one key, the module of highest priority wins.
+ */
 export function useDmsRuntimeConfig(): DmsRuntimeConfig {
   return runtimeConfig.value;
 }
@@ -157,6 +165,7 @@ export function useDmsAppConfig(): DmsAppConfig {
   // SAFETY: The app config is the merge of the layers' configs, and each layer fills DmsAppConfig, which modules augment with their keys.
   return appConfig.value as DmsAppConfig;
 }
+/** Types the default export of a layer's `app/app.config.ts`. */
 export function defineDmsAppConfig<T extends Record<string, unknown>>(
   config: T,
 ): T {
