@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  '@antelopejs/dms@0.32>@antelopejs/core': ~1.27.0
-
 patchedDependencies:
   '@nuxt/ui@4.13.1':
     hash: edd8cdfea4e69cbfc00ac9c2d75a182f54672188858b917ff44bb3fa1052a5fd
@@ -42,11 +39,11 @@ importers:
         specifier: ~1.27.0
         version: 1.27.0(mocha@12.0.3)
       '@antelopejs/dms':
-        specifier: ~0.32.1
-        version: 0.32.1(@antelopejs/core@1.27.0(mocha@12.0.3))(@playwright/test@1.65.2)(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
+        specifier: ~0.33.0
+        version: 0.33.0(@antelopejs/core@1.27.0(mocha@12.0.3))(@playwright/test@1.65.2)(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
       '@antelopejs/interface-dms':
-        specifier: ~0.22.0
-        version: 0.22.0(8a4ac5f90dc528eb86ec92dc4938cec1)
+        specifier: ~0.23.0
+        version: 0.23.0(8a4ac5f90dc528eb86ec92dc4938cec1)
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
         version: 0.13.0(@nuxt/eslint-config@1.15.2(@typescript-eslint/utils@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.47)(eslint-import-resolver-node@0.3.9)(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(knip@6.51.0(@clack/prompts@1.9.0))(mongodb-memory-server@11.4.0(bare-buffer@3.7.4)(socks@2.8.7))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))(pixelmatch@8.0.0)(playwright-core@1.65.2)(sharp@0.35.6(@types/node@24.19.4))
@@ -203,12 +200,13 @@ packages:
       mocha:
         optional: true
 
-  '@antelopejs/dms-design@0.1.0':
-    resolution: {integrity: sha512-TRNbVt1n0+N+IC+2suECApiyJl/LwBnev6TAnueEEoVcAUzC0mzO6SWguHIah1rgVMFGDWRcwcghiaQZUnMGTw==}
+  '@antelopejs/dms-design@0.1.1':
+    resolution: {integrity: sha512-4vkdCfU9lvzN8reNBhMVVK+tnxk2x7f7J/IxPuvKrHGuFUTzPTGt72y3K0Zw4t58ycvboA7vISTjrYBzDFTtuw==}
     engines: {node: '>=24'}
 
-  '@antelopejs/dms-eslint-plugin@0.0.6':
-    resolution: {integrity: sha512-HYeSv/1+4vid7p9Y/3rHOj66YjHEf0GHZMF1c7xnhQqaPwEH3dF2CmCWGpuUUj/UBuobsGAntUlx31KKy1hX9g==}
+  '@antelopejs/dms-eslint-plugin@0.0.7':
+    resolution: {integrity: sha512-V1WBYz5finbRaOhsqa/ki6QjNW1qFxF5bDAU+fcp9q+pIs2biXQzi2NL21DT1JDxazT6/cZeAAZOkL+RANo/3Q==}
+    engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
       eslint: ^9.24.0 || ^10.0.0
@@ -216,8 +214,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms@0.32.1':
-    resolution: {integrity: sha512-nUV8LudCAVkUzPhAL4/wtNfkP/UckyixkSYxj+U1wzg66TDBV/3+bXGJQvvQxQ0W/i8ZMD1XYk/ecdulJtmnxA==}
+  '@antelopejs/dms@0.33.0':
+    resolution: {integrity: sha512-ZU2Ehm8t5y678UFZML3jarvBie822r0BbOCr7HDlB/xKe6bIOicVra74Sil/GCmzdd21yPNHcV/C5Wxjhz4YhQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/core': ~1.27.0
@@ -277,13 +275,14 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/interface-dms-builder@0.8.3':
-    resolution: {integrity: sha512-mkE4ArRpq1gBab8HxJu4hU71kdn0sUvVs3rLCT6H4LE1NiCu7HhzsTCWE6r6lM6lykm+nBcLkh505+9IcVe0OQ==}
+  '@antelopejs/interface-dms-builder@0.9.0':
+    resolution: {integrity: sha512-FdVAMcZFX2cu0asAVOUpXbhNXrAV0PmHPiGoHWl7mVGH6ySdRl8uzge920IM++DSCXcElqceKfAW2ekqgOdsZA==}
+    engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.2
 
-  '@antelopejs/interface-dms@0.22.0':
-    resolution: {integrity: sha512-PdpudRnw8om0NFgniIBTgdzic0j2pZ+QdLeZm4VX5qTUXktGegyGq3wv9GtqOBohNzLXGra/Pq2AQzhiJInj0g==}
+  '@antelopejs/interface-dms@0.23.0':
+    resolution: {integrity: sha512-0Lq9sVOlCfRjqGXebSQkCJaUt0t6vCiUjK5hLSctFlF/GraXcN0svho8JsUbXdTXD4uKFxGuSaQG5hYYR9He9g==}
     engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-api': ~0.4.0
@@ -5949,28 +5948,28 @@ snapshots:
     optionalDependencies:
       mocha: 12.0.3
 
-  '@antelopejs/dms-design@0.1.0':
+  '@antelopejs/dms-design@0.1.1':
     dependencies:
       postcss: 8.5.35
       zod: 4.6.7
 
-  '@antelopejs/dms-eslint-plugin@0.0.6(eslint@10.17.0(jiti@2.7.0))':
+  '@antelopejs/dms-eslint-plugin@0.0.7(eslint@10.17.0(jiti@2.7.0))':
     optionalDependencies:
       eslint: 10.17.0(jiti@2.7.0)
 
-  '@antelopejs/dms@0.32.1(@antelopejs/core@1.27.0(mocha@12.0.3))(@playwright/test@1.65.2)(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)':
+  '@antelopejs/dms@0.33.0(@antelopejs/core@1.27.0(mocha@12.0.3))(@playwright/test@1.65.2)(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
-      '@antelopejs/dms-design': 0.1.0
-      '@antelopejs/dms-eslint-plugin': 0.0.6(eslint@10.17.0(jiti@2.7.0))
+      '@antelopejs/dms-design': 0.1.1
+      '@antelopejs/dms-eslint-plugin': 0.0.7(eslint@10.17.0(jiti@2.7.0))
       '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-api-util': 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-core': 0.5.6
       '@antelopejs/interface-data-api': 0.9.2(@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-database-decorators@0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.6)))(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.6))
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-database-decorators': 0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.6))
-      '@antelopejs/interface-dms': 0.22.0(8a4ac5f90dc528eb86ec92dc4938cec1)
-      '@antelopejs/interface-dms-builder': 0.8.3(@antelopejs/interface-core@0.5.6)
+      '@antelopejs/interface-dms': 0.23.0(8a4ac5f90dc528eb86ec92dc4938cec1)
+      '@antelopejs/interface-dms-builder': 0.9.0(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-email': 0.2.3(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-event-store': 0.1.0(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-file-storage': 0.1.11(@antelopejs/interface-core@0.5.6)
@@ -6053,11 +6052,11 @@ snapshots:
       '@antelopejs/interface-core': 0.5.6
     optional: true
 
-  '@antelopejs/interface-dms-builder@0.8.3(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-dms-builder@0.9.0(@antelopejs/interface-core@0.5.6)':
     dependencies:
       '@antelopejs/interface-core': 0.5.6
 
-  '@antelopejs/interface-dms@0.22.0(8a4ac5f90dc528eb86ec92dc4938cec1)':
+  '@antelopejs/interface-dms@0.23.0(8a4ac5f90dc528eb86ec92dc4938cec1)':
     dependencies:
       '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-api-util': 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
