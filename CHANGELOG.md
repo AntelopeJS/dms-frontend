@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.15.0
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.14.0...v0.15.0)
+
+### 🩹 Fixes
+
+- **build:** Fail fast on an unresolved import in the e-mail bundle ([#508](https://github.com/AntelopeJS/dms-frontend/pull/508))
+- **verify-source:** Give vue-tsc a 4 GB heap and say when a step runs out of memory ([#511](https://github.com/AntelopeJS/dms-frontend/pull/511))
+- **session:** Keep the newer session when a page of another account is restored ([#514](https://github.com/AntelopeJS/dms-frontend/pull/514))
+- Tighten the frontend server's headers, caching and file handling, and what the CLI reads ([#516](https://github.com/AntelopeJS/dms-frontend/pull/516))
+- **deps:** Move core to ~1.27.0 and tooling-configs to ~0.13.0 ([#517](https://github.com/AntelopeJS/dms-frontend/pull/517))
+
+### 📖 Documentation
+
+- Rewrite the frontend server section from 32 pages to 11 ([#509](https://github.com/AntelopeJS/dms-frontend/pull/509))
+
+### ✅ Tests
+
+- **e2e:** Pass the full browser suite on dms 0.32.1 ([#515](https://github.com/AntelopeJS/dms-frontend/pull/515))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.14.0
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.13.5...v0.14.0)
