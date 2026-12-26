@@ -1,5 +1,12 @@
 import * as assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chownSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -162,4 +169,40 @@ void describe("discoverBackend", () => {
       "http://192.168.1.10:5010",
     );
   });
+});
+
+void describe("the user behind a registry", () => {
+  void it(
+    "refuses a registry another user wrote",
+    {
+      skip: process.platform === "win32",
+    },
+    (context) => {
+      const { root, nested } = makeProject(validRegistry);
+      const { uid } = statSync(root);
+      const owner = uid === 0 ? 12345 : uid;
+      if (uid === 0)
+        chownSync(join(root, ".antelope", "dev.json"), owner, owner);
+      const { geteuid } = process;
+      context.after(() => (process.geteuid = geteuid));
+      process.geteuid = () => owner + 1;
+      assert.deepEqual(discoverBackend(nested, { isPidAlive: alive }), {
+        status: "untrusted",
+        projectDir: root,
+        owner,
+      });
+    },
+  );
+
+  void it(
+    "ignores a registry whose pid now names another user's process",
+    {
+      skip: process.platform === "win32" || process.geteuid?.() === 0,
+    },
+    () => {
+      const initPid = 1;
+      const { nested } = makeProject({ ...validRegistry, pid: initPid });
+      assert.equal(discoverBackend(nested).status, "stale");
+    },
+  );
 });

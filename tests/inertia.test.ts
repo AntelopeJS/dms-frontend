@@ -29,7 +29,21 @@ function registerPageTests(): void {
     assert.match(html, /^<script data-page="app" type="application\/json">/);
     assert.match(html, /<div id="app"><\/div>$/);
     assert.doesNotMatch(html, /<\/script><script>alert/);
-    assert.match(html, /<\\\/script>/);
+    assert.match(html, /\\u003c\\\/script>/);
+  });
+
+  void it("ends the page script where it closes, whatever a value holds", async () => {
+    const value = "<!--<script>";
+    const { inertiaAppHtml } = await server;
+    const html = inertiaAppHtml({
+      component: "DmsDynamicPage",
+      props: { value },
+      url: "/articles",
+      version: "test",
+    });
+    assert.doesNotMatch(html, /<!--/);
+    const json = />(.*)<\/script>/.exec(html)?.[1] ?? "";
+    assert.partialDeepStrictEqual(JSON.parse(json), { props: { value } });
   });
 
   void it("sets Inertia response and cache variation headers", async () => {

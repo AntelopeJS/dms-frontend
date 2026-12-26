@@ -85,11 +85,10 @@ function requestHost(request) {
  * the client a request comes from: its address, to limit each client, and
  * the scheme and host it asked, to check an Origin against.
  *
- * Behind the platform, `X-Forwarded-For` is the address it wrote. Otherwise
- * the client's own `X-Forwarded-For` is extended only when a trusted reverse
- * proxy wrote it (`DMS_TRUSTED_PROXY_HOPS` above `0`): otherwise any caller
- * could have, and the socket's address replaces it. The scheme and the host
- * are read the same way as the CSRF origin check reads them.
+ * `X-Forwarded-For` is the one address `clientIp` resolves, as on a module
+ * route's `event.backend()`: this server is then one hop for the backend,
+ * however many proxies stand in front. The scheme and the host are read the
+ * same way as the CSRF origin check reads them.
  *
  * @param {ForwardedRequest} request
  * @returns {Record<string, string>}
@@ -97,30 +96,13 @@ function requestHost(request) {
 export function forwardedHeaders(request) {
   /** @type {Record<string, string>} */
   const headers = {
-    "x-forwarded-for": forwardedFor(request),
+    "x-forwarded-for": clientIp(request),
     "x-forwarded-proto": requestScheme(request),
     ...clientIpHeader(request),
   };
   const host = requestHost(request);
   if (host) headers["x-forwarded-host"] = host;
   return headers;
-}
-
-/**
- * @param {ForwardedRequest} request
- * @returns {string}
- */
-function forwardedFor(request) {
-  const platformIp = platformClientIp(request);
-  if (platformIp) return platformIp;
-  const socketIp = request.socket?.remoteAddress || "unknown";
-  const incoming = trustedHops()
-    ? String(request.headers["x-forwarded-for"] ?? "")
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean)
-    : [];
-  return [...incoming, socketIp].join(", ");
 }
 
 /**
@@ -172,25 +154,21 @@ export function clientIp(request) {
   return chain[Math.max(0, chain.length - hops - 1)] ?? socketIp;
 }
 
-const DEFAULT_COUNTRY_HEADER = "CF-IPCountry";
-
 /**
  * The client's country header, as the backend request headers to add.
  *
- * The header is the one `DMS_COUNTRY_HEADER` names (`CF-IPCountry` by
- * default, empty to relay none), the name the DMS reads from
- * `auth.signInCountry.header`. Like `X-Forwarded-For`, it is only believed
- * from a trusted reverse proxy (the platform's client IP header, or
- * `DMS_TRUSTED_PROXY_HOPS` above `0`): otherwise any caller could have set
- * it, so nothing is relayed.
+ * The header is the one `DMS_COUNTRY_HEADER` names, the name the DMS reads
+ * from `auth.signInCountry.header`. Nothing is relayed while it is unset: a
+ * trusted proxy that does not set a country header passes on the caller's
+ * own. Like `X-Forwarded-For`, it is only believed from a trusted reverse
+ * proxy (the platform's client IP header, or `DMS_TRUSTED_PROXY_HOPS` above
+ * `0`).
  *
  * @param {ForwardedRequest} request
  * @returns {Record<string, string>}
  */
 export function clientCountryHeader(request) {
-  const name = headerName(
-    process.env.DMS_COUNTRY_HEADER ?? DEFAULT_COUNTRY_HEADER,
-  );
+  const name = headerName(process.env.DMS_COUNTRY_HEADER);
   if (!name || !isProxyTrusted(request)) return {};
   const value = request.headers?.[name];
   return isString(value) && value.trim() ? { [name]: value.trim() } : {};

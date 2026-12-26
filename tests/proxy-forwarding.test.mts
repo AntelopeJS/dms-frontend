@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
-import { responseOf } from "./helpers/http-doubles";
+import { requestOf, responseOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 
 async function listen(server: Server): Promise<number> {
@@ -96,6 +96,33 @@ function registerClientTests(
     assert.equal(received()["x-client-ip"], "127.0.0.1");
     assert.equal(received()["x-forwarded-proto"], "http");
     assert.equal(received()["x-forwarded-host"], new URL(frontendUrl()).host);
+  });
+
+  void it("sends the client a trusted reverse proxy saw, the same as a module route sends", async () => {
+    process.env.DMS_TRUSTED_PROXY_HOPS = "1";
+    const response = await fetch(`${frontendUrl()}/api/items`, {
+      headers: {
+        "x-forwarded-for": "203.0.113.66, 198.51.100.7",
+        "x-forwarded-proto": "https",
+        "x-forwarded-host": "app.example.test",
+      },
+    });
+    assert.equal(response.status, 200);
+    await response.arrayBuffer();
+    assert.equal(received()["x-forwarded-for"], "198.51.100.7");
+    assert.equal(received()["x-forwarded-proto"], "https");
+    assert.equal(received()["x-forwarded-host"], "app.example.test");
+
+    const { backend: moduleRouteCall } =
+      await import("../templates/vue/server/auth/backend.mjs");
+    await moduleRouteCall(
+      "/api/items",
+      requestOf({
+        headers: { "x-forwarded-for": "203.0.113.66, 198.51.100.7" },
+        remoteAddress: "127.0.0.1",
+      }),
+    );
+    assert.equal(received()["x-forwarded-for"], "198.51.100.7");
   });
 
   void it("ignores a client IP header no platform is configured to write", async () => {
@@ -212,22 +239,6 @@ void describe("the proxy forwards who is asking", () => {
     await response.arrayBuffer();
     assert.equal(received["content-length"], String(Buffer.byteLength(body)));
     assert.equal(received["transfer-encoding"], undefined);
-  });
-
-  void it("appends the client to the chain a trusted reverse proxy sent", async () => {
-    process.env.DMS_TRUSTED_PROXY_HOPS = "1";
-    const response = await fetch(`${frontendUrl}/api/items`, {
-      headers: {
-        "x-forwarded-for": "198.51.100.7",
-        "x-forwarded-proto": "https",
-        "x-forwarded-host": "app.example.test",
-      },
-    });
-    assert.equal(response.status, 200);
-    await response.arrayBuffer();
-    assert.equal(received["x-forwarded-for"], "198.51.100.7, 127.0.0.1");
-    assert.equal(received["x-forwarded-proto"], "https");
-    assert.equal(received["x-forwarded-host"], "app.example.test");
   });
 
   registerClientTests(

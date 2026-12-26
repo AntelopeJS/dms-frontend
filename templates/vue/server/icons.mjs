@@ -95,8 +95,10 @@ async function loadCollection(root, prefix) {
 }
 
 /**
- * Parsed once per collection: a collection file is several megabytes, and
- * one page asks for icons of the same few collections many times.
+ * Parsed once per installed collection: a collection file is several
+ * megabytes, and one page asks for icons of the same few collections many
+ * times. A name no collection is installed under is looked up on each call,
+ * so what is kept grows with the installation, never with the requests.
  *
  * @param {string} root
  * @param {string} prefix
@@ -107,8 +109,9 @@ function collection(root, prefix) {
   const cached = collections.get(key);
   if (cached) return cached;
   const loading = loadCollection(root, prefix);
-  loading.catch(() => collections.delete(key));
   collections.set(key, loading);
+  const forget = () => collections.delete(key);
+  loading.then((found) => found || forget(), forget);
   return loading;
 }
 

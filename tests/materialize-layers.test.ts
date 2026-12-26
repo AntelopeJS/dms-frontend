@@ -65,6 +65,30 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     });
   }
 
+  void it("copies the layer without the files that hold its developer's secrets", () => {
+    const root = temporaryDirectory("materialize-secrets-");
+    const path = join(root, "module");
+    writePackage(path, { name: "@fixture/module" });
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+    const secret = [".env", ".env.local", ".env.production", ".npmrc"];
+    const copied = [".env.example", "environment.ts", "npmrc.md"];
+    mkdirSync(join(path, "nested"));
+    for (const name of [...secret, ...copied])
+      for (const directory of [path, join(path, "nested")])
+        writeFileSync(join(directory, name), "TOKEN=1\n");
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+
+    materializeLayers(workspace, [layer]);
+
+    const copy = getLayerWorkspacePath(workspace, layer);
+    assert.deepEqual(listNames(join(copy, "nested")).sort(), copied);
+    assert.deepEqual(
+      listNames(copy).sort(),
+      [...copied, "nested", "package.json"].sort(),
+    );
+  });
+
   void it("copies the layer but no directory a run of prepare-types wrote or is writing in it", () => {
     const root = temporaryDirectory("materialize-types-");
     const path = join(root, "module");

@@ -1,5 +1,7 @@
 import { ofetch } from "ofetch";
 import { UI_HEADER_PREFIX } from "./auth/backend.mjs";
+import { isBackendUrl } from "./proxy-redirects.mjs";
+import { publicBackendUrls } from "./public-options.mjs";
 
 /**
  * How many times one request renders a page in place of a same-path redirect
@@ -37,9 +39,34 @@ function reusableReadKey(path, options, headers) {
  */
 
 /**
- * The backend reads of a request's server renders, sent with the request's
- * `backendHeaders()` and the read's own, an `x-dms-ui-*` header among those
- * dropped: the backend sees one only when the client sent it. After `reuseCompletedReads()`, a later
+ * `url` with a loopback host written one way, as the session cookie's scope
+ * reads it: `localhost` and `127.0.0.1` name one backend.
+ *
+ * @param {string} url
+ */
+function canonicalLoopback(url) {
+  return url.replace(
+    /(?<=^https?:\/\/)(?:localhost|\[::1\])(?=[:/?#]|$)/i,
+    "127.0.0.1",
+  );
+}
+
+/** @param {Parameters<typeof fetch>[0]} target What a read ends up fetching */
+function reachesDmsBackend(target) {
+  const url = target instanceof Request ? target.url : String(target);
+  return [process.env.DMS_API_BASE_URL ?? "", ...publicBackendUrls()].some(
+    (address) =>
+      isBackendUrl(canonicalLoopback(url), canonicalLoopback(address)),
+  );
+}
+
+/**
+ * The reads of a request's server renders. One of the DMS backend, by its path
+ * or by its full address, is sent with the request's `backendHeaders()`, the
+ * session's access token among them, and the read's own headers. One of any
+ * other address is sent with its own headers alone. An `x-dms-ui-*` header
+ * among those is dropped: the backend sees one only when the client sent it.
+ * After `reuseCompletedReads()`, a later
  * render of the same request is given a copy of each read a previous render
  * completed instead of reading the backend again.
  *
@@ -58,15 +85,27 @@ export function serverReads(backendHeaders) {
    * @param {import("ofetch").FetchOptions} [options]
    */
   const read = (path, options = {}) => {
-    const headers = new Headers(backendHeaders());
+    const relayed = new Headers(backendHeaders());
+    const headers = new Headers(relayed);
     new Headers(options.headers).forEach((value, name) => {
-      if (!name.startsWith(UI_HEADER_PREFIX)) headers.set(name, value);
+      if (name.startsWith(UI_HEADER_PREFIX)) return;
+      headers.set(name, value);
+      relayed.delete(name);
     });
+    /** @type {typeof fetch} */
+    const send = (target, init) => {
+      if (reachesDmsBackend(target)) return fetch(target, init);
+      const own = new Headers(init?.headers);
+      relayed.forEach((value, name) => {
+        if (own.get(name) === value) own.delete(name);
+      });
+      return fetch(target, { ...init, headers: own });
+    };
     const key = reusableReadKey(path, options, headers);
     if (reuse && key && completed.has(key))
       return Promise.resolve(structuredClone(completed.get(key)));
     /** @type {Promise<unknown>} */
-    const reading = ofetch(path, {
+    const reading = ofetch.create({}, { fetch: send })(path, {
       ...options,
       baseURL: process.env.DMS_API_BASE_URL,
       headers,

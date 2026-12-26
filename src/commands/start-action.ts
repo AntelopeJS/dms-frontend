@@ -4,6 +4,7 @@ import { CliError, formatDuration, getProcessUi } from "@antelopejs/core/cli";
 import {
   describeSecretSources,
   getLayerSafeName,
+  writtenUrl,
   parsePort,
   reportManifestSecrets,
   requireBackendUrl,
@@ -227,7 +228,7 @@ export async function runStart(options: StartOptions): Promise<void> {
 
   const builtAt = statSync(clientPath).mtime.toISOString();
   writeHeader("start", [
-    backendUrl,
+    writtenUrl(backendUrl),
     options.env,
     `built ${formatAge(builtAt)}`,
   ]);
@@ -278,7 +279,7 @@ export async function runStart(options: StartOptions): Promise<void> {
       writeReadyBlock({
         title: `Production server ready in ${formatDuration(Date.now() - startedAt)}`,
         lines: readyLines(address, [
-          { label: "Backend", value: backendUrl },
+          { label: "Backend", value: writtenUrl(backendUrl) },
           { label: "Workspace", value: showWorkspace(workspaceDir) },
           ...(secretSources
             ? [{ label: "Secrets", value: secretSources }]

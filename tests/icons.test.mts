@@ -96,6 +96,23 @@ void describe("the same-origin Iconify API", () => {
     assert.equal(response.headers["cache-control"], "no-store");
   });
 
+  void it("keeps no answer for a collection that is not installed", async () => {
+    const query = iconUrl("later.json?icons=check");
+    assert.equal((await iconResponse(root, "GET", query)).status, 404);
+    writeFixture(
+      root,
+      "node_modules/@iconify-json/later/icons.json",
+      JSON.stringify({ ...COLLECTION, prefix: "later" }),
+    );
+    try {
+      assert.equal((await iconResponse(root, "GET", query)).status, 200);
+    } finally {
+      rmSync(join(root, "node_modules/@iconify-json/later"), {
+        recursive: true,
+      });
+    }
+  });
+
   void it("rejects any prefix or icon name outside Iconify's naming rule", async () => {
     for (const path of [
       "demo.json?icons=../check",

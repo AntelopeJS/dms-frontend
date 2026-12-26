@@ -17,8 +17,8 @@ import {
 } from "./public-endpoints.mjs";
 import { reachesBackend } from "./request-routing.mjs";
 
-import { frontendRegistryOf, serverOptionsOf } from "./generated-files.mjs";
-import { publicOptionsOf } from "./public-options.mjs";
+import { serverOptionsOf } from "./generated-files.mjs";
+import { readPublicOptions } from "./public-options.mjs";
 /** @typedef {import("./module-route-types.mjs").ServerModuleDeclaration} ServerModuleDeclaration */
 /**
  * What a handler of a module reads besides its request.
@@ -45,10 +45,6 @@ const WORKSPACE_ROOT = new URL("../", import.meta.url);
 const SOURCE_LOADER = "/server-modules.generated.ts";
 const BUILT_LOADER = new URL(
   "dist/server-modules/server-modules.generated.js",
-  WORKSPACE_ROOT,
-);
-const REGISTRY_FILE = new URL(
-  "generated-frontend-modules.json",
   WORKSPACE_ROOT,
 );
 const SERVER_OPTIONS_FILE = new URL(
@@ -207,12 +203,6 @@ function readPrivateOptions(env = process.env) {
     privateOptionsWithFallbacks(modules, environment, env),
     env.DMS_PRIVATE_OPTIONS,
     (message) => console.warn(message),
-  );
-}
-
-function readPublicOptions() {
-  return publicOptionsOf(
-    frontendRegistryOf(readJsonFile(REGISTRY_FILE, { modules: [] })),
   );
 }
 

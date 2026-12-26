@@ -1,13 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { backendEndpoint, fetchManifest } from "./manifest";
+import {
+  backendEndpoint,
+  fetchManifest,
+  fetchWithCredential,
+} from "./manifest";
 import { ownRelease } from "./internal/own-release";
-import { bootstrapHeaders, type ManifestModule } from "./workspace";
+import { type ManifestModule } from "./workspace";
 
 /** How often `dev` reads the manifest to notice a module set change. */
 export const MODULE_SET_POLL_INTERVAL_MS = 3000;
 const READY_ENDPOINT = "/dms/frontend/ready";
 const READY_TIMEOUT_MS = 5000;
-const JSON_CONTENT_TYPE = "application/json";
 /** The dms-frontend release reporting, as the ready report names it. */
 export const OWN_RELEASE: { version: string } = ownRelease;
 
@@ -160,15 +163,15 @@ async function postReadyReport(
   bootstrapSecret: string | undefined,
   timeoutMs: number,
 ): Promise<Response> {
-  const response = await fetch(backendEndpoint(backendUrl, READY_ENDPOINT), {
-    method: "POST",
-    headers: {
-      ...bootstrapHeaders(bootstrapSecret),
-      "content-type": JSON_CONTENT_TYPE,
+  const response = await fetchWithCredential(
+    backendEndpoint(backendUrl, READY_ENDPOINT),
+    bootstrapSecret,
+    {
+      method: "POST",
+      body: JSON.stringify({ modules, version: OWN_RELEASE.version }),
+      signal: AbortSignal.timeout(timeoutMs),
     },
-    body: JSON.stringify({ modules, version: OWN_RELEASE.version }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  );
   await response.body?.cancel();
   return response;
 }

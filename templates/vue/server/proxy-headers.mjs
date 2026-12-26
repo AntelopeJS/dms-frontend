@@ -1,3 +1,4 @@
+import { writesSession } from "./auth/session.mjs";
 import { isOffSite } from "./inertia.mjs";
 import { REDIRECT_STATUSES, relayedLocation } from "./proxy-redirects.mjs";
 import { isString } from "./type-guards.mjs";
@@ -59,6 +60,49 @@ export function routerSafeStatus(request, response, status) {
   return 409;
 }
 
+/** A cache rule for shared caches alone, which wins over `Cache-Control`. */
+const SHARED_CACHE_HEADER = /^(?:.+-)?(?:cdn-cache-control|surrogate-control)$/;
+
+/**
+ * Keeps an answer that writes or clears the session cookie, such as one whose
+ * request renewed the session, out of shared caches: they would hand one
+ * visitor's session to the next. Called once the answer's headers are set.
+ *
+ * @param {import("node:http").ServerResponse} response
+ */
+export function keepSessionPrivate(response) {
+  if (!writesSession(response)) return;
+  for (const name of response.getHeaderNames())
+    if (SHARED_CACHE_HEADER.test(name)) response.removeHeader(name);
+  const stated = String(response.getHeader("cache-control") ?? "");
+  if (!/(?:^|[\s,])(?:private|no-store)(?:$|[\s,])/i.test(stated))
+    response.setHeader("cache-control", "private, no-cache");
+}
+
+/**
+ * One type, of a document no script runs in and whose viewer the browser does
+ * not open in a sandbox.
+ */
+const UNSANDBOXED_TYPE =
+  /^(?:application\/pdf|(?:audio|video)\/[\w.+-]+)\s*(?:;[^,]*)?$/i;
+
+/**
+ * Has the browser show a stored file, which someone uploaded, apart from the
+ * dashboard whose address it is on: the declared type is the type, and a
+ * document it opens runs no script and has no origin. A `Content-Disposition`
+ * tells a file from a page the backend serves; XML, SVG included, is a file
+ * either way. A policy the backend states itself is kept.
+ *
+ * @param {Record<string, string>} headers The backend's headers, by lower-case name
+ */
+function isolateStoredFile(headers) {
+  headers["x-content-type-options"] ??= "nosniff";
+  const type = headers["content-type"] ?? "";
+  const isFile = "content-disposition" in headers || /xml/i.test(type);
+  if (isFile && !UNSANDBOXED_TYPE.test(type.trim()))
+    headers["content-security-policy"] ??= "sandbox";
+}
+
 /**
  * Writes the backend's status and end-to-end headers on `response`. With an
  * `encoding`, the proxy compresses the body itself: its length is no longer
@@ -66,7 +110,7 @@ export function routerSafeStatus(request, response, status) {
  * the backend's origin becomes the same path on the frontend's when
  * `isProxiedPath` says the frontend proxies it (see `relayedLocation`). The
  * cookies the frontend already set on `response`, a renewed session for
- * instance, go out with the backend's.
+ * instance, go out with the backend's (see `keepSessionPrivate`).
  *
  * @param {import("node:http").ServerResponse} response
  * @param {Pick<Response, "status" | "headers" | "url">} upstream
@@ -98,6 +142,7 @@ export function writeProxyHeaders(
       upstream.url,
       isProxiedPath,
     );
+  isolateStoredFile(headers);
   if (encoding || varies)
     headers.vary = varyWith(headers.vary, "Accept-Encoding");
   if (encoding) {
@@ -108,5 +153,6 @@ export function writeProxyHeaders(
   }
   for (const [name, value] of Object.entries(headers))
     response.setHeader(name, value);
+  keepSessionPrivate(response);
   response.writeHead(routerSafeStatus(response.req, response, upstream.status));
 }

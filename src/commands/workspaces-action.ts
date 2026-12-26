@@ -7,6 +7,7 @@ import {
 import {
   DMS_FRONTEND_HOME,
   directorySize,
+  writtenUrl,
   listWorkspaces,
   projectDirFromWorkspaceKey,
 } from "../common";
@@ -63,7 +64,7 @@ export function describeKey(record: WorkspaceRecord): string {
 
 const TERMINAL_COLUMNS: TableColumn<WorkspaceRecord>[] = [
   { header: "id", value: (record) => workspaceId(record.dir, true) },
-  { header: "backend", value: (record) => record.backendUrl },
+  { header: "backend", value: (record) => writtenUrl(record.backendUrl) },
   { header: "key", value: describeKey },
   { header: "size", value: (record) => formatSize(record.sizeBytes) },
   { header: "last used", value: (record) => formatAge(record.lastUsedAt) },
@@ -72,7 +73,7 @@ const TERMINAL_COLUMNS: TableColumn<WorkspaceRecord>[] = [
 /** Piped, one tab-separated line per workspace, in this order and unformatted. */
 const PIPED_COLUMNS: TableColumn<WorkspaceRecord>[] = [
   { header: "id", value: (record) => record.id },
-  { header: "backend", value: (record) => record.backendUrl },
+  { header: "backend", value: (record) => writtenUrl(record.backendUrl) },
   { header: "key", value: (record) => record.key.type },
   {
     header: "project",

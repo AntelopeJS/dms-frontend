@@ -32,11 +32,17 @@ export function assetVersion() {
 }
 
 /**
+ * The app of the page document, before anything renders in it. No `<` of a
+ * value reaches the HTML parser, as in Inertia's own server render: after a
+ * `<!--` and a `<script`, the parser would skip the end of this script.
+ *
  * @param {InertiaPage} page
  * @returns {string}
  */
 export function inertiaAppHtml(page) {
-  const serialized = JSON.stringify(page).replaceAll("/", "\\/");
+  const serialized = JSON.stringify(page)
+    .replaceAll("/", "\\/")
+    .replaceAll("<", "\\u003c");
   return `<script data-page="app" type="application/json">${serialized}</script><div id="app"></div>`;
 }
 

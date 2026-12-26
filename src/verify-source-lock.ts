@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -24,6 +26,8 @@ const LOCK_DIRECTORY = join(
     ? "ajs-dms-verify-source"
     : `ajs-dms-verify-source-${process.getuid()}`,
 );
+
+const OWNER_ONLY = 0o700;
 
 /**
  * Tries to create the lock: once, again after removing the files dead runs
@@ -114,16 +118,38 @@ function removeDeadFile(path: string, dead: number, target: string): void {
 }
 
 /**
+ * Creates the lock directory, or takes back an existing one so that no other
+ * user can write in it. The shared temporary directory lets anyone create that
+ * name first.
+ *
+ * @throws CliError when the name is taken by a link, or by another user
+ */
+function ensureLockDirectory(): void {
+  mkdirSync(LOCK_DIRECTORY, { recursive: true });
+  const uid = process.getuid?.();
+  if (uid === undefined) return;
+  const stats = lstatSync(LOCK_DIRECTORY);
+  if (!stats.isDirectory() || stats.uid !== uid)
+    throw new CliError({
+      title: `${LOCK_DIRECTORY} is not a directory of the current user`,
+      reason: "verify-source keeps its locks there.",
+      fixes: ["Remove it, or set TMPDIR to a directory of your own"],
+    });
+  chmodSync(LOCK_DIRECTORY, OWNER_ONLY);
+}
+
+/**
  * Takes the lock of `target` for this process, so a second verification of
  * it stops instead of running beside the first. A lock whose process is gone
  * is removed and taken over.
  *
  * @param target Absolute real path of the layer, or of the project without `--layer`
  * @returns Releases the lock
- * @throws CliError naming the pid of the live run that holds the lock
+ * @throws CliError naming the pid of the live run that holds the lock, or a
+ * lock directory of someone else
  */
 export function lockVerification(target: string): () => void {
-  mkdirSync(LOCK_DIRECTORY, { recursive: true });
+  ensureLockDirectory();
   const path = lockPath(target);
   for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
     if (createHeld(path))

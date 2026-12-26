@@ -43,6 +43,7 @@ import {
 } from "./server/request-routing.mjs";
 import { routingReport } from "./server/backend-proxies.mjs";
 import { routeRuleFor, ruleHeaders } from "./server/route-rules.mjs";
+import { fillTemplate } from "./server/fill-template.mjs";
 import {
   handleModuleRoute,
   loadServerModules,
@@ -176,12 +177,12 @@ function pageProps(request, auth) {
  * @param {string} pathname
  * @param {IncomingMessage} request
  * @param {ServerResponse} response
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-function serveAsset(pathname, request, response) {
+async function serveAsset(pathname, request, response) {
   const file = publicBuildFile(CLIENT_ROOT, pathname);
   if (!file) return false;
-  serveStaticFile(file, request, response, {
+  await serveStaticFile(file, request, response, {
     immutable: pathname.startsWith("/assets/"),
   });
   return true;
@@ -224,21 +225,27 @@ export async function renderHtml(
     (devServer ? "" : localeCatalogPreloadTag(rendered.catalogLocale)) +
     publicOptionsScript() +
     backendRetryScript(status);
-  const html = template
-    .replace("<title>Antelope DMS</title>", () =>
-      withFaviconPlaceholder(rendered.head.headTags),
-    )
-    .replace(/<html([^>]*)>/, (_, /** @type {string} */ attributes) =>
-      htmlTag(attributes, rendered.head.htmlAttrs),
-    )
-    .replace("<body", `<body ${rendered.head.bodyAttrs}`)
-    .replace("</head>", `${headEnd}</head>`)
-    .replace(
-      '<div id="dms-overlays" class="isolate"></div>',
-      `<div id="dms-overlays" class="isolate">${rendered.overlays}</div>`,
-    )
-    .replace("__DMS_APP__", () => rendered.body);
-  return { html, status };
+  const htmlOpen = /<html([^>]*)>/.exec(template);
+  /** @type {{ marker: string, with: string }[]} */
+  const fills = [
+    {
+      marker: "<title>Antelope DMS</title>",
+      with: withFaviconPlaceholder(rendered.head.headTags),
+    },
+    { marker: "<body", with: `<body ${rendered.head.bodyAttrs}` },
+    { marker: "</head>", with: `${headEnd}</head>` },
+    {
+      marker: '<div id="dms-overlays" class="isolate"></div>',
+      with: `<div id="dms-overlays" class="isolate">${rendered.overlays}</div>`,
+    },
+    { marker: "__DMS_APP__", with: rendered.body },
+  ];
+  if (htmlOpen)
+    fills.push({
+      marker: htmlOpen[0],
+      with: htmlTag(htmlOpen[1], rendered.head.htmlAttrs),
+    });
+  return { html: fillTemplate(template, fills), status };
 }
 
 /**
@@ -390,7 +397,7 @@ function hasRendererFile(devServer, requested) {
 async function serveRendererFile(devServer, request, response, pathname) {
   const answered = devServer
     ? await answeredByVite(devServer, request, response)
-    : serveAsset(pathname, request, response);
+    : await serveAsset(pathname, request, response);
   if (answered) return;
   response.writeHead(404, { "content-type": "text/plain" });
   response.end("Not found");

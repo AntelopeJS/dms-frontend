@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readlink,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { addressOf } from "./helpers/net";
 import { present } from "./helpers/present";
 
@@ -12,6 +22,10 @@ const SCRIPT = "export const probe = 1;\n".repeat(64);
 const SCRIPT_BROTLI = Buffer.from("brotli bytes");
 const SCRIPT_GZIP = Buffer.from("gzip bytes");
 const ONE_DAY_MS = 86_400_000;
+/** More than the sockets between the two ends hold. */
+const LARGE_BYTES = 32 * 1024 * 1024;
+const OPEN_FILES = "/proc/self/fd";
+const SETTLE_MS = 2000;
 
 function registerEncodingTests(base: () => string): void {
   void it("tags each encoding of a built asset apart", async () => {
@@ -66,10 +80,60 @@ function registerEncodingTests(base: () => string): void {
   });
 }
 
+function registerReadTests(
+  site: () => { root: string; base: string },
+  failures: unknown[],
+): void {
+  void it(
+    "closes the file of a download the client gave up",
+    {
+      skip: process.platform !== "linux",
+    },
+    async () => {
+      const { root, base } = site();
+      const file = join(root, "assets", "video-abc123.webm");
+      await writeFile(file, Buffer.alloc(LARGE_BYTES));
+      const openCopies = async () => {
+        const links = (await readdir(OPEN_FILES)).map((descriptor) =>
+          readlink(join(OPEN_FILES, descriptor)).catch(() => ""),
+        );
+        return (await Promise.all(links)).filter((path) => path === file)
+          .length;
+      };
+      for (let count = 0; count < 5; count += 1) {
+        const answer = await fetch(`${base}/assets/video-abc123.webm`);
+        await answer.body?.cancel();
+      }
+      const deadline = Date.now() + SETTLE_MS;
+      while ((await openCopies()) > 0 && Date.now() < deadline) await delay(20);
+      assert.equal(await openCopies(), 0);
+    },
+  );
+
+  void it(
+    "fails one request, not the server, on a file it cannot read",
+    {
+      skip: process.platform === "win32" || process.geteuid?.() === 0,
+    },
+    async () => {
+      const { root, base } = site();
+      const file = join(root, "assets", "locked-abc123.js");
+      await writeFile(file, SCRIPT);
+      await chmod(file, 0);
+      failures.length = 0;
+      await assert.rejects(async () => {
+        await (await fetch(`${base}/assets/locked-abc123.js`)).text();
+      });
+      assert.match(String(failures[0]), /EACCES/);
+    },
+  );
+}
+
 void describe("the files of the build", () => {
   let root = "";
   let server: Server | undefined;
   let base = "";
+  const failures: unknown[] = [];
 
   before(async () => {
     const { serveStaticFile } =
@@ -94,6 +158,9 @@ void describe("the files of the build", () => {
       if (file) {
         serveStaticFile(file, request, response, {
           immutable: pathname.startsWith("/assets/"),
+        }).catch((error: unknown) => {
+          failures.push(error);
+          response.destroy();
         });
         return;
       }
@@ -153,6 +220,8 @@ void describe("the files of the build", () => {
   });
 
   registerEncodingTests(() => base);
+
+  registerReadTests(() => ({ root, base }), failures);
 
   void it("lets only the dashboard frame a built file, its HTML template included", async () => {
     for (const path of ["/index.html", "/%69ndex.html", "/fonts/Face.woff2"]) {

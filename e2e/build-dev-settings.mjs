@@ -214,16 +214,18 @@ export const journeys = [
           const server = await dev(ctx, backend.url, { home: scratch(ctx, `home-${label}`), env: { DMS_COOKIE_SECURE: value } });
           try {
             const login = await signIn({ url: server.local.replace(/\/$/, "") });
-            lines[label] = login.cookies.find((cookie) => cookie.startsWith("dms_session_"));
+            lines[label] = login.cookies.find((cookie) => /^(?:__Host-)?dms_session_/.test(cookie));
           } finally {
             await server.stop("SIGINT");
           }
         }
+        const nameOf = (/** @type {string | undefined} */ line) => /^(.*_)[0-9a-f]{12}=/.exec(line ?? "")?.[1];
         const flags = (/** @type {string | undefined} */ line) => (line ?? "").split("; ").slice(1);
         observe(ctx, "the session cookie", lines, [
           ctx.equal("unset: HttpOnly and SameSite=Lax, no Secure", flags(lines.unset), ["Path=/", "HttpOnly", "SameSite=Lax"]),
           ctx.equal("false: no Secure", flags(lines.false), ["Path=/", "HttpOnly", "SameSite=Lax"]),
           ctx.equal("true: Secure", flags(lines.true), ["Path=/", "HttpOnly", "SameSite=Lax", "Secure"]),
+          ctx.equal("only the Secure cookie takes the __Host- prefix", [lines.unset, lines.false, lines.true].map(nameOf), ["dms_session_", "dms_session_", "__Host-dms_session_"]),
         ]);
       } finally {
         await backend.close();

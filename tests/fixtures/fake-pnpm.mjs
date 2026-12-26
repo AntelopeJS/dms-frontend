@@ -33,13 +33,14 @@ function install() {
     );
     process.exit(1);
   }
-  if (
-    scenario === "immature-only" &&
-    !args.includes("--config.minimum-release-age=0")
-  ) {
+  const heldBack = ["tldts-core", "@scope/late"].find(
+    (name) => !args.includes(`--config.minimum-release-age-exclude=${name}`),
+  );
+  if (scenario === "immature-only" && heldBack) {
     console.error(
-      " ERR_PNPM_NO_MATURE_MATCHING_VERSION  Version 7.6.2 (released 23 hours ago) of tldts-core does not meet the minimumReleaseAge constraint",
+      ` ERR_PNPM_NO_MATURE_MATCHING_VERSION  Version 7.6.2 (released 23 hours ago) of ${heldBack} does not meet the minimumReleaseAge constraint`,
     );
+    console.error(`\nThe latest release of ${heldBack} is "7.6.2".`);
     process.exit(1);
   }
   const vueTsc = join(process.cwd(), "node_modules/vue-tsc/bin");

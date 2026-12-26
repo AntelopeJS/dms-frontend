@@ -111,6 +111,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["frontend-build-loader.ts", "frontend-build-loader.ts"],
   ["server-module.ts", "server-module.ts"],
   ["icon-hydration.ts", "icon-hydration.ts"],
+  ["server-rendered-script.ts", "server-rendered-script.ts"],
   ["icon-bundle.ts", "icon-bundle.ts"],
   ["globals.d.ts", "globals.d.ts"],
   ["compress-assets.mjs", "compress-assets.mjs"],
@@ -125,6 +126,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["sfc-compiler.mjs", "sfc-compiler.mjs"],
   ["sfc-global-types.mjs", "sfc-global-types.mjs"],
   ["icon-api.mjs", "icon-api.mjs"],
+  ["trim-slashes.mjs", "trim-slashes.mjs"],
   ["icon-scan.mjs", "icon-scan.mjs"],
   ["auto-imports.mjs", "auto-imports.mjs"],
   ["ui-kbd.mjs", "ui-kbd.mjs"],
@@ -202,6 +204,9 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
  * as it reads a `tsconfig.json`, and a layer's `extends` points into its
  * source tree. Generic build and tool caches are also omitted.
+ * A module's environment files and `.npmrc` stay with its source: they can
+ * hold secrets, other users can read the workspace, and neither Vite nor pnpm
+ * reads them there.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
@@ -216,6 +221,12 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "tsconfig.*.json",
   "jsconfig.json",
   "jsconfig.*.json",
+  ".env",
+  ".env.*",
+  "!.env.example",
+  "!.env.sample",
+  "!.env.template",
+  ".npmrc",
 ];
 
 /** The file that marks a directory as one `prepare-types` wrote. */
@@ -261,43 +272,6 @@ export class UsageError extends CliError {
     super({ ...problem, exitCode: USAGE_EXIT_CODE });
     this.name = "UsageError";
   }
-}
-
-const BACKEND_URL_PROTOCOLS = ["http:", "https:"];
-
-/**
- * Reject a backend URL `fetch` could never reach, before any work starts.
- * `localhost:5010` parses as a URL with the scheme `localhost:`, so checking
- * that it parses is not enough.
- */
-export function parseBackendUrl(value: string): string {
-  let protocol: string | undefined;
-  try {
-    protocol = new URL(value.trim()).protocol;
-  } catch {
-    protocol = undefined;
-  }
-  if (protocol && BACKEND_URL_PROTOCOLS.includes(protocol)) return value;
-  throw new UsageError({
-    title: `Invalid backend URL '${value}'`,
-    fixes: [
-      value.includes("://")
-        ? "Use an http:// or https:// URL: -b http://localhost:5010"
-        : `Include the scheme: -b http://${value.trim()}`,
-    ],
-  });
-}
-
-/**
- * The backend URL of a command that cannot discover one, as given by `-b` or
- * `DMS_API_BASE_URL`.
- */
-export function requireBackendUrl(value: string | undefined): string {
-  if (value) return parseBackendUrl(value);
-  throw new UsageError({
-    title: "Backend URL is required",
-    fixes: ["Pass -b <url> or set DMS_API_BASE_URL"],
-  });
 }
 
 /**

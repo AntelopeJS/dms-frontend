@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { CliProblem } from "@antelopejs/core/cli";
 import { showPath } from "./output";
@@ -40,14 +40,30 @@ export interface DiscoveryOptions {
 }
 
 /** EPERM means the process exists but belongs to another user. */
-export function isPidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
+function probePid(pid: number): "own" | "foreign" | "dead" {
+  if (!Number.isInteger(pid) || pid <= 0) return "dead";
   try {
     process.kill(pid, 0);
-    return true;
+    return "own";
   } catch (err: any) {
-    return err?.code === "EPERM";
+    return err?.code === "EPERM" ? "foreign" : "dead";
   }
+}
+
+export function isPidAlive(pid: number): boolean {
+  return probePid(pid) !== "dead";
+}
+
+/**
+ * Whether the process that wrote `file` still runs as `pid`. A process of
+ * another user never wrote a file of the current user: the writer is dead
+ * and its pid was given out again.
+ */
+function isWriterAlive(pid: number, file: string): boolean {
+  const holder = probePid(pid);
+  return holder === "foreign"
+    ? statSync(file).uid !== process.geteuid?.()
+    : holder === "own";
 }
 
 function isEndpoint(value: unknown): value is DevRegistryEndpoint {
@@ -103,6 +119,13 @@ export function buildBackendUrl(endpoint: DevRegistryEndpoint): string {
   return `${endpoint.protocol}://${host}:${endpoint.port}`;
 }
 
+/** A dev.json exists but another user of the machine wrote it. */
+type UntrustedDiscovery = {
+  status: "untrusted";
+  projectDir: string;
+  owner: number;
+};
+
 /** A dev.json exists but its writer is dead (orphan from a crash). */
 type StaleDiscovery = { status: "stale"; projectDir: string; pid: number };
 
@@ -115,16 +138,34 @@ type MalformedDiscovery = { status: "malformed"; projectDir: string };
 export type DiscoveryResult =
   | { status: "found"; backend: DiscoveredBackend }
   | { status: "not-found" }
+  | UntrustedDiscovery
   | StaleDiscovery
   | NoApiEndpointDiscovery
   | MalformedDiscovery;
+
+const ROOT_UID = 0;
+
+/**
+ * The user other than the current one and root that owns the registry of
+ * `projectDir` or the directory it is in. Links are not followed: a link to
+ * a file of the current user belongs to whoever made the link. Windows
+ * reports no owner.
+ */
+function foreignOwner(projectDir: string): number | undefined {
+  const uid = process.geteuid?.();
+  if (uid === undefined) return undefined;
+  const registry = join(projectDir, DEV_REGISTRY_RELATIVE_PATH);
+  return [dirname(registry), registry]
+    .map((path) => lstatSync(path, { throwIfNoEntry: false })?.uid)
+    .find((owner) => owner !== undefined && ![uid, ROOT_UID].includes(owner));
+}
 
 /**
  * Walk up from `cwd` to the filesystem root looking for an antelope
  * project that has a live dev registry. The first directory containing
  * `.antelope/dev.json` decides the outcome: a live registry with an api
- * endpoint wins; a stale, endpoint-less or unparseable one is reported
- * as such so the caller can print an actionable error (we deliberately
+ * endpoint wins; one of another user, or a stale, endpoint-less or
+ * unparseable one is reported as such so the caller can print an actionable error (we deliberately
  * do NOT keep walking up past it — in a nested-projects setup, silently
  * falling through to a parent project's backend would connect the wrong
  * one for this cwd).
@@ -133,17 +174,21 @@ export function discoverBackend(
   cwd: string,
   options: DiscoveryOptions = {},
 ): DiscoveryResult {
-  const alive = options.isPidAlive ?? isPidAlive;
+  const alive = options.isPidAlive ?? isWriterAlive;
 
   let dir = resolve(cwd);
   while (true) {
     const file = join(dir, DEV_REGISTRY_RELATIVE_PATH);
     if (existsSync(file)) {
+      const owner = foreignOwner(dir);
+      if (owner !== undefined) {
+        return { status: "untrusted", projectDir: dir, owner };
+      }
       const registry = parseRegistry(file);
       if (!registry) {
         return { status: "malformed", projectDir: dir };
       }
-      if (!alive(registry.pid)) {
+      if (!alive(registry.pid, file)) {
         return { status: "stale", projectDir: dir, pid: registry.pid };
       }
       const endpoint = registry.servers.api?.endpoints?.[0];
@@ -179,6 +224,16 @@ export function describeDiscoveryFailure(result: DiscoveryResult): CliProblem {
         fixes: [
           "Run this command inside an antelope project started with 'ajs project dev'",
           "Or pass the backend explicitly with -b <url> (env: DMS_API_BASE_URL)",
+        ],
+      };
+    case "untrusted":
+      return {
+        title: `Found ${showPath(join(result.projectDir, DEV_REGISTRY_RELATIVE_PATH))} but it belongs to another user (uid ${result.owner})`,
+        reason:
+          "The project it names would run its configuration as the current user.",
+        fixes: [
+          "Start the backend with 'ajs project dev' as the current user",
+          "Or, when you trust that project, pass -b <url> and --project <dir>",
         ],
       };
     case "stale":
@@ -260,10 +315,10 @@ export function readDevBootstrapCredential(
   projectDir: string,
   options: DiscoveryOptions = {},
 ): string | undefined {
-  const alive = options.isPidAlive ?? isPidAlive;
+  const alive = options.isPidAlive ?? isWriterAlive;
   const file = join(projectDir, DEV_HANDSHAKE_RELATIVE_PATH);
   if (!existsSync(file)) return undefined;
   const handshake = parseHandshake(file);
-  if (!handshake || !alive(handshake.pid)) return undefined;
+  if (!handshake || !alive(handshake.pid, file)) return undefined;
   return handshake.bootstrapSecret;
 }

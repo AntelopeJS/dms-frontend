@@ -3,6 +3,7 @@ import { relative, resolve, sep } from "node:path";
 const PRIVATE_FILE_NAMES = new Set([
   "generated-server-options.json",
   ".manifest-cache.json",
+  ".session-secret",
 ]);
 const SERVER_ENTRY = /^dms\.server\./;
 const MODULES_DIRECTORY = "frontend-modules";

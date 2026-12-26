@@ -142,7 +142,7 @@ void describe("cookies of instances sharing a host", () => {
       asInstance(backendUrl, "a".repeat(32), () =>
         scopedCookieName("dms_session"),
       );
-    assert.match(name(first[0]), /^dms_session_[0-9a-f]{12}$/);
+    assert.match(name(first[0]), /^__Host-dms_session_[0-9a-f]{12}$/);
     assert.equal(name(first[0]), name("HTTP://127.0.0.1:5010/"));
     assert.notEqual(name(first[0]), name(second[0]));
   });
@@ -168,6 +168,37 @@ void describe("cookies of instances sharing a host", () => {
       );
     assert.equal(read(...first)?.accountId, "account-1");
     assert.equal(read(...second)?.accountId, "account-2");
+  });
+
+  void it("lets only the dashboard's own host set a Secure session cookie", () => {
+    const write = (secure: string, accountId: string) => {
+      process.env.DMS_COOKIE_SECURE = secure;
+      const response = responseOf();
+      writeSession(response, { accountId, persistent: false });
+      return String(response.getHeader("set-cookie"));
+    };
+    const read = (cookie: string) =>
+      readSession(requestOf({ headers: { cookie } }))?.accountId;
+    const pair = (line: string) => line.split(";", 1)[0] ?? "";
+    asInstance(...first, () => {
+      try {
+        const plain = write("false", "over-http");
+        assert.match(
+          plain,
+          /^dms_session_[0-9a-f]{12}=[^;]+; Path=\/; HttpOnly; SameSite=Lax$/,
+        );
+        assert.equal(read(pair(plain)), "over-http");
+        const secure = write("true", "over-https");
+        assert.match(
+          secure,
+          /^__Host-dms_session_[0-9a-f]{12}=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Secure$/,
+        );
+        assert.equal(read(`${pair(plain)}; ${pair(secure)}`), "over-https");
+        assert.equal(read(pair(plain)), undefined);
+      } finally {
+        delete process.env.DMS_COOKIE_SECURE;
+      }
+    });
   });
 
   void it("reads a sealed session only when it holds a session", () => {

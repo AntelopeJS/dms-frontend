@@ -5,7 +5,8 @@ import {
   type CliProblem,
   FAILURE_EXIT_CODE,
 } from "@antelopejs/core/cli";
-import { parseBackendUrl, UsageError, writeSecretBearingFile } from "./config";
+import { displayUrl, parseBackendUrl } from "./backend-url";
+import { UsageError, writeSecretBearingFile } from "./config";
 import { formatAge } from "./output";
 import {
   Manifest,
@@ -46,6 +47,8 @@ export class ManifestUnauthorizedError extends CliError {
   }
 }
 
+const JSON_TYPE = "application/json";
+
 const UNREACHABLE_REASONS = new Map([
   ["ECONNREFUSED", "Connection refused"],
   ["ECONNRESET", "Connection reset"],
@@ -72,7 +75,10 @@ export class BackendUnreachableError extends CliError {
     const reason = (hasProperties(cause) ? cause.cause : undefined) ?? cause;
     const code = hasProperties(reason) ? errorCode(reason) : undefined;
     const message = () =>
-      reason instanceof Error ? reason.message : String(reason);
+      (reason instanceof Error ? reason.message : String(reason)).replace(
+        /https?:\/\/\S+/g,
+        displayUrl,
+      );
     const detail = code
       ? (UNREACHABLE_REASONS.get(code) ?? message())
       : `The request failed: ${message()}`;
@@ -114,15 +120,6 @@ function errorCode(err: ErrorProperties): string | undefined {
 }
 
 /**
- * A URL as shown in a message: without the query string the CLI adds for the
- * backend, and without credentials a user may have put in it.
- */
-export function displayUrl(url: string | URL): string {
-  const { origin, pathname } = new URL(url);
-  return `${origin}${pathname.replace(/\/$/, "")}`;
-}
-
-/**
  * The URL of an endpoint of the backend. The command line rejects a URL fetch
  * cannot use, but a discovered backend never went through that check. A
  * trailing slash of the backend URL is dropped, so `http://host/` and
@@ -141,6 +138,53 @@ export function backendEndpoint(backendUrl: string, path: string): URL {
   }
 }
 
+/** The redirects `fetch` itself follows, the first three with a `GET`. */
+const GET_REDIRECT_STATUSES = [301, 302, 303];
+const REDIRECT_STATUSES = [...GET_REDIRECT_STATUSES, 307, 308];
+const MAX_REDIRECTS = 20;
+
+/** Whether `next` is `url`'s own origin, or the same host moved to HTTPS. */
+function isSameBackend(url: URL, next: URL): boolean {
+  const secured = new URL(url);
+  if (!url.port) secured.protocol = "https:";
+  return [url.origin, secured.origin].includes(next.origin);
+}
+
+/**
+ * `fetch` with the bootstrap credential, which goes to the backend alone: a
+ * redirect to another origin is followed without it. `fetch` itself drops
+ * only the credentials it knows, such as `Authorization`.
+ */
+export async function fetchWithCredential(
+  url: URL,
+  bootstrapSecret: string | undefined,
+  init: { method?: string; body?: string; signal?: AbortSignal } = {},
+  redirectsLeft = MAX_REDIRECTS,
+): Promise<Response> {
+  const type: Record<string, string> =
+    init.body === undefined ? {} : { "content-type": JSON_TYPE };
+  if (!bootstrapSecret) return fetch(url, { ...init, headers: type });
+  const response = await fetch(url, {
+    ...init,
+    headers: { ...type, ...bootstrapHeaders(bootstrapSecret) },
+    redirect: "manual",
+  });
+  const location = response.headers.get("location");
+  if (!location || !REDIRECT_STATUSES.includes(response.status))
+    return response;
+  await response.body?.cancel();
+  if (redirectsLeft === 0) throw new Error("too many redirects");
+  const next = new URL(location, url);
+  return fetchWithCredential(
+    next,
+    isSameBackend(url, next) ? bootstrapSecret : undefined,
+    GET_REDIRECT_STATUSES.includes(response.status)
+      ? { signal: init.signal }
+      : init,
+    redirectsLeft - 1,
+  );
+}
+
 /**
  * Request an endpoint of the backend, presenting the bootstrap credential
  * when there is one. A backend that cannot be reached fails with its URL and
@@ -153,7 +197,7 @@ export async function fetchFromBackend(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: bootstrapHeaders(bootstrapSecret) });
+    response = await fetchWithCredential(url, bootstrapSecret);
   } catch (err) {
     throw new BackendUnreachableError(displayUrl(backendUrl), err);
   }

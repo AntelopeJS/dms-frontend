@@ -190,7 +190,7 @@ void describe("the server secrets report", () => {
     assert.equal(
       memory.stderr(),
       "▲ DMS_HTML_RENDER_SECRET is not set: e-mail renders will be refused\n" +
-        "▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend\n" +
+        "▲ DMS_OAUTH_RELAY_SECRET is not set: OAuth sign-in will be refused by the backend, and changing a password or signing out other sessions will sign the user out\n" +
         "  → Set the 2\n",
     );
   });

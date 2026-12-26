@@ -214,7 +214,12 @@ async function preloadDmsLayoutComponents(
 }
 
 export function normalizeDmsPageKey(name: string): string {
-  return name.split(/[?#]/, 1)[0].replace(/^\/+|\/+$/g, "");
+  const path = name.split(/[?#]/, 1)[0];
+  let start = 0;
+  let end = path.length;
+  while (start < end && path[start] === "/") start += 1;
+  while (end > start && path[end - 1] === "/") end -= 1;
+  return path.slice(start, end);
 }
 const CATCH_ALL_PAGE_KEY = "[...slug]";
 

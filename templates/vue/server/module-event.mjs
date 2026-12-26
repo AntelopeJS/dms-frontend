@@ -11,13 +11,14 @@ import {
   clearSession,
   readSealedCookie,
   readSession,
+  scopedCookieName,
   SESSION_COOKIE,
   setRequestSession,
   writeSealedCookie,
   writeSession,
 } from "./auth/session.mjs";
 import { renderEmailTemplate } from "./email.mjs";
-import { routerSafeStatus } from "./proxy-headers.mjs";
+import { keepSessionPrivate, routerSafeStatus } from "./proxy-headers.mjs";
 import {
   isBackendUrl,
   relayableCookies,
@@ -147,7 +148,7 @@ async function readJson(webRequestValue) {
 function checkedCookieName(name) {
   if (!isString(name) || !COOKIE_NAME.test(name))
     throw new Error(`Invalid cookie name: ${String(name)}`);
-  if (name === SESSION_COOKIE)
+  if (scopedCookieName(name) === scopedCookieName(SESSION_COOKIE))
     throw new Error(
       `The ${SESSION_COOKIE} cookie is the session's: use event.session`,
     );
@@ -337,6 +338,7 @@ async function writeServerResponse(request, response, result, isProxiedPath) {
   if (cookies.length) response.setHeader("set-cookie", cookies);
   if (!answer.headers.has("cache-control"))
     response.setHeader("cache-control", "no-store");
+  keepSessionPrivate(response);
   const status = routerSafeStatus(request, response, answer.status);
   response.writeHead(
     status,

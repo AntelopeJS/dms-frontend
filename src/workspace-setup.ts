@@ -165,13 +165,33 @@ const PNPM_INSTALL_ARGS = [
 /** pnpm's error when a range matches no release older than `minimumReleaseAge`. */
 const NO_MATURE_VERSION = /\bERR_PNPM_NO_MATURE_MATCHING_VERSION\b/;
 
+/** The package that error is about, by its own name even behind an alias. */
+const HELD_BACK_PACKAGE =
+  /The latest release of ((?:@[\w.~-]+\/)?[\w.~-]+) is /;
+
+/** The packages the workspace's `pnpm-workspace.yaml` installs at any age. */
+const ANY_AGE_PACKAGES = ["@antelopejs/*"];
+
 /**
- * Lifts the workspace's `minimumReleaseAge`. A release a day old can depend on
- * one published after it, such as `tldts` 7.6.2 on `tldts-core` 7.6.2, 51
- * seconds later: until that dependency is a day old too, no mature version
- * matches its range.
+ * The package a failed install found no mature version of. A release a day
+ * old can depend on one published after it, such as `tldts` 7.6.2 on
+ * `tldts-core` 7.6.2, 51 seconds later: until that dependency is a day old
+ * too, no mature version matches its range.
  */
-const ANY_RELEASE_AGE = "--config.minimum-release-age=0";
+function heldBackPackage(lines: string[]): string | undefined {
+  if (!lines.some((line) => NO_MATURE_VERSION.test(line))) return undefined;
+  return HELD_BACK_PACKAGE.exec(lines.join("\n"))?.[1];
+}
+
+/**
+ * Lifts the release age for `packages` alone. The flag replaces the list of
+ * `pnpm-workspace.yaml`, so it repeats it.
+ */
+function anyAgeArgs(packages: string[]): string[] {
+  return [...ANY_AGE_PACKAGES, ...packages].map(
+    (name) => `--config.minimum-release-age-exclude=${name}`,
+  );
+}
 
 /** A pnpm or npm setting passed through the environment, and its key. */
 const CONFIG_VARIABLE = /^p?npm_config_(.+)$/i;
@@ -205,8 +225,8 @@ function workspaceInstallEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * Run pnpm install in the workspace directory, as one task whose label follows
  * pnpm's progress. Its output is kept and replayed on failure, or streamed
  * behind a gutter in a verbose run. `extraArgs` follow pnpm's own, e.g.
- * `--ignore-scripts`. An install that finds no mature version of a dependency
- * runs once more without the release age.
+ * `--ignore-scripts`. An install that finds no mature version of a package
+ * runs again without the release age of that package; every other one keeps it.
  *
  * Disables npm's update notifier: the workspace pins its own pnpm, which a DMS
  * user has no reason to upgrade. Leaves out the install settings of the
@@ -235,8 +255,13 @@ export async function installDeps(
     });
   try {
     let { code, lines } = await install([]);
-    if (code !== 0 && lines.some((line) => NO_MATURE_VERSION.test(line)))
-      ({ code, lines } = await install([ANY_RELEASE_AGE]));
+    const anyAge: string[] = [];
+    while (code !== 0) {
+      const name = heldBackPackage(lines);
+      if (name === undefined || anyAge.includes(name)) break;
+      anyAge.push(name);
+      ({ code, lines } = await install(anyAgeArgs(anyAge)));
+    }
     if (code !== 0) {
       throw new CliError(
         describeChildFailure({

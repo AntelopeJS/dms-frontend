@@ -241,3 +241,79 @@ void it("keeps Nuxt UI's state, such as a toast, to the request that set it", as
     assert.equal(await toasts("/orders?fail=1"), "could not load");
   });
 });
+
+/** A page that shows a preference its visitor's browser keeps in a cookie. */
+const COOKIE_PAGE = `
+import { defineComponent, h } from "vue";
+import { useDmsCookie } from "#dms/frontend-module";
+
+export default defineComponent({
+  setup() {
+    const density = useDmsCookie("density", { default: () => "default" });
+    return () => h("main", "density:" + density.value);
+  },
+});
+`;
+
+void it("renders a page whose cookie is not URI-encoded with the cookie's default", async () => {
+  await withServerRenderer(COOKIE_PAGE, async (renderer) => {
+    const density = async (cookies: string) =>
+      /density:([^<]*)/.exec(
+        (
+          await renderer.renderDmsPage(
+            inertiaPage("/orders"),
+            undefined,
+            cookies,
+          )
+        ).body,
+      )?.[1];
+    assert.equal(await density("a=1; density=%22compact%22"), "compact");
+    assert.equal(await density("a=1; density=100%"), "default");
+  });
+});
+
+/**
+ * A page that waits for the other request's, then reads its own route: at
+ * "/restored" as Vue compiles an `await` in a setup, which puts the page's
+ * instance back, and elsewhere as an awaited helper does, which puts none.
+ */
+const RESUMED_PAGE = `
+import { defineComponent, h, withAsyncContext } from "vue";
+import { useDmsRoute } from "#dms/frontend-module";
+
+let arrived = 0;
+let release;
+const gate = new Promise((settle) => (release = settle));
+
+export default defineComponent({
+  async setup() {
+    const isRestored = useDmsRoute().path === "/restored";
+    let path;
+    if (isRestored) {
+      const [pending, restore] = withAsyncContext(() => gate);
+      if (++arrived === 2) release();
+      await pending;
+      restore();
+      path = useDmsRoute().path;
+    } else {
+      if (++arrived === 2) release();
+      await gate.then(() => undefined);
+      path = useDmsRoute().path;
+    }
+    return () => h("main", "path:" + path);
+  },
+});
+`;
+
+void it("gives a page its own request's runtime when two renders resume together", async () => {
+  await withServerRenderer(RESUMED_PAGE, async (renderer) => {
+    const paths = ["/restored", "/orders"];
+    const renders = await Promise.all(
+      paths.map((path) => renderer.renderDmsPage(inertiaPage(path))),
+    );
+    assert.deepEqual(
+      renders.map(({ body }) => /path:([^<]*)/.exec(body)?.[1]),
+      paths,
+    );
+  });
+});

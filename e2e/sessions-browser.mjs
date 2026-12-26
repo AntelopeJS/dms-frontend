@@ -9,7 +9,7 @@ const ATTEMPTS = 4;
 const LEFT_SIGN_IN_MS = 10_000;
 const MENU_WAIT_MS = 2500;
 const PRIVATE_PAGE = "/settings/workspace/members";
-const SESSION_COOKIE = /^dms_session_[0-9a-f]{12}$/;
+const SESSION_COOKIE = /^__Host-dms_session_[0-9a-f]{12}$/;
 
 /**
  * @param {Tab} tab A tab

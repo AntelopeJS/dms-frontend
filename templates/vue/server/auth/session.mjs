@@ -51,13 +51,23 @@ function cookieScope() {
   return createHash("sha256").update(canonical).digest("hex").slice(0, 12);
 }
 
+function cookiesAreSecure() {
+  return process.env.DMS_COOKIE_SECURE !== "false";
+}
+
 /**
  * The name `name` takes in this instance's cookie jar.
+ *
+ * The session cookie takes the `__Host-` prefix wherever cookies are
+ * `Secure`: a browser then keeps it only when this very host set it, for the
+ * path `/`. It refuses the prefix without `Secure`, so a server on plain HTTP
+ * leaves it out.
  *
  * @param {string} name
  */
 export function scopedCookieName(name) {
-  return `${name}_${cookieScope()}`;
+  const prefix = name === SESSION_COOKIE && cookiesAreSecure() ? "__Host-" : "";
+  return `${prefix}${name}_${cookieScope()}`;
 }
 
 function key() {
@@ -150,7 +160,7 @@ function isSession(value) {
  * @param {string} [path]
  */
 function attributes(maxAge, path = "/") {
-  const secure = process.env.DMS_COOKIE_SECURE !== "false" ? "; Secure" : "";
+  const secure = cookiesAreSecure() ? "; Secure" : "";
   const lifetime = maxAge === undefined ? "" : `; Max-Age=${maxAge}`;
   return `Path=${path}; HttpOnly; SameSite=Lax${lifetime}${secure}`;
 }
@@ -259,6 +269,18 @@ export function writeSession(response, session) {
 export function clearSession(response) {
   CLEARED.add(response);
   appendCookie(response, SESSION_COOKIE, "", attributes(0));
+}
+
+/**
+ * Whether `response` writes or clears the session cookie.
+ *
+ * @param {import("node:http").ServerResponse} response
+ */
+export function writesSession(response) {
+  const prefix = `${scopedCookieName(SESSION_COOKIE)}=`;
+  return [response.getHeader("set-cookie") ?? []]
+    .flat()
+    .some((line) => String(line).startsWith(prefix));
 }
 
 /**

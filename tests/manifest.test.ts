@@ -367,6 +367,18 @@ void describe("fetchManifest", () => {
     }
   });
 
+  void it("names an unreachable backend without the credentials of its URL", async () => {
+    await assert.rejects(
+      () => fetchManifest("http://u:hunter2@127.0.0.1:9"),
+      (err: Error) => {
+        assert.ok(err instanceof BackendUnreachableError);
+        assert.match(problemText(err), /backend at http:\/\/127\.0\.0\.1:9\n/);
+        assert.doesNotMatch(problemText(err), /hunter2/);
+        return true;
+      },
+    );
+  });
+
   void it("keeps a backend outage a plain error, so the cache can absorb it", async () => {
     const { server, baseUrl } = await startBackend(500);
     try {

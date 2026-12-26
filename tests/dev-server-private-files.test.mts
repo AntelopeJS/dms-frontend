@@ -47,6 +47,7 @@ function writePrivateFixtures(root: string): void {
     ".manifest-cache.json",
     JSON.stringify({ manifest: { privateOptions: SECRET } }),
   );
+  writeFixture(root, ".session-secret", SECRET);
   writeFixture(
     root,
     "frontend-modules/shop/dms.server.ts",
@@ -79,6 +80,9 @@ const PRIVATE_PATHS = [
   "/.manifest-cache.json",
   "/.manifest-cache.json?raw",
   "/.manifest-cache.json?import",
+  "/@id/.session-secret",
+  "/@id/.session-secret?raw",
+  "/@id/.session-secret?import&raw",
   "/frontend-modules/shop/dms.server.ts",
   "/frontend-modules/shop/dms.server.ts?raw",
   "/frontend-modules/shop/server/token.ts",
@@ -135,6 +139,7 @@ void describe("private files the development server refuses", () => {
     for (const file of [
       "generated-server-options.json",
       ".manifest-cache.json",
+      ".session-secret",
       "frontend-modules/shop/layers/base/server/sign.ts",
     ]) {
       const response = await fetch(
