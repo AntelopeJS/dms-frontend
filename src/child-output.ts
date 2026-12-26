@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { totalmem } from "node:os";
 import { relative } from "node:path";
 import {
   type CliProblem,
@@ -11,7 +12,7 @@ import {
   type Ui,
 } from "@antelopejs/core/cli";
 import { getLayerSafeName, getLayerWorkspacePath } from "./layers";
-import { showPath, showWorkspace } from "./output";
+import { formatSize, showPath, showWorkspace } from "./output";
 import type { ResolvedLayer } from "./workspace";
 
 const ESC = "\u001b";
@@ -103,9 +104,45 @@ export interface ChildFailure {
   isVerbose: boolean;
 }
 
-/** A child that exited non-zero: its exit code, then the end of its output. */
+/** A child ended by SIGKILL, which is how the kernel frees memory. */
+const KILLED_EXIT_CODE = 137;
+/** A Node.js child that aborted, as it does when its heap is full. */
+const ABORTED_EXIT_CODE = 134;
+const HEAP_FULL_LINE = /JavaScript heap out of memory/;
+
+/** The memory the process may use: the machine's, or a container's lower limit. */
+function availableMemory(): number {
+  return Math.min(process.constrainedMemory() || Infinity, totalmem());
+}
+
+/** Why a child ran out of memory, when that is what ended it. */
+function outOfMemory(failure: ChildFailure): CliProblem | undefined {
+  const { title, command, code, lines } = failure;
+  if (code === KILLED_EXIT_CODE)
+    return {
+      title,
+      reason: `${command} was killed (exit code ${code}), most likely because the machine ran out of memory: it has ${formatSize(availableMemory())}.`,
+      fixes: ["Free memory, or run the command on a machine with more of it"],
+    };
+  if (code === ABORTED_EXIT_CODE && lines.some((l) => HEAP_FULL_LINE.test(l)))
+    return {
+      title,
+      reason: `${command} ran out of JavaScript heap (exit code ${code}).`,
+      fixes: [
+        "Give it a larger heap, such as NODE_OPTIONS=--max-old-space-size=8192",
+      ],
+    };
+  return undefined;
+}
+
+/**
+ * A child that exited non-zero: its exit code, then the end of its output, or
+ * that it ran out of memory.
+ */
 export function describeChildFailure(failure: ChildFailure): CliProblem {
   const { title, command, code, lines, isVerbose } = failure;
+  const memory = outOfMemory(failure);
+  if (memory) return memory;
   if (isVerbose) {
     return {
       title,
