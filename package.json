@@ -99,10 +99,10 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.26.0",
+    "@antelopejs/core": "~1.27.0",
     "@antelopejs/dms": "~0.32.1",
     "@antelopejs/interface-dms": "~0.22.0",
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/tooling-configs": "~0.13.0",
     "@iconify/utils": "^3.1.0",
     "@iconify/vue": "^5.0.1",
     "@inertiajs/vue3": "^3.7.1",
@@ -144,7 +144,7 @@
     "vue-tsc": "3.3.14"
   },
   "peerDependencies": {
-    "@antelopejs/core": "~1.26.0"
+    "@antelopejs/core": "~1.27.0"
   },
   "optionalDependencies": {
     "@oxc-parser/binding-darwin-arm64": "^0.160.0",
