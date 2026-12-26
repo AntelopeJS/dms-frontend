@@ -10,7 +10,7 @@ import { standalone } from "./standalone.mjs";
 const SOURCE = readFileSync(new URL("./routing-fixture-routes.mjs", import.meta.url), "utf8");
 const MANIFEST = JSON.stringify({ endpoints: [{ path: "/api/acme/events/*/*", methods: ["POST"] }], proxies: [] });
 const MODULE_ROUTES = 42;
-const OWN_ROUTES = 35;
+const OWN_ROUTES = 36;
 
 /**
  * @param {import("./control.d.ts").JourneyContext} ctx The journey
