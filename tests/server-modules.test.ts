@@ -286,6 +286,15 @@ void describe("Module server declarations", () => {
     );
   });
 
+  void it("may name the root path", () => {
+    const { routes, warnings } = resolved([
+      { id: "home", setup: (s) => s.registerRoute("GET", "/", handler) },
+    ]);
+    assert.deepEqual(warnings, []);
+    assert.equal(matchModuleRoute(routes, "GET", "/")?.route.id, "home");
+    assert.equal(matchModuleRoute(routes, "GET", "/about"), undefined);
+  });
+
   void it("register one handler for several methods", () => {
     const { routes } = resolved([
       {
