@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import {
@@ -32,6 +39,7 @@ function watchedModule(context: TestContext) {
   const copy = getLayerWorkspacePath(workspace, layer);
   return {
     source,
+    copy,
     setUp: () => {
       materializeLayers(workspace, [layer]);
       writeFrontendModuleRegistry(workspace, [layer]);
@@ -125,5 +133,32 @@ void describe("the dev watcher's copy of a module", () => {
         module.copied("app/old/gone.vue") === undefined,
     );
     assert.equal(module.copied("app/new.vue"), "new");
+  });
+
+  void it("follows a file replaced by a folder, and a folder by a file", async (context) => {
+    const module = watchedModule(context);
+    const utils = join(module.source, "app", "utils");
+    const pages = join(module.source, "app", "pages");
+    writeFile(utils, "file");
+    writeFile(join(pages, "index.vue"), "folder");
+    module.setUp();
+    const notices = module.watch();
+    let edits = 0;
+    const edit = () =>
+      writeFile(join(module.source, "app", "page.vue"), `${++edits}`);
+    await eventually(edit, () => module.copied("app/page.vue") !== "first");
+
+    rmSync(utils);
+    writeFile(join(utils, "index.ts"), "folder");
+    rmSync(pages, { recursive: true });
+    writeFile(pages, "file");
+    await eventually(
+      () => {},
+      () =>
+        module.copied("app/utils/index.ts") === "folder" &&
+        statSync(join(module.copy, "app", "pages")).isFile(),
+    );
+    assert.equal(module.copied("app/pages"), "file");
+    assert.equal(notices(), "");
   });
 });

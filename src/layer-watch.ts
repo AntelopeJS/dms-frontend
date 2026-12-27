@@ -5,6 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { getProcessUi, isQuietRun, type Ui } from "@antelopejs/core/cli";
@@ -33,6 +34,7 @@ import { ResolvedLayer } from "./workspace";
 import {
   applyContent,
   applyFile,
+  clearWayTo,
   collectFiles,
   isBlocklistedCopyPath,
   sanitizedBuildDeclaration,
@@ -132,12 +134,16 @@ function take(staged: Set<string>, select: (rel: string) => boolean): string[] {
  * post-stripped form, so a plain copy would always rewrite it (the source still
  * has its scripts) and churn the destination mtime. The frontend build
  * declaration is likewise compared in its rewritten form.
+ *
+ * A folder that took the place of a file goes to `onDirectory`: the watcher
+ * reports only the path it knew as a file, and has to look at it again.
  */
 function createLayerSync(
   src: string,
   dest: string,
   reporter: WatchReporter,
   onStaged: () => void,
+  onDirectory: (path: string) => void,
 ) {
   const fileUpserts = new Set<string>();
   const fileDeletes = new Set<string>();
@@ -155,6 +161,8 @@ function createLayerSync(
       const srcPath = join(src, rel);
       if (!existsSync(srcPath)) return;
       const destPath = join(dest, rel);
+      if (statSync(srcPath).isDirectory()) return onDirectory(srcPath);
+      clearWayTo(dest, destPath);
       if (rel === "package.json") {
         applyContent(
           sanitizedPackageContent(readFileSync(srcPath, "utf-8"), src),
@@ -217,7 +225,9 @@ function createLayerSync(
         (a, b) => a.length - b.length,
       )) {
         try {
-          mkdirSync(join(dest, rel), { recursive: true });
+          const path = join(dest, rel);
+          if (existsSync(path) && !statSync(path).isDirectory()) rmSync(path);
+          mkdirSync(path, { recursive: true });
           failures.applied(rel);
         } catch (err) {
           failures.fail(rel, reporter.describe(classifyFailure(err)));
@@ -598,13 +608,15 @@ export function startLayerWatchers(
     if (!layer.packageName) continue;
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     const src = layer.path;
-    const sync = createLayerSync(src, dest, reporter, passes.arm);
-    syncs.push(sync);
-
     const watcher = chokidar.watch(src, {
       ignored: createWatchFilter(src, workspaceDir),
       persistent: true,
     });
+    const sync = createLayerSync(src, dest, reporter, passes.arm, (path) => {
+      watcher.unwatch(path);
+      watcher.add(path);
+    });
+    syncs.push(sync);
 
     let hasFailed = false;
     watcher.on("error", (error) => {
