@@ -71,6 +71,15 @@ jobs:
     if: needs.select.outputs.tier != 'none'
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: prepare-types
+            files: tests/cli-prepare-types.test.mts
+          - part: others
+            files: tests/cli.test.ts tests/cli-!(prepare-types).test.{ts,mts}
+    name: cli (${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +90,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run test:cli
+      - run: |
+          set -f
+          pnpm run test:cli:files $FILES
+        env:
+          FILES: ${{ matrix.files }}
 
   verify-source-dms:
     needs: select
