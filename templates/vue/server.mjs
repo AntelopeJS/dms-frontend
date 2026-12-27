@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RequestBodyError, UpstreamError } from "./server/auth/backend.mjs";
 import {
@@ -20,7 +20,7 @@ import {
   reportRouting,
   reportStartError,
 } from "./server/cli-report.mjs";
-import { publicBuildFile } from "./server/built-files.mjs";
+import { hasRendererFile, publicBuildFile } from "./server/built-files.mjs";
 import { serveStaticFile } from "./server/static-files.mjs";
 import {
   localeCatalogPreloadTag,
@@ -358,41 +358,6 @@ async function answeredByVite(devServer, request, response) {
 }
 
 /**
- * Whether the renderer has a file at `pathname`: a development source Vite
- * serves (under the workspace or its `public/`), or a built asset the
- * production server serves. Only a path with an extension names one, but for
- * the public files of `/.well-known/` (RFC 8615), which often have none.
- *
- * The path is decoded as Vite and the asset server read it: `%2E` is a dot.
- *
- * @param {ViteDevServer | undefined} devServer
- * @param {string} requested
- * @returns {boolean}
- */
-function hasRendererFile(devServer, requested) {
-  let pathname;
-  try {
-    pathname = decodeURIComponent(requested);
-  } catch {
-    return false;
-  }
-  if (extname(pathname) === "" && !pathname.startsWith("/.well-known/"))
-    return false;
-  if (!devServer) return publicBuildFile(CLIENT_ROOT, requested) !== undefined;
-  const roots = [devServer.config.root, devServer.config.publicDir].filter(
-    Boolean,
-  );
-  return roots.some((root) => {
-    const file = resolve(root, `.${pathname}`);
-    return (
-      file.startsWith(`${resolve(root)}${sep}`) &&
-      existsSync(file) &&
-      statSync(file).isFile()
-    );
-  });
-}
-
-/**
  * Vite's files in development, the build's in production; else a 404.
  *
  * @param {ViteDevServer | undefined} devServer
@@ -428,7 +393,7 @@ export async function handleRequest(request, response) {
   const devServer = await developmentServer();
   const modules = await loadServerModules(devServer);
   /** @param {string} path */
-  const hasFile = (path) => hasRendererFile(devServer, path);
+  const hasFile = (path) => hasRendererFile(devServer, CLIENT_ROOT, path);
   const owner = requestOwner(request.method, pathname, modules, hasFile);
   if (devServer) response.setHeader("x-dms-route-owner", ownerLabel(owner));
   if (owner.kind === "renderer")
