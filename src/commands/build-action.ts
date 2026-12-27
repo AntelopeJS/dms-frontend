@@ -164,7 +164,7 @@ export function productionWorkspace(options: {
   project: string;
   workspace?: string;
 }): string {
-  return options.workspace ?? join(options.project, DEFAULT_WORKSPACE_DIR);
+  return options.workspace || join(options.project, DEFAULT_WORKSPACE_DIR);
 }
 
 interface BuildStep {

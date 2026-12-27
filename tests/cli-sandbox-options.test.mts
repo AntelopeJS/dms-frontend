@@ -166,6 +166,14 @@ function registerStartPortTests(): void {
     );
   });
 
+  void it("serves the default workspace under an empty DMS_WORKSPACE_DIR", async () => {
+    const result = await runCli(["start", "-b", BACKEND_URL, "-p", "0"], {
+      files: builtWorkspace(),
+      env: { DMS_SESSION_SECRET: SESSION_SECRET, DMS_WORKSPACE_DIR: "" },
+    });
+    assert.equal(result.code, 0, result.stderr);
+  });
+
   void it("hands a free port over to the production server", async () => {
     const { server, port } = await listenOnFreePort();
     await closeServer(server);
