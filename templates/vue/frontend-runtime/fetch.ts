@@ -377,7 +377,7 @@ export function useDmsFetch<T>(
     );
   const watched =
     isReactive && sources !== false
-      ? [...reactiveSources, ...(sources ?? [])]
+      ? [derived, ...reactiveSources, ...(sources ?? [])]
       : sources;
   let lastRequest: unknown[] = [];
   const requested = () => {

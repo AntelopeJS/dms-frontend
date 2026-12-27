@@ -498,6 +498,18 @@ void describe("useDmsFetch keys", () => {
     assert.equal(requests.length, 3);
   });
 
+  void it("requests a named key again when its query changes in place", async () => {
+    const { app, requests } = recordingApp();
+    const query = ref({ page: 1 });
+    void app.runWithContext(() =>
+      useDmsFetch("/api/orders", { key: "orders", query }),
+    );
+    await settle();
+    query.value.page = 2;
+    await settle();
+    assert.equal(requests.length, 2);
+  });
+
   void it("gives tests and refreshDmsData the key of a request", async () => {
     const runtime = createDmsFrontendRuntime(async () => "ok");
     const { app } = clientApp(runtime);
