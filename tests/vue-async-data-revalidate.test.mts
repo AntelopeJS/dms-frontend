@@ -246,3 +246,85 @@ void describe("Page refresh", () => {
     assert.equal(calls, polled, "no read once unmounted");
   });
 });
+
+void describe("Page refresh during a read", () => {
+  void it("shows an answer while page refreshes come faster than a read, then reads once for those that waited", async () => {
+    const answers: Array<ReturnType<typeof deferred<string>>> = [];
+    const { shown, root } = toggled("live", () => {
+      const answer = deferred<string>();
+      answers.push(answer);
+      return answer.promise;
+    });
+    const app = mountRuntime(createDmsFrontendRuntime(), root);
+    const refreshPage = () =>
+      app.runWithContext(() => runtimeModule.refreshDmsPageData());
+    answers[0].resolve("v0");
+    await settle();
+    void refreshPage();
+    void refreshPage();
+    assert.equal(answers.length, 3, "a page refresh during a read replaces it");
+    let waited = false;
+    void Promise.all([refreshPage(), refreshPage()]).then(
+      () => (waited = true),
+    );
+    await settle();
+    assert.equal(answers.length, 3, "the read that replaced one answers");
+    answers[2].resolve("v2");
+    await settle();
+    assert.ok(shown.includes("success:v2"), shown.join());
+    assert.equal(
+      answers.length,
+      4,
+      "one read for the page refreshes that waited",
+    );
+    assert.equal(waited, false);
+    answers[3].resolve("v4");
+    await settle();
+    assert.equal(waited, true);
+    assert.equal(shown.at(-1), "success:v4");
+    assert.equal(answers.length, 4);
+    app.unmount();
+  });
+
+  void it("reads nothing after the run a page refresh waits for once refresh(), clear(), a scope move or an unmount stops it", async () => {
+    for (const stop of ["refresh", "clear", "scope", "unmount"]) {
+      const answers: Array<ReturnType<typeof deferred<string>>> = [];
+      const visible = ref(true);
+      let entry: { refresh(): Promise<void>; clear(): void } | undefined;
+      const Live = defineComponent({
+        setup() {
+          entry = useDmsAsyncData("live", () => {
+            const answer = deferred<string>();
+            answers.push(answer);
+            return answer.promise;
+          });
+          return () => h("p");
+        },
+      });
+      const app = mountRuntime(createDmsFrontendRuntime(), {
+        render: () => (visible.value ? h(Live) : null),
+      });
+      const refreshPage = () =>
+        app.runWithContext(() => runtimeModule.refreshDmsPageData());
+      answers[0].resolve("v0");
+      await settle();
+      void refreshPage();
+      void refreshPage();
+      void refreshPage();
+      assert.equal(answers.length, 3, `${stop}: the page refresh waits`);
+      if (stop === "refresh") void entry?.refresh();
+      if (stop === "clear") entry?.clear();
+      if (stop === "scope")
+        app.runWithContext(() => runtimeModule.setDmsAsyncDataScope("next"));
+      if (stop === "unmount") {
+        visible.value = false;
+        await nextTick();
+      }
+      const reads = answers.length;
+      for (const answer of answers) answer.resolve("late");
+      await settle();
+      assert.equal(answers.length, reads, `${stop}: no read after it`);
+      app.unmount();
+    }
+  });
+});
