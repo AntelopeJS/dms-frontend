@@ -268,7 +268,7 @@ void describe("verify-source CLI", () => {
     const options = {
       layer: "./no-such-layer",
       module: ["./no-such-module"],
-      localPackage: ["foo", "@scope/package=../package"],
+      localPackage: ["foo", "@scope/package=./src"],
     };
     assert.deepEqual(
       usageProblems(options).map((problem) => problem.title),
@@ -289,6 +289,12 @@ void describe("verify-source CLI", () => {
       ["tsconfig not found: ./no-such-tsconfig.json"],
     );
     assert.deepEqual(usageProblems({ includeTsconfig: "./tsconfig.json" }), []);
+    assert.deepEqual(
+      usageProblems({ localPackage: ["a=./src", "b=./gone"] }).map(
+        (problem) => problem.title,
+      ),
+      ["Local package path not found: ./gone"],
+    );
 
     const output = memoryUi();
     assert.throws(
