@@ -10,7 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CliError } from "@antelopejs/core/cli";
+import { setTimeout as sleep } from "node:timers/promises";
+import { CliError, getProcessUi } from "@antelopejs/core/cli";
 import { isPidAlive } from "./discovery";
 import { showPath } from "./output";
 
@@ -63,6 +64,30 @@ function failsWith(code: string, action: () => void): boolean {
   }
 }
 
+/** A live process that keeps a lock from being taken, and the file it holds. */
+interface LockHolder {
+  pid: number;
+  path: string;
+}
+
+/** One try at a lock: what releases it once taken, else the live process in the way, when it can be named. */
+interface LockAttempt {
+  release?: () => void;
+  holder?: LockHolder;
+}
+
+/** The locks this process holds. */
+const held = new Set<string>();
+
+/**
+ * Whether the process `pid` that a lock file names still holds it. This very
+ * pid on a lock this process does not hold is a dead run's: a restarted
+ * container gives its processes the same pids again.
+ */
+function isHeld(path: string, pid: number): boolean {
+  return pid === process.pid ? held.has(path) : isPidAlive(pid);
+}
+
 /**
  * Creates `path` holding this pid, false when it exists. It is linked from a
  * file already written, so no other run ever reads it empty.
@@ -78,7 +103,7 @@ function createHeld(path: string): boolean {
   }
 }
 
-function runningProblem(target: string, pid: number, path: string): CliError {
+function runningProblem(target: string, { pid, path }: LockHolder): CliError {
   return new CliError({
     title: `A verification of ${showPath(target)} is already running`,
     reason: `Process ${pid} holds ${path}.`,
@@ -98,9 +123,9 @@ function runningProblem(target: string, pid: number, path: string): CliError {
  * repeat follows the removal of a file a killed run left, so the files on
  * disk bound them.
  *
- * @throws CliError naming the run that is taking the lock over
+ * @returns The run that is taking the lock over, when another one is
  */
-function removeDeadFile(path: string, dead: number, target: string): void {
+function removeDeadFile(path: string, dead: number): LockHolder | undefined {
   const takeover = `${path}.${dead}.takeover`;
   if (createHeld(takeover)) {
     try {
@@ -108,13 +133,12 @@ function removeDeadFile(path: string, dead: number, target: string): void {
     } finally {
       rmSync(takeover, { force: true });
     }
-    return;
+    return undefined;
   }
   const taker = lockHolder(takeover);
-  if (taker === undefined) return;
-  if (isPidAlive(taker)) throw runningProblem(target, taker, takeover);
-  removeDeadFile(takeover, taker, target);
-  removeDeadFile(path, dead, target);
+  if (taker === undefined) return undefined;
+  if (isPidAlive(taker)) return { pid: taker, path: takeover };
+  return removeDeadFile(takeover, taker) ?? removeDeadFile(path, dead);
 }
 
 /**
@@ -132,16 +156,42 @@ function ensureLockDirectory(): void {
   if (!stats.isDirectory() || stats.uid !== uid)
     throw new CliError({
       title: `${LOCK_DIRECTORY} is not a directory of the current user`,
-      reason: "verify-source keeps its locks there.",
+      reason: "The CLI keeps its locks there.",
       fixes: ["Remove it, or set TMPDIR to a directory of your own"],
     });
   chmodSync(LOCK_DIRECTORY, OWNER_ONLY);
 }
 
 /**
+ * Takes the lock at `path`. A lock whose process is gone is removed and taken
+ * over.
+ *
+ * @throws CliError on a lock directory of someone else
+ */
+function takeLock(path: string): LockAttempt {
+  ensureLockDirectory();
+  for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
+    if (createHeld(path)) {
+      held.add(path);
+      return {
+        release: () => {
+          if (held.delete(path) && lockHolder(path) === process.pid)
+            rmSync(path, { force: true });
+        },
+      };
+    }
+    const pid = lockHolder(path);
+    if (pid === undefined) continue;
+    if (isHeld(path, pid)) return { holder: { pid, path } };
+    const holder = removeDeadFile(path, pid);
+    if (holder) return { holder };
+  }
+  return {};
+}
+
+/**
  * Takes the lock of `target` for this process, so a second verification of
- * it stops instead of running beside the first. A lock whose process is gone
- * is removed and taken over.
+ * it stops instead of running beside the first.
  *
  * @param target Absolute real path of the layer, or of the project without `--layer`
  * @returns Releases the lock
@@ -149,18 +199,10 @@ function ensureLockDirectory(): void {
  * lock directory of someone else
  */
 export function lockVerification(target: string): () => void {
-  ensureLockDirectory();
   const path = lockPath(target);
-  for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
-    if (createHeld(path))
-      return () => {
-        if (lockHolder(path) === process.pid) rmSync(path, { force: true });
-      };
-    const holder = lockHolder(path);
-    if (holder === undefined) continue;
-    if (isPidAlive(holder)) throw runningProblem(target, holder, path);
-    removeDeadFile(path, holder, target);
-  }
+  const { release, holder } = takeLock(path);
+  if (release) return release;
+  if (holder) throw runningProblem(target, holder);
   throw new CliError({
     title: `Could not lock the verification of ${showPath(target)}`,
     reason: `${path} was still taken after ${LOCK_ATTEMPTS} attempts.`,
@@ -168,4 +210,45 @@ export function lockVerification(target: string): () => void {
       `Remove ${path} and its .takeover files if no verification is running`,
     ],
   });
+}
+
+const WORKSPACE_POLL_MS = 200;
+
+/** Longer than an install takes: past it, the lock's pid is likely another program's. */
+const WORKSPACE_WAIT_MS = 15 * 60_000;
+
+/**
+ * Takes the lock of a workspace for this process, once the run that is
+ * setting it up has finished: two at once would each delete what the other
+ * writes.
+ *
+ * @param workspaceDir Absolute real path of the workspace
+ * @returns Releases the lock
+ * @throws CliError naming the pid that kept the lock for `WORKSPACE_WAIT_MS`,
+ * or a lock directory of someone else
+ */
+export async function lockWorkspace(workspaceDir: string): Promise<() => void> {
+  const path = lockPath(`workspace:${workspaceDir}`);
+  const deadline = Date.now() + WORKSPACE_WAIT_MS;
+  let isAnnounced = false;
+  for (;;) {
+    const { release, holder } = takeLock(path);
+    if (release) return release;
+    if (holder && !isAnnounced) {
+      isAnnounced = true;
+      getProcessUi().message(
+        "info",
+        `Waiting for process ${holder.pid}, which is setting up ${showPath(workspaceDir)}`,
+      );
+    }
+    if (Date.now() > deadline)
+      throw new CliError({
+        title: `${showPath(workspaceDir)} is still being set up`,
+        reason: `Process ${holder?.pid ?? "unknown"} holds ${holder?.path ?? path}.`,
+        fixes: [
+          `Remove ${holder?.path ?? path} if no ajs dms command is setting it up`,
+        ],
+      });
+    await sleep(WORKSPACE_POLL_MS);
+  }
 }

@@ -9,7 +9,7 @@ import {
 } from "@antelopejs/core/cli";
 import { runCommand, UsageError } from "../common";
 import { toPosixPath } from "../fs-sync";
-import { lockVerification } from "../verify-source-lock";
+import { lockVerification } from "../run-lock";
 import {
   LAYER_PATH_FIX,
   reportVerification,
