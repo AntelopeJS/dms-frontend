@@ -10,11 +10,9 @@ void describe("the NODE_OPTIONS of a dev server or a build", () => {
     );
   });
 
-  void it("puts the caller's heap size last, so it wins over the default", () => {
-    assert.equal(
-      serverNodeOptions("--max-old-space-size=8192"),
-      "--max-old-space-size=4096 --max-old-space-size=8192",
-    );
+  void it("leaves the heap size to a caller that sets one", () => {
+    for (const heap of ["--max-old-space-size=8192", "--max-heap-size=1024"])
+      assert.equal(serverNodeOptions(heap), heap);
   });
 
   void it("gives the default heap alone when the caller sets none", () => {
