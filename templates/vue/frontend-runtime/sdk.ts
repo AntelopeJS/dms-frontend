@@ -225,11 +225,16 @@ export async function installDmsPlugins(
   loadLocaleMessages: DmsLocaleLoader,
   supportedLocales: string[],
 ): Promise<() => Promise<void>> {
+  let chosen = 0;
+  let applied = 0;
   const setLocale = async (
     locale: string,
     options: DmsSetLocaleOptions = {},
   ) => {
+    const choice = ++chosen;
     const messages = await loadLocaleMessages(locale);
+    if (choice < applied) return;
+    applied = choice;
     i18n.setLocaleMessage(locale, messages);
     i18n.locale.value = locale;
     if (

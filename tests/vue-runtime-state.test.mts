@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { router } from "@inertiajs/vue3";
+import { createI18n } from "vue-i18n";
 import {
   $fetch,
   createDmsError,
   type DmsPageProps,
   hydrateDmsPageProps,
+  installDmsPlugins,
   keepSharedOverHistory,
   navigateDms,
   serializeDmsAsyncData,
@@ -341,5 +343,27 @@ void describe("the helpers of a DMS runtime", () => {
         ],
       ],
     );
+  });
+
+  void it("keeps the language chosen last when an earlier one loads slower", async () => {
+    const { app, runtime } = application("locales");
+    const i18n = createI18n({ legacy: false, locale: "en", messages: {} });
+    const loading = new Map<string, () => void>();
+    await installDmsPlugins(
+      app,
+      i18n.global,
+      runtime,
+      (locale) =>
+        new Promise((loaded) => loading.set(locale, () => loaded({}))),
+      ["en", "fr", "de"],
+    );
+    assert.ok(runtime.appContext);
+    const { $i18n } = runtime.appContext;
+    const chosen = [$i18n.setLocale("fr"), $i18n.setLocale("de")];
+    loading.get("de")?.();
+    await chosen[1];
+    loading.get("fr")?.();
+    await chosen[0];
+    assert.equal(i18n.global.locale.value, "de");
   });
 });
