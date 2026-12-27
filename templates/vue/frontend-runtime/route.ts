@@ -350,7 +350,7 @@ export async function visit(
  */
 export function useDmsRoute(pattern?: string): DmsRoute {
   const runtime = useDmsRuntime();
-  runtime.currentRoutePattern = pattern;
+  if (pattern !== undefined) runtime.currentRoutePattern = pattern;
   if (runtime.isServer) {
     updateRoute(runtime, runtime.route.fullPath);
     return runtime.route;

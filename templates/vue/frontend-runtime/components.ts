@@ -357,12 +357,13 @@ export function keepSharedOverHistory(): () => void {
  */
 export function hydrateDmsPageProps(props: DmsPageProps, url?: string): void {
   const runtime = useDmsRuntime();
-  if (url) updateRoute(runtime, url);
   const pageKey = props.error ? `error:${props.path}` : props.path;
   if (pageKey !== runtime.pageKey) {
     runtime.pageKey = pageKey;
     runtime.route.meta = {};
+    runtime.currentRoutePattern = undefined;
   }
+  if (url) updateRoute(runtime, url);
   dropUnusedAsyncData(runtime);
   runtime.currentError.value = null;
   const session = useDmsState<DmsSession | null>("dms-session", () => null);
