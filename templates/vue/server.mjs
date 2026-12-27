@@ -355,7 +355,9 @@ async function answeredByVite(devServer, request, response) {
 /**
  * Whether the renderer has a file at `pathname`: a development source Vite
  * serves (under the workspace or its `public/`), or a built asset the
- * production server serves. Only a path with an extension names one.
+ * production server serves. Only a path with an extension names one, but for
+ * `/.well-known/`, which RFC 8615 reserves for public files and whose files are
+ * often extensionless (`apple-app-site-association`).
  *
  * The path is decoded as Vite and the asset server read it: `%2E` is a dot.
  *
@@ -370,7 +372,8 @@ function hasRendererFile(devServer, requested) {
   } catch {
     return false;
   }
-  if (extname(pathname) === "") return false;
+  if (extname(pathname) === "" && !pathname.startsWith("/.well-known/"))
+    return false;
   if (!devServer) return publicBuildFile(CLIENT_ROOT, requested) !== undefined;
   const roots = [devServer.config.root, devServer.config.publicDir].filter(
     Boolean,
