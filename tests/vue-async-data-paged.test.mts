@@ -302,6 +302,27 @@ void describe("Paged async data over its life", () => {
     assert.equal(list.pages.value.length, 2);
     assert.equal(list.error.value, null);
   });
+
+  void it("loads a key that does not load itself from its first page", async () => {
+    const { app } = clientApp();
+    const folder = ref("a");
+    const list = await app.runWithContext(() =>
+      useDmsPagedData<Page, number>(
+        () => folder.value,
+        async ({ cursor }) => ({
+          items: [`${folder.value}${cursor ?? 0}`],
+          next: (cursor ?? 0) + 1,
+        }),
+        { ...pagedOptions, watch: false },
+      ),
+    );
+    folder.value = "b";
+    await list.loadMore();
+    assert.deepEqual(
+      list.pages.value.flatMap((page) => page.items),
+      ["b0"],
+    );
+  });
 });
 
 void describe("Polling", () => {

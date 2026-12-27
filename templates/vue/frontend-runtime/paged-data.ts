@@ -155,7 +155,7 @@ function pagedControls<TPage, TCursor>(
   );
   const loadMore = async (): Promise<void> => {
     if (call.pending.value) await untilSettled(call);
-    const before = call.data.value;
+    const before = call.placeholder.value ? null : call.data.value;
     if (!before) return call.execute();
     if (before.next === null || controller) return;
     const current = new AbortController();
