@@ -93,6 +93,7 @@ export function createDmsFrontendRuntime(
     serverPrefetches: new Set(),
     asyncDataRuns: new Set(),
     boundAsyncData: new Set(),
+    navigations: 0,
     asyncDataClock: 0,
     runtimeHooks: new Map(),
     serverFetch,
