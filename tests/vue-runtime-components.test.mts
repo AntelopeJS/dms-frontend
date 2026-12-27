@@ -22,6 +22,7 @@ import {
   defineDmsPageMeta,
   dmsPageSuspenseProps,
   type DmsSession,
+  getDmsPage,
   hasDmsPage,
   hydrateDmsPageProps,
   provideDmsFrontendRuntime,
@@ -373,6 +374,29 @@ void describe("Page lookup by path", () => {
     for (const path of ["/legal/terms", "//legal/terms//", "legal/terms?a=/"])
       assert.equal(hasDmsPage(path), true, path);
     assert.equal(hasDmsPage("/legal//terms"), false);
+  });
+
+  void it("falls back to the default dynamic page, after the catch-all one", async () => {
+    const pages = {
+      default: defineComponent({}),
+      "[...slug]": defineComponent({}),
+    };
+    const register = (names: (keyof typeof pages)[]) =>
+      setupFrontendModules([
+        {
+          options: { public: {} },
+          module: {
+            setup(sdk) {
+              for (const name of names)
+                sdk.registerDynamicPage(name, pages[name]);
+            },
+          },
+        },
+      ]);
+    await register(["default"]);
+    assert.equal(getDmsPage({ path: "/any", page: {} }), pages.default);
+    await register(["default", "[...slug]"]);
+    assert.equal(getDmsPage({ path: "/any", page: {} }), pages["[...slug]"]);
   });
 
   void it("reads a long run of slashes in linear time", () => {

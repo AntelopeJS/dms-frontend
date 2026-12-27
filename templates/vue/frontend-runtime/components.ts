@@ -236,7 +236,8 @@ function findDmsPageEntry(
   );
   return name
     ? registry.pages.get(normalizeDmsPageKey(name))
-    : registry.dynamicPages.get(CATCH_ALL_PAGE_KEY);
+    : (registry.dynamicPages.get(CATCH_ALL_PAGE_KEY) ??
+        registry.dynamicPages.get("default"));
 }
 
 /** The path a frontend module registered for a typed backend refusal. */
@@ -411,7 +412,7 @@ export async function preloadDmsPage(props: DmsPageEntryProps): Promise<void> {
   const layoutName =
     props.page.layout?.layout?.componentName ??
     props.page.layout?.componentName;
-  const page = findDmsPageEntry(props) ?? registry.dynamicPages.get("default");
+  const page = findDmsPageEntry(props);
   const layout = layoutName
     ? registry.layouts.get(normalizeDmsName(layoutName))
     : undefined;
