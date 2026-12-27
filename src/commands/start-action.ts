@@ -7,6 +7,7 @@ import {
   writtenUrl,
   parsePort,
   reportManifestSecrets,
+  normalizeBootstrapSecret,
   requireBackendUrl,
   resolveManifestSecrets,
   resolveSessionSecret,
@@ -173,11 +174,12 @@ function reportModuleSetDrift(
 async function reportServedModules(
   backendUrl: string,
   modules: ServedModule[],
+  bootstrapSecret: string | undefined,
 ): Promise<void> {
   const isTaken = await reportFrontendReadyOnceAnswered(
     backendUrl,
     modules,
-    process.env.DMS_BOOTSTRAP_SECRET,
+    bootstrapSecret,
   );
   const ui = getProcessUi();
   if (isTaken) {
@@ -211,6 +213,9 @@ export async function runStart(options: StartOptions): Promise<void> {
   const backendUrl = requireBackendUrl(options.backendUrl);
   const requestedPort = parsePort(options.port);
   const sessionSecret = resolveSessionSecret({ mode: "start" });
+  const bootstrapSecret = normalizeBootstrapSecret(
+    process.env.DMS_BOOTSTRAP_SECRET,
+  );
   const serverPath = join(workspaceDir, "server.mjs");
   const clientPath = join(workspaceDir, "dist", "client", "index.html");
 
@@ -287,7 +292,7 @@ export async function runStart(options: StartOptions): Promise<void> {
         ]),
         footer: "Ctrl+C to stop",
       });
-      void reportServedModules(backendUrl, built);
+      void reportServedModules(backendUrl, built, bootstrapSecret);
       void reportAvailableUpdate({ isFollowed: true });
     },
   });
