@@ -33,6 +33,7 @@ import { ResolvedLayer } from "./workspace";
 import {
   applyContent,
   applyFile,
+  collectFiles,
   isBlocklistedCopyPath,
   sanitizedBuildDeclaration,
   sanitizedPackageContent,
@@ -198,6 +199,14 @@ function createLayerSync(
     deleteFile: (p: string) => stage(p, fileDeletes, fileUpserts),
     createDir: (p: string) => stage(p, dirCreates, dirDeletes),
     deleteDir: (p: string) => stage(p, dirDeletes, dirCreates),
+    /** Stages the deletion of everything in the copy whose source is gone. */
+    deleteStale(): void {
+      for (const path of collectFiles(dest)) {
+        const source = join(src, path);
+        if (isBlocklistedCopyPath(dest, join(dest, path))) continue;
+        if (!existsSync(source)) stage(source, fileDeletes, fileUpserts);
+      }
+    },
     /** Every path the next pass touches, relative to `src`. */
     pending(): string[] {
       return [...dirCreates, ...fileUpserts, ...fileDeletes, ...dirDeletes];
@@ -525,6 +534,9 @@ function createWatchFilter(
  * workspace. Vite HMR then picks up the change through the workspace
  * copy exactly as if we were developing inside the workspace itself.
  *
+ * Each watcher first compares its layer with the copy, so an edit made while
+ * the dependencies were installed is applied too.
+ *
  * Returns an async stop function that flushes any pending batch and closes
  * every watcher. Callers should invoke it on SIGINT/SIGTERM and before
  * exiting.
@@ -590,7 +602,6 @@ export function startLayerWatchers(
     syncs.push(sync);
 
     const watcher = chokidar.watch(src, {
-      ignoreInitial: true,
       ignored: createWatchFilter(src, workspaceDir),
       persistent: true,
     });
@@ -611,6 +622,7 @@ export function startLayerWatchers(
     watcher.on("unlink", (p) => sync.deleteFile(p));
     watcher.on("addDir", (p) => sync.createDir(p));
     watcher.on("unlinkDir", (p) => sync.deleteDir(p));
+    watcher.once("ready", () => sync.deleteStale());
 
     watchers.push(watcher);
   }

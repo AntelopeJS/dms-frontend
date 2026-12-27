@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import {
@@ -107,5 +107,23 @@ void describe("the dev watcher's copy of a module", () => {
       () => module.copied("app/page.vue") !== "first",
     );
     assert.ok(Number(module.copied("app/page.vue")) > 0);
+  });
+
+  void it("catches up with edits made before the watcher starts", async (context) => {
+    const module = watchedModule(context);
+    writeFile(join(module.source, "app", "old", "gone.vue"), "gone");
+    module.setUp();
+    writeFile(join(module.source, "app", "page.vue"), "second");
+    writeFile(join(module.source, "app", "new.vue"), "new");
+    rmSync(join(module.source, "app", "old"), { recursive: true });
+    module.watch();
+    await eventually(
+      () => {},
+      () =>
+        module.copied("app/page.vue") === "second" &&
+        module.copied("app/new.vue") === "new" &&
+        module.copied("app/old/gone.vue") === undefined,
+    );
+    assert.equal(module.copied("app/new.vue"), "new");
   });
 });
