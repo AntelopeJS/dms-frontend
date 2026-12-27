@@ -52,6 +52,12 @@ export function cmdBuild(): Command {
         "Build the workspace --setup-only set up, as it is, without setting it up again; exit 3 when it is not prepared",
       ).conflicts(["setupOnly", "force"]),
     )
+    .addOption(
+      new Option(
+        "--no-compress",
+        "Leave out the Brotli and gzip copies of the client assets, for a build that serves tests",
+      ),
+    )
     .action(async (options: BuildOptions) =>
       (await import("./build-action")).runBuild(options),
     );

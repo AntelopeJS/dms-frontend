@@ -13,7 +13,7 @@ import { standalone } from "./standalone.mjs";
 
 export const BUILD_TIMEOUT_MS = 900_000;
 const COMPRESSIBLE = new Set([".css", ".html", ".js", ".json", ".svg"]);
-const STEPS = ["✔ Built the client bundle", "✔ Compressed the client assets", "✔ Built the SSR bundle", "✔ Built the e-mail bundle", "✔ Built the server modules"];
+const STEPS = ["✔ Built the SSR bundle", "✔ Built the client bundle", "✔ Built the e-mail bundle", "✔ Built the server modules", "✔ Compressed the client assets"];
 
 /**
  * @param {string} dir A directory
@@ -78,7 +78,7 @@ function expectedEntryWeight(workspace) {
 export const journeys = [
   {
     id: "build-output",
-    title: "build writes the client, compressed, SSR, e-mail and server bundles in the order the page shows, reports the client entry, keeps no secret, and start serves the result",
+    title: "build writes the client, compressed, SSR, e-mail and server bundles, reports the client entry, keeps no secret, and start serves the result",
     entryPoint: "ajs dms build --workspace <dir> from the run's playground, then ajs dms start --workspace <dir>",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
@@ -93,7 +93,8 @@ export const journeys = [
         ctx.equal("header: the project and the environment", lines[0], "ajs dms build  . · docs"),
         ctx.equal("a new workspace is generated, then its dependencies installed", lines.slice(1, 3), ["✔ Workspace generated", "✔ Installed <n> packages"]),
         ctx.equal("then the build starts in the workspace", lines.slice(3, 5), ["ℹ Building for production", `  Workspace  ${workspace}`]),
-        ctx.equal("the five steps, in this order", lines.slice(5, 10), STEPS),
+        ctx.equal("the five steps, each once, in any order", lines.slice(5, 10).sort(), STEPS),
+        ctx.holds("the client assets are compressed after the client bundle", lines.indexOf("✔ Built the client bundle") < lines.indexOf("✔ Compressed the client assets"), first.stderr),
         ctx.holds("Vite's warnings are counted and, piped, listed in full", /^▲ \d+ Vite warnings?$/.test(lines[warning] ?? "") && lines[warning + 1]?.startsWith("  "), lines[warning]),
         ctx.equal("the client entry report: its weight, then the share of the shared code and of each module, largest first", lines.slice(entry, entry + 1 + weight.shares.length), [
           `ℹ Client entry ${humanSize(weight.brotli)} Brotli (${humanSize(weight.bytes)}), loaded first by every page`,

@@ -455,7 +455,7 @@ void describeSignals(
       }
     });
 
-    void it("keeps the interrupted build step and names the stopped build on Ctrl+C", async () => {
+    void it("keeps every interrupted build step and names the stopped build on Ctrl+C", async () => {
       const run = startCli({
         args: ["build", "--project", signalsProject()],
         env: {
@@ -472,7 +472,7 @@ void describeSignals(
       assert.deepEqual(await run.exited, { code: 130, signal: null });
       assert.match(
         run.output(),
-        /\n– Client bundle stopped(?: \S+)?\n■ Stopped the production build · ran \d+(ms|\.\ds)\n$/,
+        /(?:\n– (?:Client|SSR|E-mail|Server modules) bundle stopped(?: \S+)?){4}\n■ Stopped the production build · ran \d+(ms|\.\ds)\n$/,
       );
       assert.doesNotMatch(run.output(), /failed/);
       await assertTreeGone(pids);
