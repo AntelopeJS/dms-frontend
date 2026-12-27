@@ -7,12 +7,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
 import { isObjectLike, isText } from "./internal/guards";
-import { runFramedCommand } from "./common";
+import { runFramedCommand, toPosixPath } from "./common";
 import { listTsconfigFiles } from "./tsconfig-files";
 import type { ResolvedLayer } from "./common";
 import {
@@ -75,21 +75,17 @@ const DIAGNOSTIC = /^(.+?)\(\d+,\d+\): (error .*)$/;
 
 /**
  * `component` and the diagnostics of `lines` that name it, the errors that
- * stopped its declaration; the file alone when none does.
+ * stopped its declaration; the file alone when none does. The lines are
+ * mapped, so they name it as `shown`.
  */
 function stoppedBy(
   component: string,
-  workspace: string,
+  shown: string,
   lines: readonly string[],
 ): string {
   const errors = lines.flatMap((line) => {
     const match = DIAGNOSTIC.exec(line);
-    if (match?.[1] === undefined || match[2] === undefined) return [];
-    const file = resolve(workspace, match[1]);
-    const same =
-      file === component ||
-      (existsSync(file) && realpathSync.native(file) === component);
-    return same ? [match[2]] : [];
+    return match?.[1] === shown && match[2] !== undefined ? [match[2]] : [];
   });
   return errors.length === 0
     ? `${component}: no error was reported for it`
@@ -181,10 +177,12 @@ export async function emitVueDeclarations(
     DECLARATIONS_CONFIG,
     "--noCheck",
   ];
+  const lines: string[] = [];
   const result = await runFramedCommand(process.execPath, typecheckArguments, {
     name: "vue-tsc",
     cwd: workspace,
     mapLine: context.mapLine,
+    onLine: (line) => lines.push(line),
   });
   const sources = table.map(({ source }) => source);
   let explanation: string;
@@ -235,7 +233,11 @@ export async function emitVueDeclarations(
     reason: `vue-tsc --noCheck exited with code ${result.code} and wrote no declaration for these components.${context.isVerbose ? " Its output is above." : ""}`,
     details: [
       ...missing.map((component) =>
-        stoppedBy(component, workspace, result.lines),
+        stoppedBy(
+          component,
+          context.mapLine(toPosixPath(relative(workspace, component))),
+          lines,
+        ),
       ),
       ...(failure.details ?? []),
     ],

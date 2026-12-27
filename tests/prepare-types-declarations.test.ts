@@ -11,7 +11,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, parse, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  join,
+  parse,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { after, describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import { pathToFileURL } from "node:url";
@@ -22,6 +30,7 @@ import {
   relocateTsconfig,
 } from "../src/prepare-types-relocate";
 import { ViteWarnings } from "../src/vite-output";
+import { toPosixPath } from "../src/common";
 import { listTree, readText } from "./helpers/files";
 
 const TEMPLATE = resolve("templates", "vue");
@@ -143,6 +152,41 @@ function typecheck(out: string): string {
 function files(root: string): string[] {
   return listTree(root).sort();
 }
+
+void describe("a component left without a declaration", () => {
+  void it("names the error of a component by the path as the output shows it", async () => {
+    const source = moduleImporting(directory());
+    const out = workspace();
+    writeFileSync(
+      join(source, "app", "Grid.vue"),
+      [
+        '<script setup lang="ts" generic="T">',
+        "interface Props { item: T }",
+        "defineProps<Props>();",
+        "</script>",
+        "<template><p /></template>",
+        "",
+      ].join("\n"),
+    );
+    const printed = toPosixPath(relative(out, source));
+    await assert.rejects(
+      emitVueDeclarations(
+        {
+          workspace: out,
+          isVerbose: false,
+          mapLine: (line) => line.replaceAll(printed, "@shop"),
+          warnings: new ViteWarnings(),
+          env: process.env,
+        },
+        [{ path: source, packageName: "@test/shop" }],
+        () => undefined,
+      ),
+      (error: Error) =>
+        error instanceof CliError &&
+        /Grid\.vue: error TS4025/.test(error.problem.details?.[0] ?? ""),
+    );
+  });
+});
 
 void describe("emitVueDeclarations", () => {
   void it("writes the global types of the components under the output, not in the node_modules of the sources", async () => {
