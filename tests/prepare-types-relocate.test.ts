@@ -393,7 +393,6 @@ void describe("vueDeclarationsConfig", () => {
           rootDir: "../../..",
         },
         include: ["../../dms/core/**/*.vue", "../shop-vue/**/*.vue"],
-        vueCompilerOptions: { globalTypesPath: "./vue-global-types.d.ts" },
       },
     );
   });
