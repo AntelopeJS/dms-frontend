@@ -15,7 +15,7 @@ import {
   VERBOSE_OUTPUT_HINT,
 } from "../src/child-output";
 import type { ResolvedLayer } from "../src/workspace";
-import { runFramedCommand } from "../src/child-command";
+import { runFramedCommand, runWorkspacePnpm } from "../src/child-command";
 
 const WORKSPACE = "/home/user/.antelopejs/dms-frontend/f6af15c7221e3402";
 
@@ -58,6 +58,23 @@ void describe("the output a framed child leaves", () => {
     assert.equal(result.code, 1);
     assert.deepEqual(result.lines, ["line 1", "line 2", "ERR_PNPM_FETCH_404"]);
   });
+});
+
+void describe("a machine without pnpm", () => {
+  void it(
+    "is told to install pnpm",
+    { skip: process.platform === "win32" },
+    async () => {
+      await assert.rejects(
+        runWorkspacePnpm(["install"], {
+          name: "pnpm",
+          cwd: tmpdir(),
+          env: { PATH: "" },
+        }),
+        /pnpm is not installed/,
+      );
+    },
+  );
 });
 
 void describe("the output a failure replays", () => {
