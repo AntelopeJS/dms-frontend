@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:net";
-import { CliError } from "@antelopejs/core/cli";
+import { CliError, type CliProblem } from "@antelopejs/core/cli";
 import { isObjectLike } from "./internal/guards";
 
 /**
@@ -23,6 +23,44 @@ export interface ReservedPort {
   release: () => Promise<void>;
 }
 
+/** Why a server could not listen. */
+export interface ListenError {
+  code?: string;
+  message: string;
+  host: string;
+  port: number;
+}
+
+/** What the CLI says when the server could not listen. */
+export function describeListenError(error: ListenError): CliProblem {
+  const { code, host, port } = error;
+  if (code === "EADDRINUSE") {
+    return {
+      title: `Port ${port} is already in use`,
+      reason: `Another process is listening on ${host}:${port}.`,
+      fixes: ["Stop it, or pass another port: -p <port>"],
+    };
+  }
+  if (code === "EADDRNOTAVAIL") {
+    return {
+      title: `The server cannot listen on ${host}:${port}`,
+      reason: `${host} is not an address of this machine.`,
+      fixes: ["Set HOST to one of its addresses, or unset it"],
+    };
+  }
+  if (code === "EACCES") {
+    return {
+      title: `The server cannot listen on ${host}:${port}`,
+      reason: "Permission denied: ports below 1024 need elevated privileges.",
+      fixes: ["Pass a port above 1023: -p <port>"],
+    };
+  }
+  return {
+    title: `The server cannot listen on ${host}:${port}`,
+    reason: error.message,
+  };
+}
+
 /**
  * Bind without a host so a process listening on
  * any interface counts as a conflict.
@@ -34,10 +72,15 @@ export interface ReservedPort {
  * start.
  */
 function tryListen(port: number): Promise<Server | undefined> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const server = createServer((socket) => socket.destroy());
     server.unref();
-    server.once("error", () => resolve(undefined));
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      const { code, message } = error;
+      if (code === "EADDRINUSE") return resolve(undefined);
+      const problem = { code, message, host: "0.0.0.0", port };
+      reject(new CliError(describeListenError(problem)));
+    });
     server.listen({ port }, () => resolve(server));
   });
 }

@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { connect, createServer, type Server } from "node:net";
+import { connect, createServer, Server } from "node:net";
 import { describe, it } from "node:test";
 import { reserveFreePort, reservePort } from "../src/ports";
 import { boundAddress } from "./helpers/net";
@@ -151,6 +151,19 @@ void describe("reservePort", () => {
     const again = await reservePort(port);
     assert.equal(again?.port, port);
     await again?.release();
+  });
+
+  void it("tells a port that needs privileges from a busy one", async (context) => {
+    context.mock.method(Server.prototype, "listen", function (this: Server) {
+      const refusal = Object.assign(new Error("listen EACCES"), {
+        code: "EACCES",
+      });
+      queueMicrotask(() => this.emit("error", refusal));
+      return this;
+    });
+    const refused = /cannot listen on 0\.0\.0\.0:80/;
+    await assert.rejects(reservePort(80), refused);
+    await assert.rejects(reserveFreePort(80), refused);
   });
 
   void it("does not move to another port when the requested one is busy", async () => {
