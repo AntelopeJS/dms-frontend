@@ -78,7 +78,7 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
 ```bash
 pnpm install
 pnpm build
-pnpm lint          # oxlint, interface ranges, the docs reference check and the source checks
+pnpm lint          # oxlint, the docs reference check and the source checks
 pnpm typecheck
 pnpm test
 ```

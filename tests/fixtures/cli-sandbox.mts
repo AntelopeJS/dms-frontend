@@ -114,9 +114,9 @@ export async function runCli(
     );
     return { code: 0, stdout, stderr, sandbox };
   } catch (err: unknown) {
-    if (!isExecFailure(err)) throw err;
+    if (!isExecFailure(err) || !isNumber(err.code)) throw err;
     return {
-      code: isNumber(err.code) ? err.code : 1,
+      code: err.code,
       stdout: err.stdout ?? "",
       stderr: err.stderr ?? "",
       sandbox,

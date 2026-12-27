@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:net";
-import { CliError } from "@antelopejs/core/cli";
+import { CliError, type CliProblem } from "@antelopejs/core/cli";
 import { isObjectLike } from "./internal/guards";
 
 /**
@@ -23,6 +23,47 @@ export interface ReservedPort {
   release: () => Promise<void>;
 }
 
+/** Why a server could not listen. */
+export interface ListenError {
+  code?: string;
+  message: string;
+  host: string;
+  port: number;
+}
+
+/** What the CLI says when the server could not listen. */
+export function describeListenError(error: ListenError): CliProblem {
+  const { code, host, port } = error;
+  if (code === "EADDRINUSE") {
+    return {
+      title: `Port ${port} is already in use`,
+      reason: `Another process is listening on ${host}:${port}.`,
+      fixes: ["Stop it, or pass another port: -p <port>"],
+    };
+  }
+  if (code === "EADDRNOTAVAIL") {
+    return {
+      title: `The server cannot listen on ${host}:${port}`,
+      reason: `${host} is not an address of this machine.`,
+      fixes: ["Set HOST to one of its addresses, or unset it"],
+    };
+  }
+  if (code === "EACCES") {
+    return {
+      title: `The server cannot listen on ${host}:${port}`,
+      reason:
+        port < 1024
+          ? "Permission denied: ports below 1024 need elevated privileges."
+          : "Permission denied: the system keeps this port for itself.",
+      fixes: ["Pass another port, above 1023: -p <port>"],
+    };
+  }
+  return {
+    title: `The server cannot listen on ${host}:${port}`,
+    reason: error.message,
+  };
+}
+
 /**
  * Bind without a host so a process listening on
  * any interface counts as a conflict.
@@ -34,10 +75,15 @@ export interface ReservedPort {
  * start.
  */
 function tryListen(port: number): Promise<Server | undefined> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const server = createServer((socket) => socket.destroy());
     server.unref();
-    server.once("error", () => resolve(undefined));
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      const { code, message } = error;
+      if (code === "EADDRINUSE") return resolve(undefined);
+      const problem = { code, message, host: "0.0.0.0", port };
+      reject(new CliError(describeListenError(problem)));
+    });
     server.listen({ port }, () => resolve(server));
   });
 }
@@ -49,7 +95,7 @@ function tryListen(port: number): Promise<Server | undefined> {
  * silently — ajs dms must know the real port, since it is sent to the
  * backend as the manifest's `clientUrl`.
  *
- * @returns The reservation, with `isFallback` true when `preferred` was busy.
+ * @returns The reservation, with `isFallback` true when `preferred` was busy or refused.
  * Port 0 never falls back: the system picks a free port for it.
  */
 export async function reserveFreePort(
@@ -57,10 +103,16 @@ export async function reserveFreePort(
   range: number = PORT_FALLBACK_RANGE,
 ): Promise<ReservedPort & { isFallback: boolean }> {
   const end = Math.min(preferred + range, MAX_TCP_PORT);
+  let refusal: unknown;
   for (let port = preferred; port <= end; port++) {
-    const reserved = await reservePort(port);
-    if (reserved) return { ...reserved, isFallback: port !== preferred };
+    try {
+      const reserved = await reservePort(port);
+      if (reserved) return { ...reserved, isFallback: port !== preferred };
+    } catch (error) {
+      refusal ??= error;
+    }
   }
+  if (refusal) throw refusal;
   throw new CliError({
     title: `No free port found between ${preferred} and ${end}`,
     fixes: ["Free one of these ports, or pass another one: -p <port>"],

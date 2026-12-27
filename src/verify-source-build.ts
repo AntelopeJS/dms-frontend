@@ -1,5 +1,5 @@
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
   CliError,
   getProcessTasks,
@@ -22,7 +22,7 @@ import {
   errorsInFiles,
   parseTypeCheckOutput,
 } from "./typecheck-output";
-import { listTsconfigFiles } from "./tsconfig-files";
+import { readTsconfig, type Tsconfig } from "./tsconfig-files";
 import { VERIFY_SOURCE_COMMAND } from "./verify-source-result";
 import type { IncludedFiles } from "./verify-source-sources";
 import { reportViteWarnings, ViteWarnings } from "./vite-output";
@@ -107,6 +107,36 @@ function workspaceOptionsForJavaScript(workspace: string) {
   return { allowJs: true, checkJs: true, types: [...types, "node"] };
 }
 
+/** The `node_modules` folders of `folder` and of the folders above it. */
+function nodeModulesAbove(folder: string): string[] {
+  const parent = dirname(folder);
+  return [
+    join(folder, "node_modules"),
+    ...(parent === folder ? [] : nodeModulesAbove(parent)),
+  ];
+}
+
+/**
+ * Where the program finds the type packages of a project tsconfig. TypeScript
+ * looks beside the tsconfig it runs, which is the workspace's: the project's
+ * folders come first here. A type package outside `@types`, such as
+ * `vitest/globals`, is only found by its name: with no name, or with `*`,
+ * TypeScript would load every package of a `node_modules` listed here.
+ */
+function projectTypeRoots(
+  workspace: string,
+  path: string,
+  { types, typeRoots }: Tsconfig,
+): string[] {
+  const installed = nodeModulesAbove(dirname(path));
+  const declared = (folder: string) => join(folder, "@types");
+  return [
+    ...(typeRoots ?? installed.map(declared)),
+    declared(join(workspace, "node_modules")),
+    ...(types && !types.includes("*") ? installed : []),
+  ];
+}
+
 /** The tsconfig `writeIncludedFilesConfig` writes. */
 interface IncludedFilesConfig {
   extends: string[];
@@ -122,8 +152,9 @@ interface IncludedFilesConfig {
  *
  * The program has the compiler options of the project tsconfig, or those of
  * the workspace for JavaScript, with the workspace's path aliases, global
- * declarations and auto-imports. It emits nothing, so the options that place
- * or keep output (`rootDir`, `composite`, `incremental`) are reset.
+ * declarations and auto-imports, and the type packages of the project. It
+ * emits nothing, so the options that place or keep output (`rootDir`,
+ * `composite`, `incremental`) are reset.
  * Without globs, its files are those the project tsconfig includes, listed
  * one by one, since its `files` give way to the workspace declarations.
  */
@@ -137,16 +168,19 @@ export async function writeIncludedFilesConfig(
     composite: false,
     incremental: false,
   };
+  const { tsconfig } = included;
+  const project = tsconfig && (await readTsconfig(workspace, tsconfig));
   const config: IncludedFilesConfig = {
-    extends: [included.tsconfig ?? WORKSPACE_CONFIG, WORKSPACE_PATHS],
-    compilerOptions: included.tsconfig
-      ? checkOnly
-      : { ...workspaceOptionsForJavaScript(workspace), ...checkOnly },
+    extends: [tsconfig ?? WORKSPACE_CONFIG, WORKSPACE_PATHS],
+    compilerOptions: {
+      ...(project
+        ? { typeRoots: projectTypeRoots(workspace, tsconfig, project) }
+        : workspaceOptionsForJavaScript(workspace)),
+      ...checkOnly,
+    },
     files: INCLUDED_FILES_DECLARATIONS,
     include:
-      included.globs.length > 0 || !included.tsconfig
-        ? included.globs
-        : await listTsconfigFiles(workspace, included.tsconfig),
+      included.globs.length > 0 || !project ? included.globs : project.files,
   };
   writeFileSync(
     join(workspace, INCLUDED_FILES_CONFIG),
@@ -335,7 +369,7 @@ async function readProgramFiles(
   context: VerificationContext,
   program: TypeCheckProgram,
 ): Promise<ReadonlySet<string>> {
-  const files = await listTsconfigFiles(context.workspace, program.config);
+  const { files } = await readTsconfig(context.workspace, program.config);
   const shown = files
     .map((file) => toPosixPath(relative(context.workspace, file)))
     .filter((file) => !INCLUDED_FILES_DECLARATIONS.includes(file));

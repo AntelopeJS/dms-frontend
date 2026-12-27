@@ -10,6 +10,9 @@ const HEADER_OVERFLOW_RESPONSE =
   `Connection: close\r\n\r\n${HEADER_OVERFLOW_BODY}`;
 const BAD_REQUEST_RESPONSE =
   "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n";
+const REQUEST_TIMEOUT = "ERR_HTTP_REQUEST_TIMEOUT";
+const REQUEST_TIMEOUT_RESPONSE =
+  "HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n";
 /**
  * A browser retries a refused page with the same cookies: one hint per
  * minute is enough to explain them all.
@@ -46,7 +49,10 @@ function warnHeaderOverflow(maxHeaderSize) {
  * @param {number} maxHeaderSize
  */
 export function handleClientError(error, socket, maxHeaderSize) {
-  let response = BAD_REQUEST_RESPONSE;
+  let response =
+    error.code === REQUEST_TIMEOUT
+      ? REQUEST_TIMEOUT_RESPONSE
+      : BAD_REQUEST_RESPONSE;
   if (error.code === HEADER_OVERFLOW) {
     response = HEADER_OVERFLOW_RESPONSE;
     warnHeaderOverflow(maxHeaderSize);

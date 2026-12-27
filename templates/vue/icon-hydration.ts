@@ -139,17 +139,34 @@ function addSymbolToDocument(id: string, viewBox: string, body: string): void {
 }
 
 /**
+ * `body` with the ids it declares (a gradient's, a mask's) named
+ * `<prefix>-<index>`, where they are declared and where they are used.
+ */
+function renameIds(body: string, prefix: string): string {
+  const ids = [...body.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+  if (!ids.length) return body;
+  return body.replace(
+    /([#;"])([^#;".()\s]+)(?=[")]|\.[a-z])/g,
+    (match: string, before: string, id: string) =>
+      ids.includes(id) ? `${before}${prefix}-${ids.indexOf(id)}` : match,
+  );
+}
+
+/**
  * The icon drawn as a `<use>` of its symbol in the page's sprite, rather than
  * with its whole body: an icon shown on every row of a table is sent once.
  * The symbol is keyed by the drawn body and view box, so a flipped or rotated
- * icon is a symbol of its own. Left inline on a server render that collects no
- * symbols, and for an empty icon.
+ * icon is a symbol of its own. The ids inside the body are left out of the key,
+ * because `@iconify/vue` renames them at each render, and are named after the
+ * symbol. Left inline on a server render that collects no symbols, and for an
+ * empty icon.
  */
 function spriteIcon(vnode: VNode, symbols: IconSymbols | null): VNode {
   const { props } = vnode;
   if (vnode.type !== "svg" || !isIconSvgProps(props)) return vnode;
-  const { innerHTML: body, viewBox } = props;
-  const id = `${SYMBOL_PREFIX}${digest(`${viewBox}\n${body}`)}`;
+  const { innerHTML, viewBox } = props;
+  const id = `${SYMBOL_PREFIX}${digest(`${viewBox}\n${renameIds(innerHTML, "id")}`)}`;
+  const body = renameIds(innerHTML, id);
   if (symbols) symbols.set(id, symbolMarkup(id, viewBox, body));
   else if (typeof document !== "undefined")
     addSymbolToDocument(id, viewBox, body);

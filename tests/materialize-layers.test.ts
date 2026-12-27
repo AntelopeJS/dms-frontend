@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import {
+  createFrontendModuleRegistry,
   getLayerWorkspacePath,
   installDeps,
   materializeLayers,
@@ -130,6 +131,71 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
+  });
+});
+
+void describe("what materializeLayers copies", () => {
+  void it("copies the layer without its broken links", () => {
+    const root = temporaryDirectory("materialize-broken-link-");
+    const path = writePackage(join(root, "module"), {
+      name: "@fixture/module",
+    });
+    symlinkSync("someone@host.1:2", join(path, ".#page.vue"));
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+
+    materializeLayers(workspace, [layer]);
+
+    assert.deepEqual(listNames(getLayerWorkspacePath(workspace, layer)), [
+      "package.json",
+    ]);
+  });
+
+  void it("refuses a layer whose package.json has no name", () => {
+    const root = temporaryDirectory("materialize-unnamed-");
+    const path = join(root, "module");
+    mkdirSync(path);
+    writeFileSync(join(path, "package.json"), "{}\n");
+
+    assert.throws(
+      () => materializeLayers(join(root, "workspace"), [{ path }]),
+      /No name in the package\.json of .*module/,
+    );
+  });
+
+  void it("registers a module whose package name holds a dot", () => {
+    const root = temporaryDirectory("materialize-dotted-");
+    const packageName = "@fixture/billing.io";
+    const path = writePackage(join(root, "module"), { name: packageName });
+    const register = (name: string) =>
+      createFrontendModuleRegistry(join(root, "workspace"), [
+        { path, packageName: name },
+      ]).modules.map((module) => module.id);
+
+    assert.deepEqual(register(packageName), ["fixture__billing.io"]);
+    assert.throws(() => register(".."), /Invalid or duplicate/);
+  });
+
+  void it("copies the folders that share only their case with a build folder", () => {
+    const root = temporaryDirectory("materialize-case-");
+    const path = writePackage(join(root, "module"), {
+      name: "@fixture/module",
+    });
+    for (const name of ["Coverage", "DIST"]) {
+      mkdirSync(join(path, "app", name), { recursive: true });
+      writeFileSync(join(path, "app", name, "Map.vue"), "<template />\n");
+    }
+    for (const name of [".ENV", ".NpmRc"])
+      writeFileSync(join(path, "app", name), "TOKEN=1\n");
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+
+    materializeLayers(workspace, [layer]);
+
+    const copy = getLayerWorkspacePath(workspace, layer);
+    assert.deepEqual(listNames(join(copy, "app")).sort(), ["Coverage", "DIST"]);
   });
 });
 

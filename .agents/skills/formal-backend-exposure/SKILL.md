@@ -88,7 +88,7 @@ A modeling error sits in one of three places:
 
 - `contract.mjs` reads the docs wrongly. Check the sentence the rule cites. Where the docs are silent, the contract follows the TSDoc of the covered function, and a disagreement is a finding about that TSDoc, not a reason to copy the code. The contract's own readings: a trailing slash names the same path; the icon endpoint is `/api/_dms/icons` and the paths under it; public endpoint methods and header names are case-insensitive; two equally specific proxies leave the choice to declaration order, so the rules accept either.
 - `inputs.mjs` makes a request no browser or caller sends. Node's HTTP client and parser pass every target verbatim, so odd targets are real. Only the seven methods `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` and `OPTIONS` are generated: `fetch` refuses `TRACE`, and the proxy answers 502.
-- `drive.mjs` loses track of the server. The check sets the declarations in the environment for each case, and the server reads them on each request in a workspace without built server modules (`loadServerModules`, module-server.mjs:291-323). A change that caches them, or a built `templates/vue/dist`, makes `DeclaredPrefixesReach` break on cases that follow another deployment. That is a harness error: run one deployment per process.
+- `drive.mjs` loses track of the server. The check sets the declarations in the environment for each case, and the server reads them on each request in a workspace without built server modules (`loadServerModules`, module-server.mjs). A change that caches them, or a built `templates/vue/dist`, makes `DeclaredPrefixesReach` break on cases that follow another deployment. That is a harness error: run one deployment per process.
 
 Otherwise the break is real. Assert only what the visitor and the backend observe: the status, and the backend's method, path, query and headers.
 
@@ -106,13 +106,13 @@ Paths are under `templates/vue/`.
 
 | What the check drives | Code |
 | --- | --- |
-| Refusing a foreign target | `isOriginForm` (server/request-target.mjs:5-20), `hasOriginFormTarget` (server/request-target.mjs:58-72), `handleRequestSafely` (server.mjs:527-547) |
-| Who answers a path | `handleRequest` (server.mjs:441-500), `requestOwner`, `reachesBackend` (server/request-routing.mjs:20-75), `isRendererFilePath` (server/module-routes.mjs:44-55), `isIconRequest` (server/icons.mjs:195-207), `ICON_API_PATH` (icon-api.mjs:7) |
-| Reading the declarations | `currentDeclarations`, `serverModules`, `loadServerModules` (server/module-server.mjs:243-341), `reconfirmSession` (server/module-server.mjs:343-369, no module here), `environmentBackendProxies` (server/public-endpoints.mjs:177-204), `allowedPublicEndpoints`, `compilePublicEndpoint` (server/public-endpoints.mjs:257-304) |
-| Valid proxies and their order | `proxyRejection`, `resolveBackendProxies`, `matchBackendProxy` (server/backend-proxies.mjs:53-160), `compilePathPattern` (server/path-patterns.mjs:25-61) |
-| Session, Origin and public endpoints | `BEARER_HEADERS`, `proxyAccess`, `matchPublicEndpoint` (server/public-endpoints.mjs:64-75, 321-379), `isSameOrigin` (server/auth/client-ip.mjs:140-155), `readSession` with its 30 days (server/auth/session.mjs:216-227) |
-| What the backend receives | `proxy` (server/proxy-request.mjs:9-58), `backendHeaders` (server/backend-request.mjs:7-38), `relayedHeaders`, `CLIENT_HEADERS`, `isCrossOrigin`, `uiHeaders` (server/auth/backend.mjs:10-116), `forwardedHeaders` (server/auth/client-ip.mjs:83-107), `backendUrl` (server/request-target.mjs:22-39), `sendWithinLimit` (server/proxy-transfers.mjs:116-148), `PLAIN_ANSWER_HEADERS` (server/proxy-compression.mjs:11) |
-| Page reads | `SITE_LAYOUT_PATH`, `pagePath`, `loadPageProps` (server/page-props.mjs:17, 102-123, 191-252) |
+| Refusing a foreign target | `isOriginForm` (server/request-target.mjs), `hasOriginFormTarget` (server/request-target.mjs), `handleRequestSafely` (server.mjs) |
+| Who answers a path | `handleRequest` (server.mjs), `requestOwner`, `reachesBackend` (server/request-routing.mjs), `isRendererFilePath` (server/module-routes.mjs), `isIconRequest` (server/icons.mjs), `ICON_API_PATH` (icon-api.mjs) |
+| Reading the declarations | `currentDeclarations`, `serverModules`, `loadServerModules` (server/module-server.mjs), `reconfirmSession` (server/module-server.mjs, no module here), `environmentBackendProxies` (server/public-endpoints.mjs), `allowedPublicEndpoints`, `compilePublicEndpoint` (server/public-endpoints.mjs) |
+| Valid proxies and their order | `proxyRejection`, `resolveBackendProxies`, `matchBackendProxy` (server/backend-proxies.mjs), `compilePathPattern` (server/path-patterns.mjs) |
+| Session, Origin and public endpoints | `BEARER_HEADERS`, `proxyAccess`, `matchPublicEndpoint` (server/public-endpoints.mjs), `isSameOrigin` (server/auth/client-ip.mjs), `readSession` with its 30 days (server/auth/session.mjs) |
+| What the backend receives | `proxy` (server/proxy-request.mjs), `backendHeaders` (server/backend-request.mjs), `relayedHeaders`, `CLIENT_HEADERS`, `isCrossOrigin`, `uiHeaders` (server/auth/backend.mjs), `forwardedHeaders` (server/auth/client-ip.mjs), `backendUrl` (server/request-target.mjs), `sendWithinLimit` (server/proxy-transfers.mjs), `PLAIN_ANSWER_HEADERS` (server/proxy-compression.mjs) |
+| Page reads | `SITE_LAYOUT_PATH`, `pagePath`, `loadPageProps` (server/page-props.mjs) |
 
 The sync commit is `f9085e6e3db95d43c5c52bc662a157a659e63a3f` on AntelopeJS/dms-frontend `next`.
 
@@ -136,25 +136,25 @@ Each break was made in the real product code of the worktree, one at a time, and
 
 | Rule | Scratch change | First `BROKEN` line of the rule |
 | --- | --- | --- |
-| `DeclaredPrefixesOnly` | a deep pattern matches inside a segment: `(?:/.*)?` becomes `.*` (path-patterns.mjs:14) | `the backend received GET /api, but the docs give the visit to the page` |
-| `SamePathAsMatched` | `backendUrl` sends `decodeURIComponent(pathname)` (request-target.mjs:36) | `the backend received HEAD /media/a/b/x.y/_dms, the server matched HEAD /media/a%2Fb/x.y/_dms` |
-| `SessionOnlyWhereDeclared` | `proxyAccess` loses its `auth: "none"` and `auth: "bearer"` exception: its condition becomes `publicEndpoint` (public-endpoints.mjs:364) | `the backend received GET /a/_dmsx/_dms with the session, and no auth: "session" proxy covers it` |
-| `SessionOnlyWhereDeclared` | `readSession` opens a session whatever its age: it returns `sealed` (session.mjs:226) | `the backend received GET /dms/page?path=%2Fdmsx with Authorization "Bearer session-access-token", which is not the visitor's session` |
-| `NoCrossSiteSessionWrite` | `proxyAccess` refuses nothing: `isRefused` is `false` (public-endpoints.mjs:376) | `the backend received DELETE /api/hooks/%zz with the session, and the visitor sent no Origin` |
-| `NoVisitorCredentials` | `backendHeaders` relays `cookie` (backend-request.mjs:26) | `the backend received GET /dms/page?path=%2F with Cookie "zqother=zqmark-cookie"` |
-| `NoVisitorCredentials` | `backendHeaders` relays `authorization` through every proxy (backend-request.mjs:26) | `the backend received GET /dms/page?path=%2Fapi%2Fa with the visitor's own Authorization, and no auth: "bearer" proxy decides it` |
-| `ForwardedByTheProxy` | `trustedHops` defaults to 1 (client-ip.mjs:25) | `the backend received GET /dms/page?path=%2Fapi%2Fhooks with x-forwarded-host "zqmark-x-forwarded-host", expected "127.0.0.1:<port>"` |
-| `ListedHeadersOnly` | `backendHeaders` relays `x-http-method-override` (backend-request.mjs:26) | `the backend received GET /dms/page?path=%2Fdms%2Fmcp with the visitor's x-http-method-override` |
-| `ListedHeadersOnly` | `uiHeaders` no longer drops the headers of a cross-origin visit: its first line is removed (backend.mjs:54) | `the backend received GET /dms/page?path=%2Fapi%2Fa with x-dms-ui-other, though the browser marked the visit as sent from another origin` |
-| `ListedHeadersOnly` | `isCrossOrigin` ignores `Sec-Fetch-Site`: `(site !== undefined && site !== "same-origin")` becomes `false` (backend.mjs:42) | `the backend received POST /api/b/icons with x-dms-ui-assistant, though the browser marked the visit as sent from another origin` |
-| `ListedHeadersOnly` | `isCrossOrigin` ignores the Origin: its first operand becomes `false` (backend.mjs:41) | `the backend received GET /dms/page?path=%2Fapi%2Fa with x-dms-ui-other, though the browser marked the visit as sent from another origin` |
-| `ListedHeadersOnly` | `uiHeaders` matches the prefix `x-dms-ui` without its dash: `UI_HEADER_PREFIX` loses its last dash (backend.mjs:28) | `the backend received GET /dms/page?path=%2Fdmsx with the visitor's x-dms-ui` |
-| `UiHeadersRelayed` | `uiHeaders` returns no header: its first line becomes `return {};` (backend.mjs:54) | `the backend received GET /dms/page?path=%2Fapix without the visitor's x-dms-ui-other` |
-| `DeclaredPrefixesReach` | `/x/**` no longer covers `/x`: `(?:/.*)?` becomes `/.*` (path-patterns.mjs:14) | `the visit answered 404 and the backend received nothing, though /a/b/** covers it` |
-| `WinningProxyDecides` | `resolveBackendProxies` sorts least specific first (backend-proxies.mjs:148) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
-| `WinningProxyDecides` | `auth: "bearer"` falls to the session: `proxy.auth !== "session"` becomes `proxy.auth === "none"` (public-endpoints.mjs:364) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
-| `WinningProxyDecides` | `BEARER_HEADERS` loses `authorization` (public-endpoints.mjs:71) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
-| `PublicEndpointsWork` | `proxyAccess` checks the Origin before the public endpoints (public-endpoints.mjs:364) | `the public endpoint /api/b/* answered 403, and the backend received 0 requests` |
+| `DeclaredPrefixesOnly` | a deep pattern matches inside a segment: `(?:/.*)?` becomes `.*` (path-patterns.mjs) | `the backend received GET /api, but the docs give the visit to the page` |
+| `SamePathAsMatched` | `backendUrl` sends `decodeURIComponent(pathname)` (request-target.mjs) | `the backend received HEAD /media/a/b/x.y/_dms, the server matched HEAD /media/a%2Fb/x.y/_dms` |
+| `SessionOnlyWhereDeclared` | `proxyAccess` loses its `auth: "none"` and `auth: "bearer"` exception: its condition becomes `publicEndpoint` (public-endpoints.mjs) | `the backend received GET /a/_dmsx/_dms with the session, and no auth: "session" proxy covers it` |
+| `SessionOnlyWhereDeclared` | `readSession` opens a session whatever its age: it returns `sealed` (session.mjs) | `the backend received GET /dms/page?path=%2Fdmsx with Authorization "Bearer session-access-token", which is not the visitor's session` |
+| `NoCrossSiteSessionWrite` | `proxyAccess` refuses nothing: `isRefused` is `false` (public-endpoints.mjs) | `the backend received DELETE /api/hooks/%zz with the session, and the visitor sent no Origin` |
+| `NoVisitorCredentials` | `backendHeaders` relays `cookie` (backend-request.mjs) | `the backend received GET /dms/page?path=%2F with Cookie "zqother=zqmark-cookie"` |
+| `NoVisitorCredentials` | `backendHeaders` relays `authorization` through every proxy (backend-request.mjs) | `the backend received GET /dms/page?path=%2Fapi%2Fa with the visitor's own Authorization, and no auth: "bearer" proxy decides it` |
+| `ForwardedByTheProxy` | `trustedHops` defaults to 1 (client-ip.mjs) | `the backend received GET /dms/page?path=%2Fapi%2Fhooks with x-forwarded-host "zqmark-x-forwarded-host", expected "127.0.0.1:<port>"` |
+| `ListedHeadersOnly` | `backendHeaders` relays `x-http-method-override` (backend-request.mjs) | `the backend received GET /dms/page?path=%2Fdms%2Fmcp with the visitor's x-http-method-override` |
+| `ListedHeadersOnly` | `uiHeaders` no longer drops the headers of a cross-origin visit: its first line is removed (backend.mjs) | `the backend received GET /dms/page?path=%2Fapi%2Fa with x-dms-ui-other, though the browser marked the visit as sent from another origin` |
+| `ListedHeadersOnly` | `isCrossOrigin` ignores `Sec-Fetch-Site`: `(site !== undefined && site !== "same-origin")` becomes `false` (backend.mjs) | `the backend received POST /api/b/icons with x-dms-ui-assistant, though the browser marked the visit as sent from another origin` |
+| `ListedHeadersOnly` | `isCrossOrigin` ignores the Origin: its first operand becomes `false` (backend.mjs) | `the backend received GET /dms/page?path=%2Fapi%2Fa with x-dms-ui-other, though the browser marked the visit as sent from another origin` |
+| `ListedHeadersOnly` | `uiHeaders` matches the prefix `x-dms-ui` without its dash: `UI_HEADER_PREFIX` loses its last dash (backend.mjs) | `the backend received GET /dms/page?path=%2Fdmsx with the visitor's x-dms-ui` |
+| `UiHeadersRelayed` | `uiHeaders` returns no header: its first line becomes `return {};` (backend.mjs) | `the backend received GET /dms/page?path=%2Fapix without the visitor's x-dms-ui-other` |
+| `DeclaredPrefixesReach` | `/x/**` no longer covers `/x`: `(?:/.*)?` becomes `/.*` (path-patterns.mjs) | `the visit answered 404 and the backend received nothing, though /a/b/** covers it` |
+| `WinningProxyDecides` | `resolveBackendProxies` sorts least specific first (backend-proxies.mjs) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
+| `WinningProxyDecides` | `auth: "bearer"` falls to the session: `proxy.auth !== "session"` becomes `proxy.auth === "none"` (public-endpoints.mjs) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
+| `WinningProxyDecides` | `BEARER_HEADERS` loses `authorization` (public-endpoints.mjs) | `/dms/mcp (auth: "bearer") decides: the backend received GET /dms/mcp without an Authorization` |
+| `PublicEndpointsWork` | `proxyAccess` checks the Origin before the public endpoints (public-endpoints.mjs) | `the public endpoint /api/b/* answered 403, and the backend received 0 requests` |
 
 Reverting the fix of #290 (`git show 4a00496:templates/vue/server/public-endpoints.mjs`) is caught too: `BROKEN PublicEndpointsWork: the backend received GET /api/hooks without the declared x-hook-secret`.
 

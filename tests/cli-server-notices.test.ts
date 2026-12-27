@@ -15,11 +15,8 @@ import {
   showWorkspace,
   workspaceId,
 } from "../src/output";
-import {
-  describeListenError,
-  describeStartError,
-  runServer,
-} from "../src/server-process";
+import { describeListenError } from "../src/ports";
+import { describeStartError, runServer } from "../src/server-process";
 import { CliError } from "@antelopejs/core/cli";
 import { memoryUi, problemText } from "./fixtures/memory-ui";
 function registerNoticeFormatTests(): void {

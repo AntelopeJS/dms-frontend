@@ -15,7 +15,8 @@ type MessageArgs = Parameters<Ui["message"]>;
  * module, `dev` would rebuild the workspace without it. It receives the
  * `ProjectModulesOptions` as its first message and answers with this reply;
  * the messages the read reports are sent back for the CLI to print, not
- * printed here.
+ * printed here. It exits once the reply is sent: a module may have left a timer
+ * or a connection open.
  */
 export type ProjectModulesReply = { messages: MessageArgs[] } & (
   | { modules: ProjectFrontendModule[] }
@@ -43,5 +44,5 @@ process.once("message", async (options: ProjectModulesOptions) => {
                 : String(error),
           };
   }
-  process.send?.(reply, () => process.disconnect());
+  process.send?.(reply, () => process.exit());
 });

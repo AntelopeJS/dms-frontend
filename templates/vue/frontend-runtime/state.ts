@@ -162,7 +162,8 @@ export function useDmsRuntime(): DmsFrontendRuntime {
 export function useDmsRuntimeHooks(): DmsRuntimeHooks {
   const runtime = useDmsRuntime();
   return {
-    hook(name, callback) {
+    hook(name, handler) {
+      const callback: typeof handler = (...args) => handler(...args);
       runtime.runtimeHooks.set(name, [
         ...(runtime.runtimeHooks.get(name) ?? []),
         callback,

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { getProcessUi, isQuietRun, type Ui } from "@antelopejs/core/cli";
 import chokidar, { type FSWatcher } from "chokidar";
@@ -22,35 +22,18 @@ import {
   type TimedMessageOptions,
   writeFeedback,
 } from "./output";
+import { createPassScheduler } from "./pass-scheduler";
 import { ResolvedLayer } from "./workspace";
 import {
   applyContent,
   applyFile,
+  clearWayTo,
+  collectFiles,
   isBlocklistedCopyPath,
   sanitizedBuildDeclaration,
   sanitizedPackageContent,
 } from "./fs-sync";
-
-/**
- * Quiet time after the last watcher event, of any layer, before the pass that
- * applies them all.
- */
-const WATCH_DEBOUNCE_MS = 80;
-
-/**
- * How late the end of a quiet period may come before the event loop counts as
- * blocked during it (see `createPassScheduler`).
- */
-const STALL_TOLERANCE_MS = 20;
-
-/**
- * Least time between a pass that regenerated a derived output and the next
- * pass. It must stay above the 50 ms during which Vite's file watcher
- * (chokidar, without FSEvents, so on Linux) drops a second change to the same
- * file: two regenerations closer than that would leave the dev server on the
- * first one.
- */
-const DERIVED_REFRESH_GAP_MS = 100;
+import { createWatchFilter } from "./watch-filter";
 
 /**
  * What the watcher tells the user while dev runs: a failure it survives, the
@@ -102,7 +85,7 @@ function take(staged: Set<string>, select: (rel: string) => boolean): string[] {
 
 /**
  * Per-layer event stager. Watcher events are coalesced, with those of every
- * other layer, over `WATCH_DEBOUNCE_MS` (see `createPassScheduler`) and
+ * other layer, until they pause (see `createPassScheduler`) and
  * applied as one ordered pass: create dirs, upsert files (content-gated +
  * atomic), then deletions LAST. Applying deletes last — and only when the
  * entry is truly gone from the source — means a rapid delete+recreate (common
@@ -121,12 +104,16 @@ function take(staged: Set<string>, select: (rel: string) => boolean): string[] {
  * post-stripped form, so a plain copy would always rewrite it (the source still
  * has its scripts) and churn the destination mtime. The frontend build
  * declaration is likewise compared in its rewritten form.
+ *
+ * A folder that took the place of a file goes to `onDirectory`: the watcher
+ * reports only the path it knew as a file, and has to look at it again.
  */
 function createLayerSync(
   src: string,
   dest: string,
   reporter: WatchReporter,
   onStaged: () => void,
+  onDirectory: (path: string) => void,
 ) {
   const fileUpserts = new Set<string>();
   const fileDeletes = new Set<string>();
@@ -144,6 +131,8 @@ function createLayerSync(
       const srcPath = join(src, rel);
       if (!existsSync(srcPath)) return;
       const destPath = join(dest, rel);
+      if (statSync(srcPath).isDirectory()) return onDirectory(srcPath);
+      clearWayTo(dest, destPath);
       if (rel === "package.json") {
         applyContent(
           sanitizedPackageContent(readFileSync(srcPath, "utf-8"), src),
@@ -188,6 +177,14 @@ function createLayerSync(
     deleteFile: (p: string) => stage(p, fileDeletes, fileUpserts),
     createDir: (p: string) => stage(p, dirCreates, dirDeletes),
     deleteDir: (p: string) => stage(p, dirDeletes, dirCreates),
+    /** Stages the deletion of everything in the copy whose source is gone. */
+    deleteStale(): void {
+      for (const path of collectFiles(dest)) {
+        const source = join(src, path);
+        if (isBlocklistedCopyPath(dest, join(dest, path))) continue;
+        if (!existsSync(source)) stage(source, fileDeletes, fileUpserts);
+      }
+    },
     /** Every path the next pass touches, relative to `src`. */
     pending(): string[] {
       return [...dirCreates, ...fileUpserts, ...fileDeletes, ...dirDeletes];
@@ -198,7 +195,9 @@ function createLayerSync(
         (a, b) => a.length - b.length,
       )) {
         try {
-          mkdirSync(join(dest, rel), { recursive: true });
+          const path = join(dest, rel);
+          if (existsSync(path) && !statSync(path).isDirectory()) rmSync(path);
+          mkdirSync(path, { recursive: true });
           failures.applied(rel);
         } catch (err) {
           failures.fail(rel, reporter.describe(classifyFailure(err)));
@@ -419,53 +418,13 @@ function runPass(
 }
 
 /**
- * Runs `pass` once the watchers have been quiet for `WATCH_DEBOUNCE_MS`, and
- * never within `DERIVED_REFRESH_GAP_MS` of a pass that regenerated a derived
- * output. One pass for every layer, rather than one per layer, is what makes
- * the changes of several layers saved together one regeneration.
- *
- * A wait that ends more than `STALL_TOLERANCE_MS` late was not quiet: the
- * event loop was blocked, and the events of the same save can still be queued
- * behind the timer, such as a file in a new directory, which the watcher
- * reports only after reading that directory. The pass then waits one more
- * quiet period, so they join it.
- */
-function createPassScheduler(pass: () => boolean) {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let lastRegeneration = Number.NEGATIVE_INFINITY;
-
-  const flush = (): void => {
-    timer = null;
-    if (pass()) lastRegeneration = Date.now();
-  };
-
-  const wait = (delayMs: number, isRetry: boolean): void => {
-    const due = Date.now() + delayMs;
-    timer = setTimeout(() => {
-      if (isRetry || Date.now() - due <= STALL_TOLERANCE_MS) flush();
-      else wait(WATCH_DEBOUNCE_MS, true);
-    }, delayMs);
-  };
-
-  return {
-    arm: (): void => {
-      if (timer) clearTimeout(timer);
-      const gap = lastRegeneration + DERIVED_REFRESH_GAP_MS - Date.now();
-      wait(Math.max(WATCH_DEBOUNCE_MS, gap), false);
-    },
-    flushNow: (): void => {
-      if (!timer) return;
-      clearTimeout(timer);
-      flush();
-    },
-  };
-}
-
-/**
  * Start one chokidar watcher per layer that mirrors filesystem changes
  * from the frontend-module source tree into its materialized copy inside the
  * workspace. Vite HMR then picks up the change through the workspace
  * copy exactly as if we were developing inside the workspace itself.
+ *
+ * Each watcher first compares its layer with the copy, so an edit made while
+ * the dependencies were installed is applied too.
  *
  * Returns an async stop function that flushes any pending batch and closes
  * every watcher. Callers should invoke it on SIGINT/SIGTERM and before
@@ -528,20 +487,33 @@ export function startLayerWatchers(
     if (!layer.packageName) continue;
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     const src = layer.path;
-    const sync = createLayerSync(src, dest, reporter, passes.arm);
-    syncs.push(sync);
-
     const watcher = chokidar.watch(src, {
-      ignoreInitial: true,
-      ignored: (path: string) => isBlocklistedCopyPath(src, path),
+      ignored: createWatchFilter(src, workspaceDir),
       persistent: true,
     });
+    const sync = createLayerSync(src, dest, reporter, passes.arm, (path) => {
+      watcher.unwatch(path);
+      watcher.add(path);
+    });
+    syncs.push(sync);
 
+    let hasFailed = false;
+    watcher.on("error", (error) => {
+      if (hasFailed) return;
+      hasFailed = true;
+      reporter.warn(`${reporter.show(src)} is not fully watched`, {
+        details: [
+          ...reporter.describe(classifyFailure(error)),
+          "Some edits in it may not reach the dev server until it restarts.",
+        ],
+      });
+    });
     watcher.on("add", (p) => sync.upsertFile(p));
     watcher.on("change", (p) => sync.upsertFile(p));
     watcher.on("unlink", (p) => sync.deleteFile(p));
     watcher.on("addDir", (p) => sync.createDir(p));
     watcher.on("unlinkDir", (p) => sync.deleteDir(p));
+    watcher.once("ready", () => sync.deleteStale());
 
     watchers.push(watcher);
   }

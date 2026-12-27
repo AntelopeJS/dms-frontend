@@ -17,10 +17,13 @@ import {
   directorySize,
   getWorkspaceDir,
   getWorkspaceDirForKey,
+  installDeps,
   type Manifest,
   type ManifestModule,
+  needsInstall,
   projectWorkspaceKey,
   readCachedManifest,
+  saveDepsHash,
 } from "../src/common";
 import { CliError } from "@antelopejs/core/cli";
 import { problemText } from "./fixtures/memory-ui";
@@ -36,6 +39,25 @@ void describe("dependency fingerprint", () => {
     const before = computeDepsHash([layer], workspacePackage);
     writeFileSync(workspacePackage, '{"dependencies":{"vue":"4"}}');
     assert.notEqual(computeDepsHash([layer], workspacePackage), before);
+  });
+
+  void it("asks for an install again after an install that failed", async () => {
+    const workspace = mkdtempSync(join(tmpdir(), "dms-failed-install-"));
+    const manifest = join(workspace, "package.json");
+    try {
+      mkdirSync(join(workspace, "node_modules"));
+      writeFileSync(manifest, "{}");
+      saveDepsHash(workspace, []);
+      assert.equal(needsInstall(workspace, [], false), false);
+
+      writeFileSync(manifest, "{");
+      await assert.rejects(installDeps(workspace));
+      writeFileSync(manifest, "{}");
+
+      assert.equal(needsInstall(workspace, [], false), true);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 
   void it("changes when a dependency patch or the pnpm workspace config changes", () => {

@@ -2,12 +2,13 @@
 export const HEAP_OPTION = "--max-old-space-size=4096";
 
 /**
- * The `NODE_OPTIONS` a dev server or a build runs with: the default heap, then the caller's own options, so a
- * caller's `--require` preload reaches the server and a caller's heap size, applied last, wins.
+ * The `NODE_OPTIONS` a dev server or a build runs with: the caller's own options, so a caller's `--require` preload
+ * reaches the server, and the default heap unless they set a heap size.
  */
 export function serverNodeOptions(inherited: string | undefined): string {
   const own = inherited?.trim();
-  return own ? `${HEAP_OPTION} ${own}` : HEAP_OPTION;
+  if (!own) return HEAP_OPTION;
+  return workspaceNodeOptions(own) ? own : `${HEAP_OPTION} ${own}`;
 }
 
 const HEAP_SIZE_OPTION =

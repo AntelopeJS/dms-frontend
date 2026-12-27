@@ -25,6 +25,7 @@ import {
   writeLocaleMessages,
 } from "../src/common";
 import { clientOutput } from "../templates/vue/client-chunking.mjs";
+import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { readText } from "./helpers/files";
 import { isFlag, isObjectLike, isText } from "./helpers/guards";
 import { isJsonObject, isJsonValue, jsonAt, readJson } from "./helpers/json";
@@ -98,6 +99,33 @@ function writeCatalogFixture(workspace: string, layer: ResolvedLayer): void {
     createFrontendModuleRegistry(workspace, [layer]),
   );
 }
+
+void describe("the locale catalogs of a module with layers", () => {
+  void it("takes a message two layers define from the one whose name sorts last", () => {
+    const root = temporaryDirectory("dms-locale-layers-");
+    const shared = join(root, "workspace");
+    const layered: ResolvedLayer = {
+      path: join(root, "layered"),
+      packageName: "@fixture/layered",
+    };
+    write(
+      join(layered.path, "package.json"),
+      JSON.stringify({ name: layered.packageName }),
+    );
+    for (const name of ["a", "b"])
+      write(
+        join(layered.path, "layers", name, "i18n/locales/ui-en-GB.json"),
+        JSON.stringify({ title: `from ${name}` }),
+      );
+    mkdirSync(shared);
+    materializeLayers(shared, [layered]);
+    writeFrontendModuleRegistry(shared, [layered]);
+    assert.deepEqual(
+      JSON.parse(readText(join(shared, "locales.generated", "en.json"))),
+      { title: "from b" },
+    );
+  });
+});
 
 void describe("generated locale catalogs", () => {
   const root = realpathSync.native(

@@ -170,6 +170,13 @@ export function showPath(target: string, home: string = homedir()): string {
   return isInHome ? join(HOME_PREFIX, fromHome) : target;
 }
 
+/** A path as an argument to paste in a shell. */
+export function shellArgument(path: string): string {
+  const plain =
+    process.platform === "win32" ? /^[\w@%+=:,./\\~-]+$/ : /^[\w@%+=:,./~-]+$/;
+  return plain.test(path) ? path : JSON.stringify(path);
+}
+
 /**
  * A workspace directory as the user reads it. Its name is a 64-character
  * hash, cut to its first characters on a terminal, where a full one wraps;

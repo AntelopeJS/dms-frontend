@@ -84,17 +84,26 @@ function registerPortAndUrlTests(): void {
   });
 
   void it("names the character that keeps the bootstrap credential out of a header", async () => {
-    const result = await runCli(["dev", "-b", BACKEND_URL], {
-      env: { DMS_BOOTSTRAP_SECRET: "abc def" },
-    });
-    assert.equal(result.code, 2);
-    assert.equal(result.stdout, "");
-    assert.match(
-      result.stderr,
-      /^✖ The bootstrap credential cannot travel in an HTTP header\n/,
-    );
-    assert.match(result.stderr, /DMS_BOOTSTRAP_SECRET contains a space\./);
-    assert.doesNotMatch(result.stderr, /Error:|contains a line break|abc def/);
+    for (const command of ["dev", "start"]) {
+      const result = await runCli([command, "-b", BACKEND_URL, "-p", "0"], {
+        files: builtWorkspace(),
+        env: {
+          DMS_BOOTSTRAP_SECRET: "abc def",
+          DMS_SESSION_SECRET: SESSION_SECRET,
+        },
+      });
+      assert.equal(result.code, 2, command);
+      assert.equal(result.stdout, "");
+      assert.match(
+        result.stderr,
+        /^✖ The bootstrap credential cannot travel in an HTTP header\n/,
+      );
+      assert.match(result.stderr, /DMS_BOOTSTRAP_SECRET contains a space\./);
+      assert.doesNotMatch(
+        result.stderr,
+        /Error:|contains a line break|abc def/,
+      );
+    }
   });
 }
 
@@ -155,6 +164,14 @@ function registerStartPortTests(): void {
         `^ajs dms start {2}${BACKEND_URL.replaceAll(".", "\\.")} · production · built just now\n`,
       ),
     );
+  });
+
+  void it("serves the default workspace under an empty DMS_WORKSPACE_DIR", async () => {
+    const result = await runCli(["start", "-b", BACKEND_URL, "-p", "0"], {
+      files: builtWorkspace(),
+      env: { DMS_SESSION_SECRET: SESSION_SECRET, DMS_WORKSPACE_DIR: "" },
+    });
+    assert.equal(result.code, 0, result.stderr);
   });
 
   void it("hands a free port over to the production server", async () => {

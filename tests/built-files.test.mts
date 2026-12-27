@@ -70,6 +70,11 @@ function writeProductionWorkspace(workspace: string): void {
   writeBuiltFile(client, "assets/.hidden.js", "export const hidden = 1;\n");
   writeBuiltFile(client, ".hidden.txt", "hidden\n");
   writeBuiltFile(client, ".well-known/security.txt", "Contact: test\n");
+  writeBuiltFile(
+    client,
+    ".well-known/apple-app-site-association",
+    '{"applinks":{}}',
+  );
   writeBuiltFile(client, "images/logo light.svg", "<svg></svg>\n");
   writeBuiltFile(
     join(workspace, "dist", "ssr"),
@@ -202,6 +207,12 @@ void describe("built files the production server serves", () => {
       assert.equal(wellKnown.status, 200);
       assert.equal(wellKnown.headers.get("cache-control"), "no-cache");
       assert.equal(await wellKnown.text(), "Contact: test\n");
+
+      const appleSiteAssociation = await get(
+        "/.well-known/apple-app-site-association",
+      );
+      assert.equal(appleSiteAssociation.status, 200);
+      assert.equal(await appleSiteAssociation.text(), '{"applinks":{}}');
 
       const page = await get("/articles");
       assert.equal(page.status, 200);

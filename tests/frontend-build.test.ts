@@ -92,6 +92,17 @@ void describe("Module build declarations", () => {
     assert.match(warnings[2], /not inside the module/);
   });
 
+  void it("refuse a module under a path the scanner reads as a pattern", () => {
+    for (const folder of ["app (copy)", "[app]", "{app}"]) {
+      const module = resolve("/work", folder, "shop");
+      assert.throws(
+        () => scanned(module, [declaring("app/composables")]),
+        /Auto-imports cannot be read from .*shop/,
+      );
+      assert.deepEqual(scanned(module, [declaring()]).dirs, []);
+    }
+  });
+
   void it("leave app/build out of what a broader declaration covers", async () => {
     const module = temporaryDirectory("dms-build-scan-");
     writeFixture(

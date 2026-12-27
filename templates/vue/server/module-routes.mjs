@@ -60,9 +60,7 @@ export function isRendererFilePath(pathname) {
  * @param {string} pathname
  */
 export function mayHaveModuleRoute(pathname) {
-  return !RESERVED_PREFIXES.some(
-    (prefix) => pathname === prefix.slice(0, -1) || pathname.startsWith(prefix),
-  );
+  return !RESERVED_PREFIXES.some((prefix) => `${pathname}/`.startsWith(prefix));
 }
 
 /** @param {string} path */

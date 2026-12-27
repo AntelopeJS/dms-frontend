@@ -13,7 +13,7 @@ import {
 } from "./child-output";
 import { reapOnDeath } from "./child-reaper";
 import { CancelledError, exitCodeForSignal } from "./cancellation";
-import { isVerboseRun } from "@antelopejs/core/cli";
+import { CliError, isVerboseRun } from "@antelopejs/core/cli";
 
 /** Signals the CLI forwards to the child instead of dying on its own. */
 const FORWARDED_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
@@ -170,12 +170,22 @@ function drainTimeout(): Promise<void> {
  * themselves to that version unless they see `COREPACK_ROOT`: pnpm 11 and
  * later then refuse a pin they do not match, and pnpm 10 runs as itself.
  */
-export function runWorkspacePnpm(
+export async function runWorkspacePnpm(
   args: string[],
   options: FramedCommandOptions,
 ): Promise<FramedCommandResult> {
   const { COREPACK_ROOT: _corepackRoot, ...env } = options.env ?? process.env;
-  return runFramedCommand("pnpm", args, { ...options, env });
+  try {
+    return await runFramedCommand("pnpm", args, { ...options, env });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+      throw error;
+    throw new CliError({
+      title: "pnpm is not installed",
+      reason: "The CLI installs and builds the frontend workspace with pnpm.",
+      fixes: ["Install it: npm install -g pnpm"],
+    });
+  }
 }
 
 /**

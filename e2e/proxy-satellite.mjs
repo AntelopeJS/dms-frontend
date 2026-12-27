@@ -168,16 +168,18 @@ export async function startFakeBackend(handler) {
 /**
  * Hard-links the built workspace into `target`, `node_modules` linked as a
  * directory, so a satellite can change a generated file without touching the
- * run's own workspace.
+ * run's own workspace. A hard link shares its file's mode: a workspace to make
+ * read-only is copied instead.
  *
  * @param {string} source The run's workspace
  * @param {string} target The copy
+ * @param {boolean} [readOnly] Whether the copy is made read-only
  */
-function copyWorkspace(source, target) {
+function copyWorkspace(source, target, readOnly = false) {
   mkdirSync(target, { recursive: true });
   for (const name of readdirSync(source)) {
     if (name === "node_modules") symlinkSync(join(source, name), join(target, name));
-    else execFileSync("cp", ["-al", join(source, name), join(target, name)]);
+    else execFileSync("cp", [readOnly ? "-a" : "-al", join(source, name), join(target, name)]);
   }
 }
 
@@ -282,7 +284,7 @@ function installModules(workspace, modules) {
  */
 function prepareWorkspace(ctx, options, workspace) {
   if (options.emptyWorkspace) mkdirSync(workspace, { recursive: true });
-  else copyWorkspace(join(ctx.state.runPlayground ?? "", ".dms-frontend"), workspace);
+  else copyWorkspace(join(ctx.state.runPlayground ?? "", ".dms-frontend"), workspace, options.readOnly);
   if (options.modules) installModules(workspace, options.modules);
   for (const relative of options.remove ?? []) rmSync(join(workspace, relative), { force: true, recursive: true });
   for (const [relative, content] of Object.entries(options.files ?? {})) {
@@ -297,13 +299,13 @@ function prepareWorkspace(ctx, options, workspace) {
  * @returns {Promise<void>} Resolves when it is ready
  */
 async function awaitReady(satellite) {
-  const { child, backend, log } = satellite;
+  const { child, log } = satellite;
   const deadline = Date.now() + READY_TIMEOUT_MS;
   let settled = "";
   for (;;) {
-    if (child.exitCode !== null) {
-      await backend.close();
-      throw new Error(`the satellite server exited with ${child.exitCode}: ${log().slice(-600)}`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      await satellite.stop();
+      throw new Error(`the satellite server exited with ${child.exitCode ?? child.signalCode}: ${log().slice(-600)}`);
     }
     const text = log();
     if (text.includes("Routing:") && text === settled) break;

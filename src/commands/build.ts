@@ -6,7 +6,7 @@ import type { BuildOptions } from "./build-action";
 const BUILD_EXAMPLES: HelpExample[] = [
   {
     description:
-      "From the project root, into .dms-frontend: no backend, no secret, no network",
+      "From the project root, into .dms-frontend: no backend, no secret",
     command: "ajs dms build",
   },
   {

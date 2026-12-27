@@ -7,6 +7,8 @@ const STYLE_ATTRIBUTE = "data-dms-dev-style";
 const SFC_STYLE = /[?&]vue&type=style/;
 const STYLE_EXTENSION =
   /\.(?:css|less|pcss|postcss|sass|scss|styl|stylus)(?:$|\?)/;
+/** An import that reads a stylesheet as a value: Vite never applies it to the page. */
+const IMPORTED_AS_VALUE = /[?&](?:inline|raw|url)(?:&|$)/;
 
 /**
  * A stylesheet module of the development server's graph: its URL, and the id
@@ -78,7 +80,11 @@ function styleModules(devServer) {
   const graph = ssrModuleGraph(devServer);
   if (!graph) return [];
   return [...graph.urlToModuleMap.entries()]
-    .filter(([url]) => SFC_STYLE.test(url) || STYLE_EXTENSION.test(url))
+    .filter(
+      ([url]) =>
+        SFC_STYLE.test(url) ||
+        (STYLE_EXTENSION.test(url) && !IMPORTED_AS_VALUE.test(url)),
+    )
     .map(([url, module]) => ({ url, id: module?.id ?? url }));
 }
 

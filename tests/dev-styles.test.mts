@@ -50,6 +50,26 @@ function registerRenderedStyleTests(): void {
     }
   });
 
+  void it("leaves out a stylesheet imported as a value", async () => {
+    const urls = [
+      "/a.css?inline",
+      "/b.css?raw",
+      "/c.css?url",
+      "/d.css?x&inline",
+    ];
+    const devServer = {
+      moduleGraph: {
+        urlToModuleMap: new Map(
+          [...urls, "/page.css?inlined"].map((url) => [url, { id: url }]),
+        ),
+      },
+      transformRequest: async () => null,
+    };
+    const tags = await developmentStyleTags(devServer);
+    for (const url of urls) assert.ok(!tags.includes(url), url);
+    assert.match(tags, /href="\/page\.css\?inlined&direct"/);
+  });
+
   void it("inlines a component's own styles, which are not served as CSS", async () => {
     const styleUrl = "/Widget.vue?vue&type=style&index=0&scoped=abc&lang.css";
     const devServer = {

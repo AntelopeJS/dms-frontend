@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { CliError, getProcessTasks, isVerboseRun } from "@antelopejs/core/cli";
 import {
@@ -55,6 +62,7 @@ import {
 import { InvalidLocaleFileError } from "./locale-files";
 import { isPlainObject } from "./internal/plain-object";
 import { INSTALLED_DEPENDENCY_FIELDS } from "./fs-sync";
+import { lockWorkspace } from "./run-lock";
 
 const WORKSPACE_PNPM_CONFIG = "pnpm-workspace.yaml";
 const WORKSPACE_PATCHES_DIR = "patches";
@@ -228,6 +236,9 @@ function workspaceInstallEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * `--ignore-scripts`. An install that finds no mature version of a package
  * runs again without the release age of that package; every other one keeps it.
  *
+ * The record of the last install goes first: one that fails can leave
+ * `node_modules` half changed.
+ *
  * Disables npm's update notifier: the workspace pins its own pnpm, which a DMS
  * user has no reason to upgrade. Leaves out the install settings of the
  * caller's environment, so the workspace installs the same from any caller.
@@ -237,6 +248,7 @@ export async function installDeps(
   mapLine?: PathMapper,
   extraArgs: string[] = [],
 ): Promise<void> {
+  rmSync(join(workspaceDir, DEPS_HASH_FILE), { force: true });
   const progress = new InstallProgress();
   const task = getProcessTasks().start(progress.label);
   const install = (args: string[]) =>
@@ -472,6 +484,8 @@ function workspaceSource(
  * plugins receive (the current directory when no project is read), and
  * install deps.
  *
+ * Two runs on one workspace write and install it one after the other.
+ *
  * `materializeLayers` recreates `<workspace>/frontend-modules/` from the
  * current module set, keeping each copy's `node_modules`, and must run before
  * `pnpm install` so pnpm sees the workspace packages.
@@ -487,6 +501,28 @@ export async function setupWorkspace(
 
   assertLayersSupportRenderer(layers, { workspaceDir });
 
+  const release = await lockWorkspace(realpathSync.native(workspaceDir));
+  try {
+    await writeWorkspace(opts, workspaceDir, layers);
+  } finally {
+    release();
+  }
+
+  return {
+    workspaceDir,
+    layers,
+    manifestFromCache: fromCache,
+    manifestFetchedAt: fetchedAt,
+    manifestSecrets: secrets,
+  };
+}
+
+/** Writes the workspace for `layers`, and installs its dependencies when they changed. */
+async function writeWorkspace(
+  opts: SetupWorkspaceOptions,
+  workspaceDir: string,
+  layers: ResolvedLayer[],
+): Promise<void> {
   copyStaticTemplates(workspaceDir);
   writeWorkspacePackageJson(workspaceDir, layers);
   materializeLayers(workspaceDir, layers);
@@ -504,14 +540,6 @@ export async function setupWorkspace(
     await installDeps(workspaceDir, createPathMapper(workspaceDir, layers));
     saveDepsHash(workspaceDir, layerPaths);
   }
-
-  return {
-    workspaceDir,
-    layers,
-    manifestFromCache: fromCache,
-    manifestFetchedAt: fetchedAt,
-    manifestSecrets: secrets,
-  };
 }
 
 /**

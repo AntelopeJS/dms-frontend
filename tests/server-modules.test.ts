@@ -8,6 +8,7 @@ import {
   writeFrontendModuleRegistry,
 } from "../src/common";
 import { matchModuleRoute } from "../templates/vue/server/module-routes.mjs";
+import { serveModuleRoutes } from "../templates/vue/server/module-testing.mjs";
 import { readText } from "./helpers/files";
 import {
   SERVER_ENTRY,
@@ -284,6 +285,31 @@ void describe("Module server declarations", () => {
       matchModuleRoute(routes, "GET", "/auth/oauth/a/b/start"),
       undefined,
     );
+  });
+
+  void it("may name the root path", () => {
+    const { routes, warnings } = resolved([
+      { id: "home", setup: (s) => s.registerRoute("GET", "/", handler) },
+    ]);
+    assert.deepEqual(warnings, []);
+    assert.equal(matchModuleRoute(routes, "GET", "/")?.route.id, "home");
+    assert.equal(matchModuleRoute(routes, "GET", "/about"), undefined);
+  });
+
+  void it("answer 400 for a parameter no decoder accepts, 405 only for another method", async (t) => {
+    const app = await serveModuleRoutes([
+      {
+        id: "shop",
+        setup: (s) => s.registerRoute("GET", "/item/:id", handler),
+      },
+    ]);
+    t.after(() => app.close());
+    const status = async (method: string, path: string) =>
+      (await fetch(`${app.url}${path}`, { method })).status;
+    assert.equal(await status("GET", "/item/%E0%A4%A"), 400);
+    assert.equal(await status("HEAD", "/item/%E0%A4%A"), 400);
+    assert.equal(await status("DELETE", "/item/%E0%A4%A"), 405);
+    assert.equal(await status("GET", "/item/1"), 200);
   });
 
   void it("register one handler for several methods", () => {

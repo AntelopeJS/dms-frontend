@@ -72,7 +72,7 @@ let builder;
  * runs in a child process at low priority, so the dev server keeps answering
  * while it works. Lowering the priority is skipped where the platform does not
  * permit it: the build then runs at normal priority. A builder already started
- * is kept.
+ * is kept, and one that ended is replaced at the next render.
  */
 export function watchEmailBundle() {
   builder ??= startEmailBuilder();
@@ -81,28 +81,30 @@ export function watchEmailBundle() {
 
 function startEmailBuilder() {
   emailBuildStarted();
-  const builder = fork(fileURLToPath(EMAIL_BUNDLE_WATCH_URL), {
+  const child = fork(fileURLToPath(EMAIL_BUNDLE_WATCH_URL), {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
   });
   try {
-    if (builder.pid !== undefined)
-      setPriority(builder.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+    if (child.pid !== undefined)
+      setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL);
   } catch {}
-  builder.on("message", (message) => {
+  child.on("message", (message) => {
     if (!isObjectLike(message) || message.state !== "building") {
       emailBuildSettled();
       return;
     }
     emailBuildStarted();
     startBuildOnceRendersFinish(() => {
-      if (builder.connected) builder.send({ state: "build" });
+      if (child.connected) child.send({ state: "build" });
     });
   });
-  builder.on("exit", (code) => {
+  child.on("exit", (code, signal) => {
+    builder = undefined;
     emailBuildSettled();
-    if (code) console.error(`DMS email bundle watcher exited with ${code}`);
+    if (code || signal)
+      console.error(`DMS email bundle watcher exited with ${code ?? signal}`);
   });
-  return builder;
+  return child;
 }
 
 /** Another build may start while a render waits for the previous one. */

@@ -73,6 +73,17 @@ function mountRuntime(runtime: Runtime, root: Component) {
   return app;
 }
 
+function recordingApp() {
+  const requests: string[] = [];
+  const { app } = clientApp(
+    createDmsFrontendRuntime(async (url: string) => {
+      requests.push(url);
+      return url;
+    }),
+  );
+  return { app, requests };
+}
+
 interface Page {
   items: string[];
   next: number | null;
@@ -253,6 +264,101 @@ void describe("Paged async data", () => {
   });
 });
 
+void describe("Paged async data over its life", () => {
+  void it("reads every page loaded again when its component returns", async () => {
+    const backend = pagedBackend(8, 2);
+    const visible = ref(true);
+    let list!: ReturnType<typeof useDmsPagedData<Page, number>>;
+    const List = defineComponent({
+      setup() {
+        list = useDmsPagedData("returning", backend.handler, pagedOptions);
+        return () => h("p");
+      },
+    });
+    const app = mountRuntime(createDmsFrontendRuntime(), {
+      render: () => (visible.value ? h(List) : null),
+    });
+    await settle();
+    await list.loadMore();
+    await list.loadMore();
+    visible.value = false;
+    await nextTick();
+    backend.reads.length = 0;
+
+    visible.value = true;
+    await nextTick();
+    assert.equal(list.pages.value.length, 3);
+    await settle();
+    assert.deepEqual(backend.reads, [undefined, 2, 4]);
+    assert.equal(list.pages.value.length, 3);
+    app.unmount();
+  });
+
+  void it("clears the failure of loadMore once a retry succeeds", async () => {
+    const { app } = clientApp();
+    let offline = true;
+    const list = await app.runWithContext(() =>
+      useDmsPagedData<Page, number>(
+        "retried",
+        async ({ cursor }) => {
+          if (cursor === 1 && offline) throw new Error("offline");
+          return { items: [`at${cursor ?? 0}`], next: (cursor ?? 0) + 1 };
+        },
+        pagedOptions,
+      ),
+    );
+    await list.loadMore();
+    offline = false;
+    await list.loadMore();
+    assert.equal(list.pages.value.length, 2);
+    assert.equal(list.error.value, null);
+  });
+
+  void it("loads a key that does not load itself from its first page", async () => {
+    const { app } = clientApp();
+    const folder = ref("a");
+    const list = await app.runWithContext(() =>
+      useDmsPagedData<Page, number>(
+        () => folder.value,
+        async ({ cursor }) => ({
+          items: [`${folder.value}${cursor ?? 0}`],
+          next: (cursor ?? 0) + 1,
+        }),
+        { ...pagedOptions, watch: false },
+      ),
+    );
+    folder.value = "b";
+    await list.loadMore();
+    assert.deepEqual(
+      list.pages.value.flatMap((page) => page.items),
+      ["b0"],
+    );
+  });
+
+  void it("reads no page for a component that left while loadMore waited", async () => {
+    const backend = pagedBackend(8, 2);
+    const visible = ref(true);
+    let list!: ReturnType<typeof useDmsPagedData<Page, number>>;
+    const List = defineComponent({
+      setup() {
+        list = useDmsPagedData("leaving", backend.handler, pagedOptions);
+        return () => h("p");
+      },
+    });
+    const app = mountRuntime(createDmsFrontendRuntime(), {
+      render: () => (visible.value ? h(List) : null),
+    });
+    await settle();
+    void list.refresh();
+    void list.loadMore();
+    backend.reads.length = 0;
+    visible.value = false;
+    await settle();
+    assert.deepEqual(backend.reads, []);
+    app.unmount();
+  });
+});
+
 void describe("Polling", () => {
   void it("follows a reactive interval, and stops at 0 or null", async (context) => {
     const interval = ref<number | null>(10);
@@ -355,6 +461,53 @@ void describe("useDmsFetch keys", () => {
     assert.deepEqual(requests, ["/api/items/7"]);
     assert.equal(result.key.value, "item:7");
     assert.equal(result.data.value, "/api/items/7@item:7");
+  });
+
+  void it("requests each body a key cannot hold, once there is something to request", async () => {
+    const { app, requests } = recordingApp();
+    const url = ref<string | null>(null);
+    const body = ref<FormData | null>(new FormData());
+    void app.runWithContext(() => useDmsFetch(url, { method: "POST", body }));
+    await settle();
+    assert.deepEqual(requests, []);
+    url.value = "/api/upload";
+    await settle();
+    assert.deepEqual(requests, ["/api/upload"]);
+    body.value = new FormData();
+    await settle();
+    url.value = "/api/import";
+    await settle();
+    assert.deepEqual(requests, ["/api/upload", "/api/upload", "/api/import"]);
+  });
+
+  void it("requests nothing once the URL of a FormData is null", async () => {
+    const { app, requests } = recordingApp();
+    const url = ref<string | null>("/api/upload");
+    const query = ref({ page: 1 });
+    void app.runWithContext(() =>
+      useDmsFetch(url, { method: "POST", body: new FormData(), query }),
+    );
+    await settle();
+    url.value = null;
+    await settle();
+    assert.deepEqual(requests, ["/api/upload"]);
+    url.value = "/api/upload";
+    await settle();
+    query.value.page = 2;
+    await settle();
+    assert.equal(requests.length, 3);
+  });
+
+  void it("requests a named key again when its query changes in place", async () => {
+    const { app, requests } = recordingApp();
+    const query = ref({ page: 1 });
+    void app.runWithContext(() =>
+      useDmsFetch("/api/orders", { key: "orders", query }),
+    );
+    await settle();
+    query.value.page = 2;
+    await settle();
+    assert.equal(requests.length, 2);
   });
 
   void it("gives tests and refreshDmsData the key of a request", async () => {

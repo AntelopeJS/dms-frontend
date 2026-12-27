@@ -349,7 +349,10 @@ export async function fetchManifest(
     );
   }
 
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  });
   const version = hasManifestVersion(body) ? body.version : undefined;
   if (version !== FRONTEND_MANIFEST_VERSION) {
     throw new ManifestRefusedError(describeManifestVersion(version));

@@ -139,6 +139,32 @@ function compiledProps(
   return content;
 }
 
+void describe("an auto-imported generic type", () => {
+  void it("gives a prop typed with a generic one its real runtime type", async () => {
+    const { root, module, dirs, file } = workspace();
+    writeFixture(
+      module,
+      "app/types/field.ts",
+      "export interface Field<T, U = string> { value: T; label: U }\nexport type Maybe<T> = T | undefined;\n",
+    );
+    await writeSfcGlobalTypes(dirs, root, file);
+    const types = 'import type { Field, Maybe } from "../types/field";';
+    const props = "Field<boolean, number> & { on: Maybe<boolean> }";
+    const [reference, compiled] = [types, ""].map((line, index) => {
+      const name = `app/components/Generic${index}.vue`;
+      writeFixture(
+        module,
+        name,
+        `<script setup lang="ts">\n${line}\ndefineProps<${props}>();\n</script>\n<template><p /></template>\n`,
+      );
+      const code = compiledProps(join(module, name), true, [file]);
+      return /props: \{[\s\S]*?\n {2}\}/.exec(code)?.[0];
+    });
+    assert.match(reference ?? "", /on: \{ type: Boolean/);
+    assert.equal(compiled, reference);
+  });
+});
+
 void describe("the auto-imported types, declared for the SFC compiler", () => {
   void it("lets a prop typed with one compile to its real runtime type", async () => {
     const { root, module, dirs, file } = workspace();

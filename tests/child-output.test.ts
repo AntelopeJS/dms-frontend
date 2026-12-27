@@ -15,7 +15,7 @@ import {
   VERBOSE_OUTPUT_HINT,
 } from "../src/child-output";
 import type { ResolvedLayer } from "../src/workspace";
-import { runFramedCommand } from "../src/child-command";
+import { runFramedCommand, runWorkspacePnpm } from "../src/child-command";
 
 const WORKSPACE = "/home/user/.antelopejs/dms-frontend/f6af15c7221e3402";
 
@@ -58,6 +58,23 @@ void describe("the output a framed child leaves", () => {
     assert.equal(result.code, 1);
     assert.deepEqual(result.lines, ["line 1", "line 2", "ERR_PNPM_FETCH_404"]);
   });
+});
+
+void describe("a machine without pnpm", () => {
+  void it(
+    "is told to install pnpm",
+    { skip: process.platform === "win32" },
+    async () => {
+      await assert.rejects(
+        runWorkspacePnpm(["install"], {
+          name: "pnpm",
+          cwd: tmpdir(),
+          env: { PATH: "" },
+        }),
+        /pnpm is not installed/,
+      );
+    },
+  );
 });
 
 void describe("the output a failure replays", () => {
@@ -260,6 +277,19 @@ void describe("workspace paths in child output", () => {
   void it("leaves lines without workspace paths alone", () => {
     const line = "Progress: resolved 548, reused 446, downloaded 0, added 448";
     assert.equal(mapper()(line), line);
+  });
+});
+
+void describe("a relative import in child output", () => {
+  void it("stays as it is written when the workspace is in the project", () => {
+    for (const [workspace, project] of [
+      ["/repo/.dms-frontend", "/repo"],
+      ["/repo", "/repo"],
+    ]) {
+      const map = createPathMapper(workspace, [], { projectDir: project });
+      const error = "Could not resolve '../proj/format' in main.ts";
+      assert.equal(map(error), error);
+    }
   });
 });
 

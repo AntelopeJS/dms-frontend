@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, it, mock } from "node:test";
 import { resolveBackendProxies } from "../templates/vue/server/backend-proxies.mjs";
 import {
+  allowedPublicEndpoints,
   environmentBackendProxies,
   readDeclaredBackendProxies,
 } from "../templates/vue/server/public-endpoints.mjs";
@@ -79,6 +80,20 @@ void describe("backend proxy declarations of DMS_BACKEND_PROXIES", () => {
       assert.deepEqual(result, [], declaration);
       assert.deepEqual(warnings, [
         "Ignoring DMS_BACKEND_PROXIES: not a JSON array",
+      ]);
+    }
+  });
+});
+
+void describe("the endpoints of DMS_PUBLIC_ENDPOINTS", () => {
+  void it("are ignored whole, with a reason, when they are not a JSON array", () => {
+    for (const declaration of ["{}", "abc", "5", "null"]) {
+      const { result, warnings } = withWarnings(() =>
+        allowedPublicEndpoints(declaration, []),
+      );
+      assert.deepEqual(result, [], declaration);
+      assert.deepEqual(warnings, [
+        "Ignoring DMS_PUBLIC_ENDPOINTS: not a JSON array",
       ]);
     }
   });

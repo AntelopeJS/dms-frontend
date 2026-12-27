@@ -57,6 +57,31 @@ function warnUntransferredRead(
   );
 }
 
+/** `options` over `defaults`, their headers and queries merged as ofetch does. */
+function mergeFetchOptions(
+  defaults: FetchOptions,
+  options: FetchOptions = {},
+): FetchOptions {
+  const merged = { ...defaults, ...options };
+  if (defaults.headers && options.headers) {
+    const headers = new Headers(defaults.headers);
+    new Headers(options.headers).forEach((value, name) =>
+      headers.set(name, value),
+    );
+    merged.headers = headers;
+  }
+  if (defaults.query || defaults.params) {
+    merged.query = {
+      ...defaults.params,
+      ...defaults.query,
+      ...options.params,
+      ...options.query,
+    };
+    delete merged.params;
+  }
+  return merged;
+}
+
 function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
   const configuredFetch = ofetch.create(defaults);
   const execute = (request: string, options?: FetchOptions) => {
@@ -64,13 +89,13 @@ function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
     warnUntransferredRead(runtime, request);
     return (runtime.serverFetch ?? ofetch)(
       request,
-      runtimeFetchOptions(runtime, { ...defaults, ...options }),
+      runtimeFetchOptions(runtime, mergeFetchOptions(defaults, options)),
     );
   };
   // SAFETY: `execute` takes the request and the options as ofetch does and forwards them to a fetch function, and the `create`, `native` and `raw` members are ofetch's own, so the assembled function has the shape of typeof ofetch.
   return Object.assign(execute, {
     create: (options: FetchOptions) =>
-      createDmsFetch({ ...defaults, ...options }),
+      createDmsFetch(mergeFetchOptions(defaults, options)),
     native: configuredFetch.native,
     raw: configuredFetch.raw.bind(configuredFetch),
   }) as typeof ofetch;
@@ -185,6 +210,28 @@ function requestKey(url: string, options: FetchOptions): string | undefined {
   return request === undefined
     ? undefined
     : `${FETCH_KEY_PREFIX}${hashText(request)}`;
+}
+
+const bodyNames = new WeakMap<object, string>();
+let namedBodies = 0;
+
+/**
+ * The key of a request whose body only a request can read: the body's identity
+ * stands for its content, so the key means nothing outside this browser page.
+ */
+function browserRequestKey(
+  url: string,
+  options: FetchOptions,
+): string | undefined {
+  const { body } = options;
+  if (!isObjectBody(body)) return undefined;
+  const name = bodyNames.get(body) ?? `body:${++namedBodies}`;
+  bodyNames.set(body, name);
+  return requestKey(url, { ...options, body: name });
+}
+
+function isObjectBody(body: FetchOptions["body"]): body is object {
+  return typeof body === "object" && body !== null;
 }
 
 /** The parts of a request its key is computed from. */
@@ -312,20 +359,39 @@ export function useDmsFetch<T>(
     const target = url();
     return target == null ? null : requestKey(target, requestOptions());
   };
+  const followed = (): string | null => {
+    const target = url();
+    if (target == null) return null;
+    const current = requestOptions();
+    return (
+      requestKey(target, current) ??
+      (runtime.isServer ? null : browserRequestKey(target, current)) ??
+      null
+    );
+  };
   if (key === undefined && derived() !== undefined)
     return useDmsAsyncData(
-      isReactive ? derived : derived(),
+      isReactive ? followed : derived(),
       handler,
       asyncOptions,
     );
   const watched =
     isReactive && sources !== false
-      ? [...reactiveSources, ...(sources ?? [])]
+      ? [derived, ...reactiveSources, ...(sources ?? [])]
       : sources;
+  let lastRequest: unknown[] = [];
+  const requested = () => {
+    if (derived() !== null)
+      lastRequest = reactiveSources.map((source) => toValue(source));
+    return lastRequest;
+  };
   if (key === undefined)
     return useDmsAsyncData(handler, undefined, {
       ...asyncOptions,
-      watch: watched,
+      watch:
+        isReactive && sources !== false
+          ? [requested, ...(sources ?? [])]
+          : sources,
     });
   const named = () => (url() == null ? null : toValue(key));
   const followsKey = isReactiveSource(request) || isReactiveSource(key);

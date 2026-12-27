@@ -15,6 +15,7 @@ import {
   environmentBackendProxies,
   readDeclaredBackendProxies,
 } from "./public-endpoints.mjs";
+import { writeBadRequest } from "./request-failure.mjs";
 import { reachesBackend } from "./request-routing.mjs";
 
 import { serverOptionsOf } from "./generated-files.mjs";
@@ -360,7 +361,7 @@ export async function reconfirmSession(
 /**
  * Answers `request` with the module route it reaches, if any. A path a
  * module route serves is the module's for every method: another method is
- * answered `405`.
+ * answered `405`, and a parameter that cannot be decoded `400`.
  *
  * @param {import("./request-target.mjs").ServerRequest} request The Node request
  * @param {import("node:http").ServerResponse} response The Node response
@@ -374,6 +375,10 @@ export async function handleModuleRoute(request, response, pathname, modules) {
   if (!reached) {
     const allowed = moduleRouteMethods(modules.routes, pathname);
     if (!allowed.length) return false;
+    if (allowed.includes(request.method)) {
+      writeBadRequest(response);
+      return true;
+    }
     response.writeHead(405, {
       allow: allowed.join(", "),
       "content-type": "application/json",

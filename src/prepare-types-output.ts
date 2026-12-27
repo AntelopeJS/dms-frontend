@@ -122,6 +122,18 @@ export function runInputs(
   ];
 }
 
+/**
+ * The directory `--out` names, under the real path of its parent: Vite writes
+ * real paths, which the types are relocated from.
+ */
+export function outputDirectory(named: string): string {
+  const out = nativePath.resolve(named);
+  return nativePath.join(
+    realPath(nativePath.dirname(out)),
+    nativePath.basename(out),
+  );
+}
+
 /** `path` with every symlink resolved, those of its existing ancestors when it is missing. */
 function realPath(path: string): string {
   try {

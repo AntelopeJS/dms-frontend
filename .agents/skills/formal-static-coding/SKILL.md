@@ -96,9 +96,9 @@ Paths are under `templates/vue/`.
 
 | What the check drives | Code |
 | --- | --- |
-| Which copy goes out | `serveStaticFile`, `acceptedVariant`, `VARIANT_SUFFIXES` (server/static-files.mjs:53-125) |
-| Reading the header | `acceptedCodings` (server/content.mjs:13-50) |
-| Which file a path names | `publicBuildFile` (server/built-files.mjs:44) |
+| Which copy goes out | `serveStaticFile`, `acceptedVariant`, `VARIANT_SUFFIXES` (server/static-files.mjs) |
+| Reading the header | `acceptedCodings` (server/content.mjs) |
+| Which file a path names | `publicBuildFile` (server/built-files.mjs) |
 
 The sync commit is `4a736a7` on AntelopeJS/dms-frontend `next`.
 
@@ -122,6 +122,6 @@ Each break was made in the real product code of the worktree and reverted with `
 | --- | --- | --- |
 | `NoRefusedCoding` | the code before #311: `templates/vue/server/static-files.mjs` and `content.mjs` from `082e7dff3^` (`git checkout 082e7dff3^ -- templates/vue/server/static-files.mjs templates/vue/server/content.mjs`) | `the answer is gzip, which the header refuses with q=0 or does not name`, with `GET a built file with .gz, Accept-Encoding: "gzip;q=0"` |
 | `HighestQualityWins` | the same | `the answer is gzip, the header ranks plain first`, with the same case |
-| `BodyMatchesEncoding` | `acceptedVariant` labels every copy `gzip`: `{ file: ..., encoding }` becomes `{ file: ..., encoding: "gzip" }` (static-files.mjs:70) | `the Content-Encoding says gzip, the body is the br copy` |
+| `BodyMatchesEncoding` | `acceptedVariant` labels every copy `gzip`: `{ file: ..., encoding }` becomes `{ file: ..., encoding: "gzip" }` (static-files.mjs) | `the Content-Encoding says gzip, the body is the br copy` |
 
 With the change reverted, the check exits 0 and records only F1.

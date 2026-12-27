@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { router } from "@inertiajs/vue3";
+import { createI18n } from "vue-i18n";
 import {
+  $fetch,
+  createDmsError,
   type DmsPageProps,
   hydrateDmsPageProps,
+  installDmsPlugins,
   keepSharedOverHistory,
   navigateDms,
   serializeDmsAsyncData,
@@ -286,4 +290,80 @@ void describe("Vue request runtime", () => {
   registerIsolationTests();
 
   registerNavigationStateTests();
+});
+
+void describe("the helpers of a DMS runtime", () => {
+  void it("removes one registration of a hook callback, not the others", async () => {
+    const { app } = application("hooks");
+    const hooks = app.runWithContext(useDmsRuntimeHooks);
+    let calls = 0;
+    const count = () => {
+      calls += 1;
+    };
+    const remove = hooks.hook("app:refresh", count);
+    hooks.hook("app:refresh", count);
+    remove();
+    await hooks.callHook("app:refresh");
+    assert.equal(calls, 1);
+  });
+
+  void it("names an error after its status when its message is undefined", () => {
+    const error = createDmsError({
+      statusCode: 404,
+      statusMessage: "Not Found",
+      message: undefined,
+    });
+    assert.equal(error.message, "Not Found");
+  });
+
+  void it("keeps the headers and the query of $fetch.create under a call's own", async () => {
+    const sent: { headers: Headers; query: unknown }[] = [];
+    const { app, runtime } = application("fetch");
+    runtime.serverFetch = async (_path, options) => {
+      sent.push({
+        headers: new Headers(options?.headers),
+        query: options?.query,
+      });
+    };
+    const api = $fetch
+      .create({ headers: { "x-tenant": "a" }, query: { page: 1 } })
+      .create({ headers: { "x-lang": "fr" } });
+    await app.runWithContext(() =>
+      api("/api/items", { headers: { "x-lang": "de" }, query: { sort: "id" } }),
+    );
+    assert.deepEqual(
+      sent.map(({ headers, query }) => [[...headers], query]),
+      [
+        [
+          [
+            ["x-lang", "de"],
+            ["x-tenant", "a"],
+          ],
+          { page: 1, sort: "id" },
+        ],
+      ],
+    );
+  });
+
+  void it("keeps the language chosen last when an earlier one loads slower", async () => {
+    const { app, runtime } = application("locales");
+    const i18n = createI18n({ legacy: false, locale: "en", messages: {} });
+    const loading = new Map<string, () => void>();
+    await installDmsPlugins(
+      app,
+      i18n.global,
+      runtime,
+      (locale) =>
+        new Promise((loaded) => loading.set(locale, () => loaded({}))),
+      ["en", "fr", "de"],
+    );
+    assert.ok(runtime.appContext);
+    const { $i18n } = runtime.appContext;
+    const chosen = [$i18n.setLocale("fr"), $i18n.setLocale("de")];
+    loading.get("de")?.();
+    await chosen[1];
+    loading.get("fr")?.();
+    await chosen[0];
+    assert.equal(i18n.global.locale.value, "de");
+  });
 });

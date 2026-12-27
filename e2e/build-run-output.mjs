@@ -102,10 +102,10 @@ export const journeys = [
         ]),
         ctx.equal("the shared code is the largest owner, and the shares add up to the entry", [weight.shares[0].owner, Math.abs(weight.shares.reduce((sum, share) => sum + share.brotli, 0) - weight.brotli) <= weight.shares.length], ["shared", true]),
         ctx.equal("no module reaches the 60 KB default threshold, so no module warning", lines.some((line) => line.includes("adds ") && line.includes("Brotli to the client entry")), false),
-        ctx.equal("the summary names the artifact and the next step with the same workspace", lines.slice(entry + 1 + weight.shares.length).filter(Boolean), [
+        ctx.equal("the summary names the artifact and the next step with the same environment and workspace", lines.slice(entry + 1 + weight.shares.length).filter(Boolean), [
           `Built the production frontend → ${workspace}/dist`,
           "Next steps",
-          `  ajs dms start -b <backend> --workspace ${workspace}  from the project, with DMS_SESSION_SECRET, the server's secrets and the deployment's variables in its environment`,
+          `  ajs dms start -b <backend> -e docs --workspace ${workspace}  from the project, with DMS_SESSION_SECRET, the server's secrets and the deployment's variables in its environment`,
         ]),
       ]);
 

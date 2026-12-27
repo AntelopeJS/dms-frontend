@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { type App, type Component, createRenderer, h } from "vue";
 import { isFunction, isText } from "./helpers/guards";
 import { inertiaPage } from "./helpers/inertia-page";
@@ -330,6 +331,18 @@ void describe("A programmatic navigation to another site", () => {
       requests.includes(`GET ${SITE.origin}//other.test/h`),
       requests.join(),
     );
+  });
+
+  void it("settles when a visit is cancelled before it starts", async () => {
+    const pending = delay(1_000, "pending", { ref: false });
+    const navigation = routerOf();
+    const refused = navigation.push("/refused", { onBefore: () => false });
+    assert.equal(await Promise.race([refused, pending]), undefined);
+    const stopListening = router.on("before", () => false);
+    const prevented = navigation.push("/prevented");
+    assert.equal(await Promise.race([prevented, pending]), undefined);
+    stopListening();
+    assert.deepEqual(requests, []);
   });
 
   void it("still navigates through the router on this site", async () => {

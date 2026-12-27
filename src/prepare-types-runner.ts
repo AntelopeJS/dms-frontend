@@ -6,13 +6,13 @@
  *
  * @packageDocumentation
  */
-import { resolve } from "node:path";
 import { getProcessTasks, isVerboseRun, pluralize } from "@antelopejs/core/cli";
 import { createPathMapper } from "./child-output";
 import { assertLayersSupportRenderer, installDeps } from "./common";
 import { writeHeader } from "./output";
 import {
   assertOutsideSources,
+  outputDirectory,
   PREPARE_TYPES_OUT_VARIABLE,
   publishStaging,
   resetStaging,
@@ -40,7 +40,7 @@ import {
 
 async function prepareTypes(): Promise<PreparationResult> {
   const options = readSourceOptions();
-  const out = resolve(process.env[PREPARE_TYPES_OUT_VARIABLE] ?? "");
+  const out = outputDirectory(process.env[PREPARE_TYPES_OUT_VARIABLE] ?? "");
   const { layers } = readSources(options);
   writeHeader("prepare-types", [pluralize(layers.length, "module")]);
   assertLayersSupportRenderer(layers);

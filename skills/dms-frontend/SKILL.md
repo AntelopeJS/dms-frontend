@@ -8,7 +8,7 @@ tags: [frontend, cli, renderer, vue, inertia, ssr, deployment, dms-module]
 
 # dms-frontend
 
-`@antelopejs/dms-frontend` is the DMS frontend: the `ajs dms` CLI, the Vue renderer it generates, and the SDK frontend modules register through. The full guide is at <https://dms.antelopejs.com/docs/frontend>; this skill holds what the `--help` output does not say. For starting and stopping the backend and frontend of a project, use the **dms-dev** skill; for the dashboard pages and blocks, **dms-pages**.
+`@antelopejs/dms-frontend` is the DMS frontend: the `ajs dms` CLI, the Vue renderer it generates, and the SDK frontend modules register through. The full guide is at <https://dms.antelopejs.com/docs/frontend>; this skill holds what the `--help` output does not say. For starting and stopping the backend and frontend of a project, use the **dms-project** skill; for the dashboard pages and blocks, **dms-pages**.
 
 ## Look things up first
 
@@ -22,7 +22,7 @@ tags: [frontend, cli, renderer, vue, inertia, ssr, deployment, dms-module]
 - **Secrets.** `start` needs `DMS_SESSION_SECRET` (32+ characters); `dev` generates one only when it is unset. `build` needs no secret. `start` reads `DMS_HTML_RENDER_SECRET` and `DMS_OAUTH_RELAY_SECRET` from its environment and warns when they are unset (without the relay secret, OAuth sign-in is refused, and changing a password or signing out other sessions signs the user out, so set it even with no login provider), and computes the modules' public options from the project's configuration with its own variables, which must match the backend's.
 - **`.env`** is read from the current directory only (shell, then `.env.local`, then `.env`). A `DMS_API_BASE_URL` in `.env` turns off backend discovery for `dev`. `clean` never reads it.
 - **`prepare` never fails** without `--strict`: it warns and exits 0. Use `--strict` where the types are required.
-- **Exit codes:** 0 success, 1 failure, 2 usage error, 130 Ctrl+C.
+- **Exit codes:** 0 success, 1 failure, 2 usage error, 3 `build --prepared` refused a workspace that is not prepared, 130 Ctrl+C.
 
 ## Writing a frontend module
 

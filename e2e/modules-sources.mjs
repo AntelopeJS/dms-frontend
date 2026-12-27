@@ -28,7 +28,8 @@ function gitModule(ctx, dir) {
   writeFileSync(join(dir, "frontend-vue", "dms.server.ts"), `import { defineDmsServer } from "#dms/server";\n\nexport default defineDmsServer((server) => {\n  server.registerRoute("GET", "${GIT_ROUTE}", () => ({ ok: true }));\n});\n`);
   const env = cliEnvironment(ctx, ctx.state.home, { GIT_AUTHOR_NAME: "fx", GIT_AUTHOR_EMAIL: "fx@verify.local", GIT_COMMITTER_NAME: "fx", GIT_COMMITTER_EMAIL: "fx@verify.local" });
   const steps = [["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "fx"]].map((args) => spawnSync("git", args, { cwd: dir, env, encoding: "utf8" }));
-  return { code: steps.find((step) => step.status !== 0)?.status ?? 0, output: steps.map((step) => `${step.stdout}${step.stderr}`).join("") };
+  const failed = steps.find((step) => step.status !== 0);
+  return { code: failed ? failed.status : 0, output: steps.map((step) => `${step.stdout}${step.stderr}`).join("") };
 }
 
 /**

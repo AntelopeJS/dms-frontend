@@ -236,7 +236,8 @@ function findDmsPageEntry(
   );
   return name
     ? registry.pages.get(normalizeDmsPageKey(name))
-    : registry.dynamicPages.get(CATCH_ALL_PAGE_KEY);
+    : (registry.dynamicPages.get(CATCH_ALL_PAGE_KEY) ??
+        registry.dynamicPages.get("default"));
 }
 
 /** The path a frontend module registered for a typed backend refusal. */
@@ -357,12 +358,13 @@ export function keepSharedOverHistory(): () => void {
  */
 export function hydrateDmsPageProps(props: DmsPageProps, url?: string): void {
   const runtime = useDmsRuntime();
-  if (url) updateRoute(runtime, url);
   const pageKey = props.error ? `error:${props.path}` : props.path;
   if (pageKey !== runtime.pageKey) {
     runtime.pageKey = pageKey;
     runtime.route.meta = {};
+    runtime.currentRoutePattern = undefined;
   }
+  if (url) updateRoute(runtime, url);
   dropUnusedAsyncData(runtime);
   runtime.currentError.value = null;
   const session = useDmsState<DmsSession | null>("dms-session", () => null);
@@ -410,7 +412,7 @@ export async function preloadDmsPage(props: DmsPageEntryProps): Promise<void> {
   const layoutName =
     props.page.layout?.layout?.componentName ??
     props.page.layout?.componentName;
-  const page = findDmsPageEntry(props) ?? registry.dynamicPages.get("default");
+  const page = findDmsPageEntry(props);
   const layout = layoutName
     ? registry.layouts.get(normalizeDmsName(layoutName))
     : undefined;

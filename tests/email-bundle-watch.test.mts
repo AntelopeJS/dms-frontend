@@ -99,6 +99,95 @@ void it("builds the email bundle at the first render in development and rebuilds
   }
 });
 
+/** Renders with `render` until `done` accepts the outcome, an error included. */
+async function renderUntil(
+  render: () => Promise<string>,
+  done: (outcome: string) => boolean,
+): Promise<string> {
+  const deadline = Date.now() + 60_000;
+  let outcome: string;
+  do {
+    await new Promise((settle) => setTimeout(settle, 200));
+    outcome = await render().catch(String);
+  } while (!done(outcome) && Date.now() < deadline);
+  return outcome;
+}
+
+/** Runs `check` on a development server's e-mails, and stops their builder. */
+async function inDevelopment(
+  check: (fixture: Awaited<ReturnType<typeof emailWorkspace>>) => Promise<void>,
+): Promise<void> {
+  const previousDev = process.env.DMS_DEV;
+  const fixture = await emailWorkspace({
+    "Welcome.vue": "<template><p>first</p></template>\n",
+  });
+  process.env.DMS_DEV = "true";
+  try {
+    await check(fixture);
+  } finally {
+    await stopBuilder(fixture.email.watchEmailBundle());
+    if (previousDev === undefined) delete process.env.DMS_DEV;
+    else process.env.DMS_DEV = previousDev;
+    rmSync(fixture.workspace, { recursive: true, force: true });
+  }
+}
+
+void it("starts another builder after one that was killed", async () => {
+  await inDevelopment(async ({ email, moduleRoot }) => {
+    const render = () => email.renderEmailTemplate("Welcome", {});
+    assert.match(await render(), /first/);
+    await stopBuilder(email.watchEmailBundle());
+    writeTemplate(moduleRoot, "second");
+    assert.match(
+      await renderUntil(render, (html) => html.includes("second")),
+      /second/,
+    );
+  });
+});
+
+void it("renders a template added beside the others, without a restart", async () => {
+  await inDevelopment(async ({ email, moduleRoot }) => {
+    writeFileSync(
+      join(moduleRoot, "dms.email.ts"),
+      'export const serverEmailTemplates = import.meta.glob("./emails/**/*.vue");\n',
+    );
+    assert.match(await email.renderEmailTemplate("Welcome", {}), /first/);
+    writeFileSync(
+      join(moduleRoot, "emails", "Added.vue"),
+      "<template><p>added</p></template>\n",
+    );
+    assert.match(
+      await renderUntil(
+        () => email.renderEmailTemplate("Added", {}),
+        (html) => html.includes("<p>added"),
+      ),
+      /<p>added/,
+    );
+  });
+});
+
+void it("renders with an edited build declaration, without a restart", async () => {
+  await inDevelopment(async ({ email, moduleRoot, workspace }) => {
+    const declare = (brand: string) =>
+      writeFileSync(
+        join(moduleRoot, "dms.frontend.build.ts"),
+        `export default (build: any) => build.registerVitePlugins(() => [{ name: "brand", enforce: "pre", transform: (code: string, id: string) => id.endsWith("Welcome.vue") ? code.replace("first", "${brand}") : null }]);\n`,
+      );
+    declare("brand one");
+    writeFileSync(
+      join(workspace, "frontend-builds.generated.ts"),
+      'import setup from "./frontend-modules/fixture/dms.frontend.build.ts";\nexport const frontendBuilds = [{ id: "fixture", setup }];\n',
+    );
+    const render = () => email.renderEmailTemplate("Welcome", {});
+    assert.match(await render(), /brand one/);
+    declare("brand two");
+    assert.match(
+      await renderUntil(render, (html) => html.includes("brand two")),
+      /brand two/,
+    );
+  });
+});
+
 void it("lets a render in progress finish before a rebuild replaces the bundle", async () => {
   const { workspace, moduleRoot, email } = await emailWorkspace({
     "Welcome.vue": `<script setup lang="ts">

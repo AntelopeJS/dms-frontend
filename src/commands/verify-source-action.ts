@@ -9,7 +9,7 @@ import {
 } from "@antelopejs/core/cli";
 import { runCommand, UsageError } from "../common";
 import { toPosixPath } from "../fs-sync";
-import { lockVerification } from "../verify-source-lock";
+import { lockVerification } from "../run-lock";
 import {
   LAYER_PATH_FIX,
   reportVerification,
@@ -40,11 +40,14 @@ function localPackageSeparator(value: string): number {
   return separator <= 0 || separator === value.length - 1 ? -1 : separator;
 }
 
+const LOCAL_PACKAGE_FIX =
+  "Pass it as name=path: --local-package @scope/package=../package";
+
 function localPackageProblem(value: string): CliProblem | undefined {
   if (localPackageSeparator(value) >= 0) return undefined;
   return {
     title: `Invalid local package '${value}'`,
-    fixes: ["Pass it as name=path: --local-package @scope/package=../package"],
+    fixes: [LOCAL_PACKAGE_FIX],
   };
 }
 
@@ -63,10 +66,14 @@ export function parseLocalPackages(values: string[]): Record<string, string> {
  * A missing package root, found here: the runner would only find out after
  * creating its temporary workspace, and crash with a raw ENOENT stack.
  */
-function directoryProblem(path: string, label: string): CliProblem | undefined {
+function directoryProblem(
+  path: string,
+  label: string,
+  fix = LAYER_PATH_FIX,
+): CliProblem | undefined {
   if (statSync(path, { throwIfNoEntry: false })?.isDirectory())
     return undefined;
-  return { title: `${label} not found: ${path}`, fixes: [LAYER_PATH_FIX] };
+  return { title: `${label} not found: ${path}`, fixes: [fix] };
 }
 
 function fileProblem(path: string, label: string): CliProblem | undefined {
@@ -83,7 +90,15 @@ export function usageProblems(options: VerifySourceOptions): CliProblem[] {
     ...(options.module ?? []).map((path) =>
       directoryProblem(path, "Module path"),
     ),
-    ...(options.localPackage ?? []).map(localPackageProblem),
+    ...(options.localPackage ?? []).map(
+      (value) =>
+        localPackageProblem(value) ??
+        directoryProblem(
+          value.slice(localPackageSeparator(value) + 1),
+          "Local package path",
+          LOCAL_PACKAGE_FIX,
+        ),
+    ),
     options.includeTsconfig === undefined
       ? undefined
       : fileProblem(options.includeTsconfig, "tsconfig"),

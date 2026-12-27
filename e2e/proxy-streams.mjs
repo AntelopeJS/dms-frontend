@@ -31,10 +31,14 @@ function listen(url, headers) {
   const startedAt = Date.now();
   /** @type {(value: Record<string, unknown>) => void} */
   let resolveHeaders = () => undefined;
+  /** @type {(reason: Error) => void} */
+  let rejectHeaders = () => undefined;
   /** @type {Promise<Record<string, unknown>>} */
-  const headersPromise = new Promise((resolve) => {
+  const headersPromise = new Promise((resolve, reject) => {
     resolveHeaders = resolve;
+    rejectHeaders = reject;
   });
+  headersPromise.catch(() => undefined);
   const request = httpGet(url, { headers }, (response) => {
     resolveHeaders({ status: response.statusCode, ...response.headers });
     response.on("data", (/** @type {Buffer} */ part) => events.push({ at: Date.now() - startedAt, text: part.toString() }));
@@ -48,8 +52,9 @@ function listen(url, headers) {
       errored = true;
     });
   });
-  request.on("error", () => {
+  request.on("error", (error) => {
     errored = true;
+    rejectHeaders(error);
   });
   return { events, headers: headersPromise, ended: () => ended, errored: () => errored || ended, abort: () => request.destroy() };
 }

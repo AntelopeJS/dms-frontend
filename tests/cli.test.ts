@@ -97,6 +97,13 @@ void describe("DMS CLI plugin", () => {
     assert.throws(() => parseBackendUrl("not a url"), UsageError);
   });
 
+  void it("drops the spaces around a backend URL", () => {
+    assert.equal(
+      parseBackendUrl(" http://127.0.0.1:5010 "),
+      "http://127.0.0.1:5010",
+    );
+  });
+
   void it("shows a backend URL without its credentials and query", () => {
     for (const [given, shown] of [
       ["http://127.0.0.1:5010/", "http://127.0.0.1:5010"],
@@ -261,7 +268,7 @@ void describe("verify-source CLI", () => {
     const options = {
       layer: "./no-such-layer",
       module: ["./no-such-module"],
-      localPackage: ["foo", "@scope/package=../package"],
+      localPackage: ["foo", "@scope/package=./src"],
     };
     assert.deepEqual(
       usageProblems(options).map((problem) => problem.title),
@@ -282,6 +289,12 @@ void describe("verify-source CLI", () => {
       ["tsconfig not found: ./no-such-tsconfig.json"],
     );
     assert.deepEqual(usageProblems({ includeTsconfig: "./tsconfig.json" }), []);
+    assert.deepEqual(
+      usageProblems({ localPackage: ["a=./src", "b=./gone"] }).map(
+        (problem) => problem.title,
+      ),
+      ["Local package path not found: ./gone"],
+    );
 
     const output = memoryUi();
     assert.throws(

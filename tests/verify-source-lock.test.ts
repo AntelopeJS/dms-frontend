@@ -5,14 +5,14 @@ import { chmodSync, mkdirSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
-import { lockVerification } from "../src/verify-source-lock";
+import { lockVerification } from "../src/run-lock";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { isTextList } from "./helpers/guards";
 
-const LOCK = join(__dirname, "..", "src", "verify-source-lock.ts");
+const LOCK = join(__dirname, "..", "src", "run-lock.ts");
 
 void it("refuses a second verification of a layer while the first runs, naming its pid", () => {
-  const layer = temporaryDirectory("verify-source-lock-");
+  const layer = temporaryDirectory("run-lock-");
   const release = lockVerification(layer);
   try {
     assert.throws(
@@ -145,7 +145,7 @@ async function race(targets: string[]): Promise<string[][]> {
 }
 
 function trialTargets(): string[] {
-  const root = temporaryDirectory("verify-source-lock-");
+  const root = temporaryDirectory("run-lock-");
   return Array.from({ length: TRIALS }, (_, trial) => join(root, `${trial}`));
 }
 
@@ -155,13 +155,13 @@ const ONE_HOLDER = [
 ];
 
 void it("takes over the lock of a verification that died holding it", () => {
-  const layer = temporaryDirectory("verify-source-lock-");
+  const layer = temporaryDirectory("run-lock-");
   dieHoldingLocks([layer]);
   assert.doesNotThrow(() => lockVerification(layer)());
 });
 
 void it("takes over the lock after two runs died while taking it over, one after the other", () => {
-  const layer = temporaryDirectory("verify-source-lock-");
+  const layer = temporaryDirectory("run-lock-");
   dieHoldingLocks([layer]);
   dieTakingOver([layer]);
   dieTakingOver([layer]);
@@ -188,10 +188,10 @@ void it("gives the lock to one racing run after a run died while taking it over"
 });
 
 void it("lets verifications of different layers run side by side", () => {
-  const release = lockVerification(temporaryDirectory("verify-source-lock-"));
+  const release = lockVerification(temporaryDirectory("run-lock-"));
   try {
     assert.doesNotThrow(() =>
-      lockVerification(temporaryDirectory("verify-source-lock-"))(),
+      lockVerification(temporaryDirectory("run-lock-"))(),
     );
   } finally {
     release();
@@ -219,13 +219,13 @@ void it(
   },
   () => {
     const name = `ajs-dms-verify-source-${process.getuid?.()}`;
-    const shared = temporaryDirectory("verify-source-lock-");
+    const shared = temporaryDirectory("run-lock-");
     mkdirSync(join(shared, name));
     chmodSync(join(shared, name), 0o777);
     assert.equal(lockIn(shared).status, 0);
     assert.equal(statSync(join(shared, name)).mode & 0o777, 0o700);
 
-    const linked = temporaryDirectory("verify-source-lock-");
+    const linked = temporaryDirectory("run-lock-");
     symlinkSync(join(shared, name), join(linked, name));
     const refused = lockIn(linked);
     assert.notEqual(refused.status, 0);

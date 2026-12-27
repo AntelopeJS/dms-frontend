@@ -24,7 +24,8 @@ function extractRouteParams(
   if (patternSegments.length !== pathSegments.length) return {};
   const params: Record<string, string> = {};
   const matches = patternSegments.every((segment, index) => {
-    if (!segment.startsWith(":")) return segment === pathSegments[index];
+    if (!segment.startsWith(":"))
+      return [segment, encodeURI(segment)].includes(pathSegments[index]);
     params[segment.slice(1)] = decodeURIComponent(pathSegments[index] ?? "");
     return true;
   });
@@ -32,12 +33,7 @@ function extractRouteParams(
 }
 
 function parseRoute(runtime: DmsFrontendRuntime, url: string): DmsRoute {
-  const parsed = new URL(
-    url,
-    typeof window === "undefined"
-      ? "http://frontend.local"
-      : window.location.origin,
-  );
+  const parsed = new URL(url, currentUrl(runtime));
   return {
     name: parsed.pathname,
     fullPath: `${parsed.pathname}${parsed.search}${parsed.hash}`,
@@ -306,7 +302,8 @@ export async function visit(
   to: RouteLocationRaw,
   options: DmsNavigationOptions = {},
 ): Promise<void> {
-  const url = locationToUrl(runtime, to);
+  const given = locationToUrl(runtime, to);
+  const url = /^[?#]/.test(given) ? parseRoute(runtime, given).fullPath : given;
   const destination = linkDestination(url, currentUrl(runtime));
   if (destination === "refused") return;
   const navigation = ++runtime.navigations;
@@ -328,7 +325,11 @@ export async function visit(
     await visitInBrowser(url, options);
     return;
   }
-  await new Promise<void>((resolve) =>
+  await new Promise<void>((resolve) => {
+    let starts = false;
+    const stopListening = inertiaRouter.on("before", (event) => {
+      starts = !event.defaultPrevented;
+    });
     inertiaRouter.visit(url, {
       ...options,
       preserveState: options.preserveState ?? samePath,
@@ -337,8 +338,10 @@ export async function visit(
         options.onFinish?.(completedVisit);
         resolve();
       },
-    }),
-  );
+    });
+    stopListening();
+    if (!starts) resolve();
+  });
 }
 
 /**
@@ -351,7 +354,7 @@ export async function visit(
  */
 export function useDmsRoute(pattern?: string): DmsRoute {
   const runtime = useDmsRuntime();
-  runtime.currentRoutePattern = pattern;
+  if (pattern !== undefined) runtime.currentRoutePattern = pattern;
   if (runtime.isServer) {
     updateRoute(runtime, runtime.route.fullPath);
     return runtime.route;

@@ -193,6 +193,14 @@ export const PUBLIC_ENDPOINTS_FILE = "generated-public-endpoints.json";
  */
 export const PROJECT_ROOT_FILE = "generated-project.json";
 
+/** `pattern`, matching its letters in either case. */
+function inAnyCase(pattern: string): string {
+  return pattern.replace(
+    /[a-z]/g,
+    (letter) => `[${letter}${letter.toUpperCase()}]`,
+  );
+}
+
 /**
  * Gitignore-style patterns we never want to copy from a layer source into
  * its workspace materialization. Hardcoded rather than driven by the
@@ -204,9 +212,9 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
  * as it reads a `tsconfig.json`, and a layer's `extends` points into its
  * source tree. Generic build and tool caches are also omitted.
- * A module's environment files and `.npmrc` stay with its source: they can
- * hold secrets, other users can read the workspace, and neither Vite nor pnpm
- * reads them there.
+ * A module's environment files and `.npmrc`, in any case, stay with its
+ * source: they can hold secrets, other users can read the workspace, and
+ * neither Vite nor pnpm reads them there.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
@@ -221,12 +229,14 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "tsconfig.*.json",
   "jsconfig.json",
   "jsconfig.*.json",
-  ".env",
-  ".env.*",
-  "!.env.example",
-  "!.env.sample",
-  "!.env.template",
-  ".npmrc",
+  ...[
+    ".env",
+    ".env.*",
+    "!.env.example",
+    "!.env.sample",
+    "!.env.template",
+    ".npmrc",
+  ].map(inAnyCase),
 ];
 
 /** The file that marks a directory as one `prepare-types` wrote. */
@@ -239,7 +249,9 @@ export const TYPES_MARKER = "dms-types.json";
  */
 export const TYPES_RUN_DIRECTORY = /\.(?:next|previous)\.(\d+)(?:\/|$)/;
 
-export const layerCopyIgnore = ignore().add([...LAYER_COPY_BLOCKLIST]);
+export const layerCopyIgnore = ignore({ ignorecase: false }).add([
+  ...LAYER_COPY_BLOCKLIST,
+]);
 
 /**
  * Lifecycle scripts pnpm runs automatically during `pnpm install`. Any of
@@ -316,6 +328,10 @@ export function flagOrEnv(flag: boolean | undefined, name: string): boolean {
 const BOOTSTRAP_SECRET_DESCRIPTION =
   "Credential for the backend's layer endpoints; prefer the variable, a command line is visible to other processes";
 
+/** The project and the environment a command reads when it is given none. */
+export const DEFAULT_PROJECT = ".";
+export const DEFAULT_ENVIRONMENT = "production";
+
 /**
  * Options several commands share. Those whose meaning depends on the command
  * take the description that command gives them.
@@ -353,13 +369,13 @@ export const Options = {
   project: new Option(
     "--project <dir>",
     "The AntelopeJS project whose antelope.config.ts and installed modules make the frontend",
-  ).default("."),
+  ).default(DEFAULT_PROJECT),
 
   env: new Option(
     "-e, --env <environment>",
     "The AntelopeJS environment whose configuration applies, as ajs project start -e",
   )
-    .default("production")
+    .default(DEFAULT_ENVIRONMENT)
     .env("ANTELOPEJS_LAUNCH_ENV"),
 
   bootstrapSecret(discovery?: string): Option {

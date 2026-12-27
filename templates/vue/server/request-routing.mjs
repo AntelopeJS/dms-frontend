@@ -1,6 +1,10 @@
 import { matchBackendProxy } from "./backend-proxies.mjs";
 import { isIconRequest } from "./icons.mjs";
-import { isRendererFilePath, moduleRouteMethods } from "./module-routes.mjs";
+import {
+  isRendererFilePath,
+  mayHaveModuleRoute,
+  moduleRouteMethods,
+} from "./module-routes.mjs";
 
 /**
  * @typedef {object} RoutingModules
@@ -47,7 +51,11 @@ export function requestOwner(method, pathname, modules, hasRendererFile) {
   const route = modules.routes.find((candidate) =>
     candidate.matcher.test(pathname),
   );
-  if (route && moduleRouteMethods(modules.routes, pathname).length)
+  if (
+    route &&
+    mayHaveModuleRoute(pathname) &&
+    moduleRouteMethods(modules.routes, pathname).length
+  )
     return { kind: "module", id: route.id };
   const proxy = matchBackendProxy(modules.proxies ?? [], pathname);
   if (proxy) return { kind: "backend", proxy };

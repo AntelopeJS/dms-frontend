@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
 import { defineConfig, type LogLevel, normalizePath, type Plugin } from "vite";
@@ -122,6 +122,30 @@ function emailLocaleAssets(): Plugin {
   };
 }
 
+/**
+ * Watches the folder of each component of the bundle: a watched build follows
+ * the files it read, so a template added under an `import.meta.glob` would
+ * wait for an edit of another one. Watches the build declarations too, which
+ * the builder of `server/email-bundle-watch.mjs` ends on.
+ */
+function emailTemplateFolders(): Plugin {
+  return {
+    name: "dms-email-template-folders",
+    buildStart() {
+      for (const { root } of registry.modules) {
+        const declaration = resolve(root, "dms.frontend.build.ts");
+        if (existsSync(declaration)) this.addWatchFile(declaration);
+      }
+    },
+    transform: {
+      filter: { id: { include: /\.vue$/, exclude: /\/node_modules\// } },
+      handler(_, id) {
+        this.addWatchFile(dirname(id));
+      },
+    },
+  };
+}
+
 export default defineConfig({
   logLevel,
   plugins: [
@@ -129,6 +153,7 @@ export default defineConfig({
       registry.modules.flatMap((module) => module.backendPackage ?? []),
     ),
     emailLocaleAssets(),
+    emailTemplateFolders(),
     vue(),
     AutoImport({
       dts: false,

@@ -6,16 +6,12 @@ import {
   it,
   type TestContext,
 } from "node:test";
-import { createInertiaApp, router } from "@inertiajs/vue3";
-import { renderToString } from "@vue/server-renderer";
+import { router } from "@inertiajs/vue3";
 import {
   type App,
   createSSRApp,
-  type DefineComponent,
-  defineComponent,
   type EffectScope,
   effectScope,
-  h,
   nextTick,
   watch,
 } from "vue";
@@ -26,27 +22,11 @@ import {
   useDmsRoute,
   useDmsRouter,
 } from "../templates/vue/frontend-module.ts";
-import { activeVisit, inertiaPage } from "./helpers/inertia-page";
+import { activeVisit } from "./helpers/inertia-page";
+import { showPage } from "./helpers/show-page.mts";
 
 type VisitOptions = NonNullable<Parameters<typeof router.visit>[1]>;
 type ClientSideVisitOptions = Parameters<typeof router.push>[0];
-
-const Page: DefineComponent = defineComponent({
-  setup: () => () => h("p", "page"),
-});
-
-/**
- * Makes `url` Inertia's page: Inertia keeps it in one module-level ref, which
- * a render writes as it starts, and which `usePage()` reads.
- */
-async function showPage(url: string): Promise<void> {
-  await createInertiaApp({
-    page: inertiaPage(url),
-    render: renderToString,
-    resolve: () => Page,
-    setup: ({ App, props }) => createSSRApp({ render: () => h(App, props) }),
-  });
-}
 
 void describe("Route stability", () => {
   let app: App;

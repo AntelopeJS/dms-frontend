@@ -1,9 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { defineConfig, type LogLevel } from "vite";
+import { rejectBackendSources } from "./backend-boundary.mjs";
 
 interface FrontendModuleRegistryEntry {
   id: string;
+  backendPackage?: string;
   root: string;
 }
 
@@ -18,7 +20,10 @@ function isRegistryEntry(value: unknown): value is FrontendModuleRegistryEntry {
     "id" in value &&
     typeof value.id === "string" &&
     "root" in value &&
-    typeof value.root === "string"
+    typeof value.root === "string" &&
+    (!("backendPackage" in value) ||
+      value.backendPackage === undefined ||
+      typeof value.backendPackage === "string")
   );
 }
 
@@ -82,6 +87,11 @@ const logLevel = logLevelOf(process.env.DMS_VITE_LOG_LEVEL);
  */
 export default defineConfig({
   logLevel,
+  plugins: [
+    rejectBackendSources(
+      registry.modules.flatMap((module) => module.backendPackage ?? []),
+    ),
+  ],
   resolve: {
     alias: {
       "#dms/server": resolve(import.meta.dirname, "server-module.ts"),

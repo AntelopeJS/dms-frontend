@@ -252,7 +252,7 @@ export function applyFile(srcPath: string, destPath: string): boolean {
  * where one of its directories goes, or a directory where it goes itself.
  * Either one would make the copy fail.
  */
-function clearWayTo(root: string, target: string): boolean {
+export function clearWayTo(root: string, target: string): boolean {
   let cleared = false;
   for (
     let dir = dirname(target);

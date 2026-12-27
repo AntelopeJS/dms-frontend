@@ -210,6 +210,28 @@ void describePosix("build --setup-only and build --prepared", () => {
     assert.equal(built.code, 0, built.stderr);
   });
 
+  void it("prints the next step for the same project, environment and workspace", async () => {
+    const run = await cli.run(
+      [
+        "build",
+        "--setup-only",
+        "--project",
+        "./",
+        "-e",
+        "staging",
+        "--workspace",
+        "out web",
+      ],
+      { setUp: projectHome },
+    );
+
+    assert.equal(run.code, 0, run.stderr);
+    assert.match(
+      run.stderr,
+      / {2}ajs dms build --prepared --project \.\/ -e staging --workspace "out web" {2}/,
+    );
+  });
+
   for (const [args, problem] of [
     [["--no-install"], /✖ --no-install needs --setup-only\n/],
     [

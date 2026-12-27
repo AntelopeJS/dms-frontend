@@ -1,10 +1,13 @@
 import * as assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { handleClientError } from "../templates/vue/server/client-error.mjs";
 import { SERVER_OPTIONS } from "../templates/vue/server/proxy-transfers.mjs";
+import { createServer } from "node:http";
 import { connect } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, type TestContext } from "node:test";
+import { addressOf } from "./helpers/net";
 
 const SERVER = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -102,6 +105,35 @@ void describe("requests Node rejects before the frontend handler", () => {
       const answer = await exchange(port, "NOT A REQUEST\r\n\r\n");
       assert.match(answer, /^HTTP\/1\.1 400 Bad Request\r\n/);
       assert.doesNotMatch(output.stderr, HINT);
+    },
+  );
+
+  void it(
+    "answers a request that never ends as Node does without a listener",
+    { timeout: 15_000 },
+    async (context) => {
+      const answerOf = async (explained: boolean) => {
+        const server = createServer({
+          headersTimeout: 100,
+          requestTimeout: 200,
+          connectionsCheckingInterval: 25,
+        });
+        if (explained)
+          server.on("clientError", (error, socket) =>
+            handleClientError(error, socket, SERVER_OPTIONS.maxHeaderSize),
+          );
+        context.after(() => server.close());
+        await new Promise<void>((listening) =>
+          server.listen(0, "127.0.0.1", listening),
+        );
+        return exchange(
+          addressOf(server).port,
+          "GET / HTTP/1.1\r\nHost: a\r\n",
+        );
+      };
+      const expected = await answerOf(false);
+      assert.match(expected, /^HTTP\/1\.1 408 /);
+      assert.equal(await answerOf(true), expected);
     },
   );
 });

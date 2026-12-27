@@ -13,6 +13,7 @@ import type { ReadyLine } from "./output";
 import { CancelledError } from "./cancellation";
 import { runCommand } from "./child-command";
 import { isNumber, isObjectLike, isText } from "./internal/guards";
+import { describeListenError, type ListenError } from "./ports";
 
 const READY_MESSAGE = "dms:ready";
 const LISTEN_ERROR_MESSAGE = "dms:listen-error";
@@ -34,13 +35,6 @@ const LINUX_NET_DIR = "/sys/class/net";
 /** Where the server listens, as it reported it. */
 export interface ServerAddress {
   address: string;
-  port: number;
-}
-
-interface ListenError {
-  code?: string;
-  message: string;
-  host: string;
   port: number;
 }
 
@@ -208,36 +202,6 @@ export function describeStartError(
     reason: message,
     fixes: [`Fix the file and run ${DEV_COMMAND} again`],
     details: codeFrame(location),
-  };
-}
-
-/** What the CLI says when the server could not listen. */
-export function describeListenError(error: ListenError): CliProblem {
-  const { code, host, port } = error;
-  if (code === "EADDRINUSE") {
-    return {
-      title: `Port ${port} is already in use`,
-      reason: `Another process is listening on ${host}:${port}.`,
-      fixes: ["Stop it, or pass another port: -p <port>"],
-    };
-  }
-  if (code === "EADDRNOTAVAIL") {
-    return {
-      title: `The server cannot listen on ${host}:${port}`,
-      reason: `${host} is not an address of this machine.`,
-      fixes: ["Set HOST to one of its addresses, or unset it"],
-    };
-  }
-  if (code === "EACCES") {
-    return {
-      title: `The server cannot listen on ${host}:${port}`,
-      reason: "Permission denied: ports below 1024 need elevated privileges.",
-      fixes: ["Pass a port above 1023: -p <port>"],
-    };
-  }
-  return {
-    title: `The server cannot listen on ${host}:${port}`,
-    reason: error.message,
   };
 }
 

@@ -15,6 +15,7 @@ import {
   type UseAsyncDataOptions,
 } from "./types";
 import { useDmsAsyncData } from "./async-data";
+import { useDmsData } from "./data-access";
 
 /** What a paged read keeps under its key: the pages loaded, in order. */
 export interface DmsPagedDataValue<TPage, TCursor> {
@@ -117,17 +118,13 @@ export function useDmsPagedData<TPage, TCursor = unknown>(
     initialCursor: _initial,
     ...asyncOptions
   } = options;
-  let shown: DmsAsyncData<PagedValue<TPage, TCursor>> | undefined;
-  const loadedCount = () =>
-    shown && !shown.placeholder.value
-      ? Math.max(1, shown.data.value?.pages.length ?? 0)
-      : 1;
+  const loaded = useDmsData<PagedValue<TPage, TCursor>>(key);
+  const loadedCount = () => Math.max(1, loaded.data.value?.pages.length ?? 0);
   const call = useDmsAsyncData<PagedValue<TPage, TCursor>>(
     key,
     ({ signal }) => readPages(handler, options, loadedCount(), signal),
     asyncOptions,
   );
-  shown = call;
   const result: DmsPagedData<TPage, TCursor> = Object.assign(
     {},
     call,
@@ -151,14 +148,20 @@ function pagedControls<TPage, TCursor>(
     controller = undefined;
     loadingMore.value = false;
   };
+  let disposed = false;
   watch(call.key, abort);
-  if (getCurrentScope()) onScopeDispose(abort);
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true;
+      abort();
+    });
   const hasMore = computed(
     () => !call.placeholder.value && (call.data.value?.next ?? null) !== null,
   );
   const loadMore = async (): Promise<void> => {
     if (call.pending.value) await untilSettled(call);
-    const before = call.data.value;
+    if (disposed) return;
+    const before = call.placeholder.value ? null : call.data.value;
     if (!before) return call.execute();
     if (before.next === null || controller) return;
     const current = new AbortController();
@@ -176,6 +179,7 @@ function pagedControls<TPage, TCursor>(
         pages,
         next: options.nextCursor(page, pages) ?? null,
       };
+      if (call.status.value !== "error") call.error.value = null;
     } catch (reason) {
       if (controller === current) call.error.value = reason;
     } finally {

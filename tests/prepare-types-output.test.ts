@@ -19,6 +19,7 @@ import { jsonAt, readJson } from "./helpers/json";
 import { projectTypeErrors } from "./helpers/type-check";
 import {
   assertOutsideSources,
+  outputDirectory,
   outputProblems,
   publishStaging,
   resetStaging,
@@ -300,6 +301,14 @@ void describe("assertOutsideSources", () => {
       () => assertOutsideSources(out, [{ label: "m", path: out }]),
       /holds the sources/,
     );
+  });
+
+  void it("reads an output under a linked folder by its real path, and keeps a link as the output", () => {
+    const real = realpathSync.native(directory());
+    const linked = join(real, "linked");
+    symlinkSync(real, linked, "junction");
+    assert.equal(outputDirectory(join(linked, "types")), join(real, "types"));
+    assert.equal(outputDirectory(linked), linked);
   });
 
   void it("resolves symlinks on both sides", () => {

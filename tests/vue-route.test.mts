@@ -83,6 +83,34 @@ void describe("Route of the page", () => {
     assert.equal(seen, "/initial?tab=a");
   });
 
+  void it("keeps the parameters of a page when a component reads the route without a pattern", () => {
+    const app = createSSRApp({ render: () => null });
+    provideDmsFrontendRuntime(
+      app,
+      createDmsFrontendRuntime(undefined, {}, true),
+    );
+    app.runWithContext(() => {
+      hydrateDmsPageProps(pageProps("/orders/7"), "/orders/7");
+      const { params } = useDmsRoute("/orders/:id");
+      assert.deepEqual(params, { id: "7" });
+      assert.deepEqual(useDmsRoute().params, { id: "7" });
+      hydrateDmsPageProps(pageProps("/orders/8"), "/orders/8");
+      assert.deepEqual(useDmsRoute().params, {}, "another page has its own");
+    });
+  });
+
+  void it("matches a pattern written with accents", () => {
+    const app = createSSRApp({ render: () => null });
+    provideDmsFrontendRuntime(
+      app,
+      createDmsFrontendRuntime(undefined, {}, true),
+    );
+    app.runWithContext(() => {
+      hydrateDmsPageProps(pageProps("/données/7"), "/données/7");
+      assert.deepEqual(useDmsRoute("/données/:id").params, { id: "7" });
+    });
+  });
+
   void it("gives a plugin its own request's URL during a server render", async () => {
     const Page: DefineComponent = defineComponent({
       setup: () => () => h("p", "page"),

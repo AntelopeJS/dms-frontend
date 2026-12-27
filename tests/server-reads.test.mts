@@ -4,7 +4,10 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { writeSession } from "../templates/vue/server/auth/session.mjs";
-import type { ServerReads } from "../templates/vue/server/in-place-render.mjs";
+import {
+  serverReads,
+  type ServerReads,
+} from "../templates/vue/server/in-place-render.mjs";
 import { requestOf, responseOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 import { templateModule } from "./helpers/template-copy";
@@ -154,5 +157,20 @@ void describe("the reads of a signed-in visitor's server render", () => {
     for (const headers of other.received)
       assert.equal(headers.authorization, undefined);
     assert.equal(backend.received.length, 0);
+  });
+});
+
+void describe("the reads a second render in place reuses", () => {
+  void it("keep a read with its own parser apart from the same read without one", async (t) => {
+    const { server, received } = recorder();
+    t.after(() => server.close());
+    const address = `http://127.0.0.1:${await listen(server)}/items`;
+    const read = serverReads(() => ({}));
+    const parseResponse = (body: string) => `parsed ${body}`;
+    await read(address);
+    read.reuseCompletedReads();
+    assert.equal(await read(address, { parseResponse }), "parsed {}");
+    assert.deepEqual(await read(address), {});
+    assert.equal(received.length, 2);
   });
 });

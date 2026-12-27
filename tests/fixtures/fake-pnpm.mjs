@@ -6,6 +6,7 @@ const scenario = process.env.FAKE_PNPM_SCENARIO ?? "success";
 const env = {
   updateNotifier: process.env.npm_config_update_notifier,
   viteLogLevel: process.env.DMS_VITE_LOG_LEVEL,
+  nodeEnv: process.env.NODE_ENV,
 };
 const log = process.env.FAKE_PNPM_LOG;
 if (!log) throw new Error("FAKE_PNPM_LOG is not set");
