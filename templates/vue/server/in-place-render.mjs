@@ -22,6 +22,7 @@ function reusableReadKey(path, options, headers) {
   const method = (options.method ?? "GET").toUpperCase();
   if (method !== "GET" || options.body !== undefined) return undefined;
   if (options.responseType && options.responseType !== "json") return undefined;
+  if (options.parseResponse) return undefined;
   if (Object.keys(options).some((name) => /^on[A-Z]/.test(name)))
     return undefined;
   return JSON.stringify([
