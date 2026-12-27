@@ -7,6 +7,7 @@ import {
   fetchManifest,
   ManifestRefusedError,
   readCachedManifest,
+  resolveManifest,
   writeCachedManifest,
 } from "../src/common";
 import { problemText } from "./fixtures/memory-ui";
@@ -42,6 +43,21 @@ function registerRefusalTests(): void {
         problemText(failure),
         /^✖ The backend served a frontend manifest without a protocol version\n/,
       );
+    }
+  });
+
+  void it("refuses a web page instead of replaying the cached manifest", async () => {
+    const workspace = mkdtempSync(join(tmpdir(), "dms-manifest-page-"));
+    const { server, baseUrl } = await startBackend(200, "<!doctype html>");
+    try {
+      writeCachedManifest(workspace, { modules: [] });
+      await assert.rejects(
+        resolveManifest(workspace, baseUrl, "fallback"),
+        ManifestRefusedError,
+      );
+    } finally {
+      await closeServer(server);
+      rmSync(workspace, { recursive: true, force: true });
     }
   });
 
