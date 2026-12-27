@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { router } from "@inertiajs/vue3";
 import {
+  createDmsError,
   type DmsPageProps,
   hydrateDmsPageProps,
   keepSharedOverHistory,
@@ -301,5 +302,14 @@ void describe("the helpers of a DMS runtime", () => {
     remove();
     await hooks.callHook("app:refresh");
     assert.equal(calls, 1);
+  });
+
+  void it("names an error after its status when its message is undefined", () => {
+    const error = createDmsError({
+      statusCode: 404,
+      statusMessage: "Not Found",
+      message: undefined,
+    });
+    assert.equal(error.message, "Not Found");
   });
 });
