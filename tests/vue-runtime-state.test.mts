@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { router } from "@inertiajs/vue3";
 import {
+  $fetch,
   createDmsError,
   type DmsPageProps,
   hydrateDmsPageProps,
@@ -311,5 +312,34 @@ void describe("the helpers of a DMS runtime", () => {
       message: undefined,
     });
     assert.equal(error.message, "Not Found");
+  });
+
+  void it("keeps the headers and the query of $fetch.create under a call's own", async () => {
+    const sent: { headers: Headers; query: unknown }[] = [];
+    const { app, runtime } = application("fetch");
+    runtime.serverFetch = async (_path, options) => {
+      sent.push({
+        headers: new Headers(options?.headers),
+        query: options?.query,
+      });
+    };
+    const api = $fetch
+      .create({ headers: { "x-tenant": "a" }, query: { page: 1 } })
+      .create({ headers: { "x-lang": "fr" } });
+    await app.runWithContext(() =>
+      api("/api/items", { headers: { "x-lang": "de" }, query: { sort: "id" } }),
+    );
+    assert.deepEqual(
+      sent.map(({ headers, query }) => [[...headers], query]),
+      [
+        [
+          [
+            ["x-lang", "de"],
+            ["x-tenant", "a"],
+          ],
+          { page: 1, sort: "id" },
+        ],
+      ],
+    );
   });
 });

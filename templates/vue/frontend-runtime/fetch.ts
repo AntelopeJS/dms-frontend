@@ -57,6 +57,31 @@ function warnUntransferredRead(
   );
 }
 
+/** `options` over `defaults`, their headers and queries merged as ofetch does. */
+function mergeFetchOptions(
+  defaults: FetchOptions,
+  options: FetchOptions = {},
+): FetchOptions {
+  const merged = { ...defaults, ...options };
+  if (defaults.headers && options.headers) {
+    const headers = new Headers(defaults.headers);
+    new Headers(options.headers).forEach((value, name) =>
+      headers.set(name, value),
+    );
+    merged.headers = headers;
+  }
+  if (defaults.query || defaults.params) {
+    merged.query = {
+      ...defaults.params,
+      ...defaults.query,
+      ...options.params,
+      ...options.query,
+    };
+    delete merged.params;
+  }
+  return merged;
+}
+
 function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
   const configuredFetch = ofetch.create(defaults);
   const execute = (request: string, options?: FetchOptions) => {
@@ -64,13 +89,13 @@ function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
     warnUntransferredRead(runtime, request);
     return (runtime.serverFetch ?? ofetch)(
       request,
-      runtimeFetchOptions(runtime, { ...defaults, ...options }),
+      runtimeFetchOptions(runtime, mergeFetchOptions(defaults, options)),
     );
   };
   // SAFETY: `execute` takes the request and the options as ofetch does and forwards them to a fetch function, and the `create`, `native` and `raw` members are ofetch's own, so the assembled function has the shape of typeof ofetch.
   return Object.assign(execute, {
     create: (options: FetchOptions) =>
-      createDmsFetch({ ...defaults, ...options }),
+      createDmsFetch(mergeFetchOptions(defaults, options)),
     native: configuredFetch.native,
     raw: configuredFetch.raw.bind(configuredFetch),
   }) as typeof ofetch;
