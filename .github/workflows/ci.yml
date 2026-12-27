@@ -185,7 +185,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[{"part":"browser","shard":"1/2"},{"part":"browser","shard":"2/2"},{"part":"journeys","shard":"1/4"},{"part":"journeys","shard":"2/4"},{"part":"journeys","shard":"3/4"},{"part":"journeys","shard":"4/4"}]' || '[{"part":"browser"}]') }}
+        include: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[{"part":"browser","shard":"1/2"},{"part":"browser","shard":"2/2"},{"part":"journeys","shard":"1/12"},{"part":"journeys","shard":"2/12"},{"part":"journeys","shard":"3/12"},{"part":"journeys","shard":"4/12"},{"part":"journeys","shard":"5/12"},{"part":"journeys","shard":"6/12"},{"part":"journeys","shard":"7/12"},{"part":"journeys","shard":"8/12"},{"part":"journeys","shard":"9/12"},{"part":"journeys","shard":"10/12"},{"part":"journeys","shard":"11/12"},{"part":"journeys","shard":"12/12"}]' || '[{"part":"browser"}]') }}
     name: e2e (${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     env:
       SUITE: ${{ needs.select.outputs.e2e }}

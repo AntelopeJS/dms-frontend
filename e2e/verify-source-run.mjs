@@ -135,18 +135,14 @@ export const journeys = [
     },
   },
   {
-    id: "verify-source-failures",
-    title: "verify-source stops with exit 1 on a type error, a template that does not compile, or a server module that imports application code, and points at the file in the module",
-    entryPoint: "ajs dms verify-source -m <module> with a faulty module, with and without --verbose",
+    id: "verify-source-type-error",
+    title: "verify-source stops with exit 1 on a type error and points at the file in the module",
+    entryPoint: "ajs dms verify-source -m <module> with a type error in a component, with and without --verbose",
     ...standalone,
     async run(/** @type {Context} */ ctx) {
       const typed = writeProject(projectFolder(ctx, "type"), { component: TYPE_ERROR_COMPONENT });
-      const syntax = writeProject(projectFolder(ctx, "syntax"), { component: SYNTAX_ERROR_COMPONENT });
-      const server = writeProject(projectFolder(ctx, "server"), { files: { "dms.server.ts": 'import fixture from "./dms.frontend";\nexport default { fixture };\n' } });
       const type = await verify(ctx, typed.project, []);
       const verbose = await verify(ctx, typed.project, ["--verbose"]);
-      const compile = await verify(ctx, syntax.project, []);
-      const guard = await verify(ctx, server.project, []);
       observe(ctx, "a type error", { type, verbose }, [
         ctx.equal("exit 1, nothing on stdout", [type.code, type.stdout], [1, ""]),
         ctx.holds("the failure names the file of the module you passed, with line and column, not its copy in the workspace", /✖ [^\n]*\.\/frontend-vue\/app\/components\/Callout\.vue:2:\d+/.test(type.stderr) && !type.stderr.includes(".dms-frontend") && !type.stderr.includes(type.tmp), type.stderr),
@@ -155,6 +151,18 @@ export const journeys = [
         ctx.equal("the temporary workspace is removed after a failure too", leftovers(type.tmp), []),
         ctx.holds("--verbose streams the output of the steps, and the failure", verbose.code === 1 && verbose.stderr.length > type.stderr.length && /Callout\.vue/.test(verbose.stderr), verbose.stderr.slice(0, 600)),
       ]);
+    },
+  },
+  {
+    id: "verify-source-build-failures",
+    title: "verify-source stops with exit 1 on a template that does not compile or a server module that imports application code, and points at the file in the module",
+    entryPoint: "ajs dms verify-source -m <module> with a faulty template, then with a faulty server module",
+    ...standalone,
+    async run(/** @type {Context} */ ctx) {
+      const syntax = writeProject(projectFolder(ctx, "syntax"), { component: SYNTAX_ERROR_COMPONENT });
+      const server = writeProject(projectFolder(ctx, "server"), { files: { "dms.server.ts": 'import fixture from "./dms.frontend";\nexport default { fixture };\n' } });
+      const compile = await verify(ctx, syntax.project, []);
+      const guard = await verify(ctx, server.project, []);
       observe(ctx, "a template that does not compile", compile, [
         ctx.equal("exit 1", compile.code, 1),
         ctx.holds("the failure names the component of the module", compile.stderr.includes("./frontend-vue/app/components/Callout.vue") && !compile.stderr.includes(compile.tmp), compile.stderr),
