@@ -184,6 +184,24 @@ function registerWriteTests(send: Send, origin: () => string): void {
     assert.equal(page.headers.get("location"), "/login?redirect=%2Fprivate");
     assert.ok(!clears(page, sessionName()));
   });
+
+  void it("gives a route the origin the visitor sees behind a trusted proxy", async (t) => {
+    process.env.DMS_TRUSTED_PROXY_HOPS = "1";
+    t.after(() => delete process.env.DMS_TRUSTED_PROXY_HOPS);
+    const echo = await send("/api/_fixture/echo", "", {
+      method: "POST",
+      headers: {
+        origin: "https://dashboard.example",
+        "x-forwarded-host": "dashboard.example",
+        "x-forwarded-proto": "https",
+      },
+      body: "{}",
+    });
+    assert.equal(
+      jsonAt(await responseJson(echo), "origin"),
+      "https://dashboard.example",
+    );
+  });
 }
 
 /** Routes the backend refused the session for, and requests no route answers. */

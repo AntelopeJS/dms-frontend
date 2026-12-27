@@ -4,6 +4,7 @@ import {
   clientIp,
   CROSS_ORIGIN_ERROR,
   isSameOrigin,
+  requestHost,
   requestScheme,
 } from "./auth/client-ip.mjs";
 import {
@@ -62,9 +63,9 @@ const BODY_TOO_LARGE = "Request body too large";
 
 /** @param {IncomingMessage} request */
 function requestOrigin(request) {
-  const host = request.headers.host;
   try {
-    return new URL(`${requestScheme(request)}://${host}`).origin;
+    return new URL(`${requestScheme(request)}://${requestHost(request)}`)
+      .origin;
   } catch {
     return "http://frontend.local";
   }
