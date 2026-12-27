@@ -212,6 +212,28 @@ function requestKey(url: string, options: FetchOptions): string | undefined {
     : `${FETCH_KEY_PREFIX}${hashText(request)}`;
 }
 
+const bodyNames = new WeakMap<object, string>();
+let namedBodies = 0;
+
+/**
+ * The key of a request whose body only a request can read: the body's identity
+ * stands for its content, so the key means nothing outside this browser page.
+ */
+function browserRequestKey(
+  url: string,
+  options: FetchOptions,
+): string | undefined {
+  const { body } = options;
+  if (!isObjectBody(body)) return undefined;
+  const name = bodyNames.get(body) ?? `body:${++namedBodies}`;
+  bodyNames.set(body, name);
+  return requestKey(url, { ...options, body: name });
+}
+
+function isObjectBody(body: FetchOptions["body"]): body is object {
+  return typeof body === "object" && body !== null;
+}
+
 /** The parts of a request its key is computed from. */
 export type DmsRequestKeyOptions = Pick<
   FetchOptions,
@@ -337,9 +359,19 @@ export function useDmsFetch<T>(
     const target = url();
     return target == null ? null : requestKey(target, requestOptions());
   };
+  const followed = (): string | null => {
+    const target = url();
+    if (target == null) return null;
+    const current = requestOptions();
+    return (
+      requestKey(target, current) ??
+      (runtime.isServer ? null : browserRequestKey(target, current)) ??
+      null
+    );
+  };
   if (key === undefined && derived() !== undefined)
     return useDmsAsyncData(
-      isReactive ? derived : derived(),
+      isReactive ? followed : derived(),
       handler,
       asyncOptions,
     );

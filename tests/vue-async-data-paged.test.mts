@@ -73,6 +73,17 @@ function mountRuntime(runtime: Runtime, root: Component) {
   return app;
 }
 
+function recordingApp() {
+  const requests: string[] = [];
+  const { app } = clientApp(
+    createDmsFrontendRuntime(async (url: string) => {
+      requests.push(url);
+      return url;
+    }),
+  );
+  return { app, requests };
+}
+
 interface Page {
   items: string[];
   next: number | null;
@@ -450,6 +461,23 @@ void describe("useDmsFetch keys", () => {
     assert.deepEqual(requests, ["/api/items/7"]);
     assert.equal(result.key.value, "item:7");
     assert.equal(result.data.value, "/api/items/7@item:7");
+  });
+
+  void it("requests each body a key cannot hold, once there is something to request", async () => {
+    const { app, requests } = recordingApp();
+    const url = ref<string | null>(null);
+    const body = ref<FormData | null>(new FormData());
+    void app.runWithContext(() => useDmsFetch(url, { method: "POST", body }));
+    await settle();
+    assert.deepEqual(requests, []);
+    url.value = "/api/upload";
+    await settle();
+    assert.deepEqual(requests, ["/api/upload"]);
+    body.value = new FormData();
+    await settle();
+    url.value = "/api/import";
+    await settle();
+    assert.deepEqual(requests, ["/api/upload", "/api/upload", "/api/import"]);
   });
 
   void it("gives tests and refreshDmsData the key of a request", async () => {
