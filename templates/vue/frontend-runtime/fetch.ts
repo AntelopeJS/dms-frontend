@@ -379,10 +379,19 @@ export function useDmsFetch<T>(
     isReactive && sources !== false
       ? [...reactiveSources, ...(sources ?? [])]
       : sources;
+  let lastRequest: unknown[] = [];
+  const requested = () => {
+    if (derived() !== null)
+      lastRequest = reactiveSources.map((source) => toValue(source));
+    return lastRequest;
+  };
   if (key === undefined)
     return useDmsAsyncData(handler, undefined, {
       ...asyncOptions,
-      watch: watched,
+      watch:
+        isReactive && sources !== false
+          ? [requested, ...(sources ?? [])]
+          : sources,
     });
   const named = () => (url() == null ? null : toValue(key));
   const followsKey = isReactiveSource(request) || isReactiveSource(key);

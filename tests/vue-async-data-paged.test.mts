@@ -480,6 +480,24 @@ void describe("useDmsFetch keys", () => {
     assert.deepEqual(requests, ["/api/upload", "/api/upload", "/api/import"]);
   });
 
+  void it("requests nothing once the URL of a FormData is null", async () => {
+    const { app, requests } = recordingApp();
+    const url = ref<string | null>("/api/upload");
+    const query = ref({ page: 1 });
+    void app.runWithContext(() =>
+      useDmsFetch(url, { method: "POST", body: new FormData(), query }),
+    );
+    await settle();
+    url.value = null;
+    await settle();
+    assert.deepEqual(requests, ["/api/upload"]);
+    url.value = "/api/upload";
+    await settle();
+    query.value.page = 2;
+    await settle();
+    assert.equal(requests.length, 3);
+  });
+
   void it("gives tests and refreshDmsData the key of a request", async () => {
     const runtime = createDmsFrontendRuntime(async () => "ok");
     const { app } = clientApp(runtime);
