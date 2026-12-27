@@ -31,6 +31,15 @@ void describe("project .env loading", () => {
     assert.equal(env.DMS_SESSION_SECRET, "s");
   });
 
+  void it("reads the first variable after a byte order mark", () => {
+    const cwd = project({ ".env": "\uFEFFPORT=3001\n" });
+    const env: NodeJS.ProcessEnv = {};
+
+    loadProjectEnv({ cwd, env });
+
+    assert.equal(env.PORT, "3001");
+  });
+
   void it("lets an environment variable win over the file", () => {
     const cwd = project({ ".env": "DMS_API_BASE_URL=http://from-file\n" });
     const env: NodeJS.ProcessEnv = { DMS_API_BASE_URL: "http://from-env" };

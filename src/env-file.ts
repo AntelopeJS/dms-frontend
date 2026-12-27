@@ -67,7 +67,7 @@ export function loadProjectEnv(options: LoadProjectEnvOptions = {}): string[] {
 
     let parsed: NodeJS.Dict<string>;
     try {
-      parsed = parseEnv(readFileSync(file, "utf-8"));
+      parsed = parseEnv(readFileSync(file, "utf-8").replace(/^\uFEFF/, ""));
     } catch (err: any) {
       onWarning(`Ignoring ${showPath(file)}: ${err?.message ?? err}`);
       continue;
