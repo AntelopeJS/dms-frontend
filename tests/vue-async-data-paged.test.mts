@@ -253,6 +253,37 @@ void describe("Paged async data", () => {
   });
 });
 
+void describe("Paged async data over its life", () => {
+  void it("reads every page loaded again when its component returns", async () => {
+    const backend = pagedBackend(8, 2);
+    const visible = ref(true);
+    let list!: ReturnType<typeof useDmsPagedData<Page, number>>;
+    const List = defineComponent({
+      setup() {
+        list = useDmsPagedData("returning", backend.handler, pagedOptions);
+        return () => h("p");
+      },
+    });
+    const app = mountRuntime(createDmsFrontendRuntime(), {
+      render: () => (visible.value ? h(List) : null),
+    });
+    await settle();
+    await list.loadMore();
+    await list.loadMore();
+    visible.value = false;
+    await nextTick();
+    backend.reads.length = 0;
+
+    visible.value = true;
+    await nextTick();
+    assert.equal(list.pages.value.length, 3);
+    await settle();
+    assert.deepEqual(backend.reads, [undefined, 2, 4]);
+    assert.equal(list.pages.value.length, 3);
+    app.unmount();
+  });
+});
+
 void describe("Polling", () => {
   void it("follows a reactive interval, and stops at 0 or null", async (context) => {
     const interval = ref<number | null>(10);

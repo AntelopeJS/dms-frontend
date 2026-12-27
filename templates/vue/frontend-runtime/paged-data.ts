@@ -15,6 +15,7 @@ import {
   type UseAsyncDataOptions,
 } from "./types";
 import { useDmsAsyncData } from "./async-data";
+import { useDmsData } from "./data-access";
 
 /** What a paged read keeps under its key: the pages loaded, in order. */
 export interface DmsPagedDataValue<TPage, TCursor> {
@@ -117,17 +118,13 @@ export function useDmsPagedData<TPage, TCursor = unknown>(
     initialCursor: _initial,
     ...asyncOptions
   } = options;
-  let shown: DmsAsyncData<PagedValue<TPage, TCursor>> | undefined;
-  const loadedCount = () =>
-    shown && !shown.placeholder.value
-      ? Math.max(1, shown.data.value?.pages.length ?? 0)
-      : 1;
+  const loaded = useDmsData<PagedValue<TPage, TCursor>>(key);
+  const loadedCount = () => Math.max(1, loaded.data.value?.pages.length ?? 0);
   const call = useDmsAsyncData<PagedValue<TPage, TCursor>>(
     key,
     ({ signal }) => readPages(handler, options, loadedCount(), signal),
     asyncOptions,
   );
-  shown = call;
   const result: DmsPagedData<TPage, TCursor> = Object.assign(
     {},
     call,
