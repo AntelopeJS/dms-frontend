@@ -20,11 +20,12 @@ async function listen(server: Server): Promise<number> {
   return addressOf(server).port;
 }
 
-/** A server that keeps the headers of each request, and answers JSON or the redirect its path names. */
+/** A server that keeps the headers of each request, and answers JSON or the redirect its path names, but never `/held`. */
 function recorder() {
   const received: IncomingHttpHeaders[] = [];
   const server = createServer((request, response) => {
     received.push(request.headers);
+    if (request.url === "/held") return;
     const to = new URL(request.url ?? "/", "http://x").searchParams.get("to");
     response.setHeader("content-type", "application/json");
     if (to) response.setHeader("location", to);
@@ -32,6 +33,14 @@ function recorder() {
     response.end("{}");
   });
   return { server, received };
+}
+
+function registerTimeoutTest(read: () => ServerReads): void {
+  void it("end at their own timeout while the client waits", async () => {
+    const held = read()("/held", { timeout: 50, retry: 0 });
+    const late = new Promise((settle) => setTimeout(settle, 2_000, "late"));
+    await assert.rejects(Promise.race([held, late]), /timeout/i);
+  });
 }
 
 void describe("the reads of a signed-in visitor's server render", () => {
@@ -83,7 +92,7 @@ void describe("the reads of a signed-in visitor's server render", () => {
       workspace,
       "server/backend-request.mjs",
     );
-    read = serverComponentFetch(request);
+    read = serverComponentFetch(request, new AbortController().signal);
   });
 
   beforeEach(() => {
@@ -147,6 +156,8 @@ void describe("the reads of a signed-in visitor's server render", () => {
     for (const headers of other.received)
       assert.equal(headers.authorization, undefined);
   });
+
+  registerTimeoutTest(() => read);
 
   void it("take a host that only looks like the backend's for another address", async () => {
     for (const address of [

@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { after, before, describe, it, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { SESSION_RECONFIRM_AFTER_MS } from "../templates/vue/server/auth-hooks.mjs";
 import * as sessions from "../templates/vue/server/auth/session.mjs";
 import type { DmsSession } from "../templates/vue/server-module";
@@ -22,6 +23,8 @@ export default defineDmsServer((server) => {
       if (session.refreshToken === "unreachable")
         return event.session.useForRequest(undefined);
       if (session.refreshToken === "broken") throw new Error("not renewed");
+      if (session.refreshToken === "slow")
+        await event.backend("/api/auth/refresh", { method: "POST" });
       const renewed = { ...session, accessToken: "renewed" };
       event.session.write(renewed);
       return renewed;
@@ -204,6 +207,43 @@ function registerWriteTests(send: Send, origin: () => string): void {
   });
 }
 
+/** The time a server that cancelled the renewal would take to close it at the backend. */
+const NOTICED_MS = 200;
+
+/** Who answers the renewals that reach the backend. */
+interface Renewals {
+  answer: (response: ServerResponse) => void;
+}
+
+/** A renewal rotates the refresh token: cut short, it signs the visitor out. */
+function registerLeavingClientTest(
+  send: Send,
+  renewals: Renewals,
+  calls: BackendCall[],
+): void {
+  void it("completes the renewal of a client that leaves, then reads no page for it", async (t) => {
+    const slow = { accessToken: "a", refreshToken: "slow", persistent: false };
+    const cookie = aged(t, slow, STALE);
+    const client = new AbortController();
+    const asked = new Promise<ServerResponse>((settle) => {
+      renewals.answer = settle;
+    });
+    const left = assert.rejects(
+      send("/private", cookie, { signal: client.signal }),
+    );
+    const renewal = await asked;
+    client.abort();
+    await left;
+    await delay(NOTICED_MS);
+    assert.equal(renewal.closed, false, "the renewal is still awaited");
+
+    calls.length = 0;
+    renewal.end("{}");
+    await delay(NOTICED_MS);
+    assert.deepEqual(calls, []);
+  });
+}
+
 /** Routes the backend refused the session for, and requests no route answers. */
 function registerRefusalTests(
   send: Send,
@@ -266,6 +306,7 @@ function registerRefusalTests(
 
 void describe("Revoking a session on the production server", () => {
   const calls: BackendCall[] = [];
+  const renewals: Renewals = { answer: (response) => response.end("{}") };
   let server: AuthServer | undefined;
 
   before(async () => {
@@ -275,7 +316,10 @@ void describe("Revoking a session on the production server", () => {
         { packageName: "@acme/auth-frontend", entry: FIXTURE_ENTRY },
         { packageName: "@acme/other", priority: 10, entry: OTHER_ENTRY },
       ],
-      (request, response) => answerBackend(calls, request, response),
+      (request, response) => {
+        if (request.url === "/api/auth/refresh") renewals.answer(response);
+        else answerBackend(calls, request, response);
+      },
       SESSION_SECRET,
     );
   });
@@ -386,4 +430,6 @@ void describe("Revoking a session on the production server", () => {
   registerLateRenewalTest(send);
 
   registerWriteTests(send, () => server?.url ?? "");
+
+  registerLeavingClientTest(send, renewals, calls);
 });

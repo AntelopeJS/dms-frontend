@@ -46,6 +46,22 @@ export function isResponseGone(error, response) {
 }
 
 /**
+ * Aborts once the client of `response` leaves before it got the whole answer,
+ * at once when it already left. An answer sent in full never aborts it.
+ *
+ * @param {import("node:http").ServerResponse} response
+ * @returns {AbortSignal}
+ */
+export function clientGoneSignal(response) {
+  if (response.closed) return AbortSignal.abort();
+  const gone = new AbortController();
+  response.once("close", () => {
+    if (!response.writableFinished) gone.abort();
+  });
+  return gone.signal;
+}
+
+/**
  * Answers for requests the server cannot serve at all: an unreadable URL, or
  * a failure while it was already rendering the error page.
  *
@@ -57,14 +73,15 @@ export function writeBadRequest(response) {
 }
 
 /**
- * The last resort once even the error page failed: a bare 500, or a dropped
- * connection when the response already started. The server keeps running
- * either way.
+ * The last resort once even the error page failed: a bare 500, a dropped
+ * connection when the response already started, or nothing when the client
+ * left. The server keeps running either way.
  *
  * @param {unknown} error
  * @param {import("node:http").ServerResponse} response
  */
 export function abandonResponse(error, response) {
+  if (response.destroyed) return;
   console.error("DMS error response failed", error);
   if (response.headersSent || response.writableEnded) {
     response.destroy();
