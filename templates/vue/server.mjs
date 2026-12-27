@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +62,7 @@ import {
 } from "./server/page-props.mjs";
 import { htmlTag } from "./server/html-tag.mjs";
 import { isString } from "./server/type-guards.mjs";
+import { isEntryPoint } from "./server/entry-point.mjs";
 import { listenHost } from "./server/listen-host.mjs";
 import * as icons from "./server/icons.mjs";
 import { ssrRenderer } from "./server/ssr-module.mjs";
@@ -526,21 +527,7 @@ export async function handleRequestSafely(request, response) {
   }
 }
 
-/**
- * Whether Node was asked to run this file, by its own path or through a
- * symbolic link, rather than to import it. Node names what it runs in
- * `argv[1]`, which is no file when it runs its standard input or `--eval`.
- */
-function isEntryPoint() {
-  const entry = process.argv[1];
-  return (
-    entry !== undefined &&
-    existsSync(entry) &&
-    realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
-  );
-}
-
-if (isEntryPoint()) {
+if (isEntryPoint(import.meta.url)) {
   process.on("disconnect", () => process.exit(0));
   frontendHttpServer = createServer(SERVER_OPTIONS, handleRequestSafely);
   const server = frontendHttpServer;
