@@ -15,7 +15,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { CliError } from "@antelopejs/core/cli";
 import ignore from "ignore";
 import {
-  isLeftOutOfLayerCopy,
+  layerCopyIgnore,
   PNPM_LIFECYCLE_SCRIPTS,
   TYPES_MARKER,
   TYPES_RUN_DIRECTORY,
@@ -61,7 +61,7 @@ export function toPosixPath(path: string, separator: string = sep): string {
 
 /**
  * True when `srcPath` (an absolute path under `src`) matches any
- * pattern of `isLeftOutOfLayerCopy`, is a directory
+ * gitignore-style pattern in `LAYER_COPY_BLOCKLIST`, is a directory
  * `prepare-types` wrote, which a run can replace at any time, or lies in one a
  * run is filling or removing. Used by both
  * `copyLayerSource` and the dev watcher (via chokidar's `ignored`) to
@@ -78,7 +78,7 @@ export function isBlocklistedCopyPath(src: string, srcPath: string): boolean {
   if (!rel || rel.split(sep)[0] === ".." || isAbsolute(rel)) return false;
   const path = toPosixPath(rel);
   return (
-    isLeftOutOfLayerCopy(path) ||
+    layerCopyIgnore.ignores(path) ||
     TYPES_RUN_DIRECTORY.test(path) ||
     existsSync(join(srcPath, TYPES_MARKER))
   );

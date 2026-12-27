@@ -193,6 +193,14 @@ export const PUBLIC_ENDPOINTS_FILE = "generated-public-endpoints.json";
  */
 export const PROJECT_ROOT_FILE = "generated-project.json";
 
+/** `pattern`, matching its letters in either case. */
+function inAnyCase(pattern: string): string {
+  return pattern.replace(
+    /[a-z]/g,
+    (letter) => `[${letter}${letter.toUpperCase()}]`,
+  );
+}
+
 /**
  * Gitignore-style patterns we never want to copy from a layer source into
  * its workspace materialization. Hardcoded rather than driven by the
@@ -204,10 +212,13 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
  * as it reads a `tsconfig.json`, and a layer's `extends` points into its
  * source tree. Generic build and tool caches are also omitted.
+ * A module's environment files and `.npmrc`, in any case, stay with its
+ * source: they can hold secrets, other users can read the workspace, and
+ * neither Vite nor pnpm reads them there.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
-const LAYER_BUILD_FILES: readonly string[] = [
+export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "node_modules",
   "dist",
   ".git",
@@ -218,20 +229,14 @@ const LAYER_BUILD_FILES: readonly string[] = [
   "tsconfig.*.json",
   "jsconfig.json",
   "jsconfig.*.json",
-];
-
-/**
- * A module's environment files and `.npmrc`, in any case, stay with its
- * source: they can hold secrets, other users can read the workspace, and
- * neither Vite nor pnpm reads them there.
- */
-const LAYER_SECRET_FILES: readonly string[] = [
-  ".env",
-  ".env.*",
-  "!.env.example",
-  "!.env.sample",
-  "!.env.template",
-  ".npmrc",
+  ...[
+    ".env",
+    ".env.*",
+    "!.env.example",
+    "!.env.sample",
+    "!.env.template",
+    ".npmrc",
+  ].map(inAnyCase),
 ];
 
 /** The file that marks a directory as one `prepare-types` wrote. */
@@ -244,15 +249,9 @@ export const TYPES_MARKER = "dms-types.json";
  */
 export const TYPES_RUN_DIRECTORY = /\.(?:next|previous)\.(\d+)(?:\/|$)/;
 
-const layerBuildFiles = ignore({ ignorecase: false }).add([
-  ...LAYER_BUILD_FILES,
+export const layerCopyIgnore = ignore({ ignorecase: false }).add([
+  ...LAYER_COPY_BLOCKLIST,
 ]);
-const layerSecretFiles = ignore().add([...LAYER_SECRET_FILES]);
-
-/** Whether a module's copy leaves out `path`, POSIX and relative to the module. */
-export function isLeftOutOfLayerCopy(path: string): boolean {
-  return layerBuildFiles.ignores(path) || layerSecretFiles.ignores(path);
-}
 
 /**
  * Lifecycle scripts pnpm runs automatically during `pnpm install`. Any of
