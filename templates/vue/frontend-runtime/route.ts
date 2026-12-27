@@ -298,7 +298,8 @@ function visitInBrowser(
  * every visit and its local state (open tabs, selection, inputs) is lost.
  * Another site ({@link linkDestination}) is loaded by the browser, or by the
  * server's redirect, without running the middlewares; a URL that leads
- * nowhere is not followed.
+ * nowhere is not followed. One asked for while the middlewares of another run
+ * takes its place.
  */
 export async function visit(
   runtime: DmsFrontendRuntime,
@@ -307,14 +308,16 @@ export async function visit(
 ): Promise<void> {
   const url = locationToUrl(runtime, to);
   const destination = linkDestination(url, currentUrl(runtime));
+  if (destination === "refused") return;
+  const navigation = ++runtime.navigations;
   if (destination === "browser") {
     if (runtime.isServer) runtime.serverRedirect = url;
     else window.location[options.replace ? "replace" : "assign"](url);
+    return;
   }
-  if (destination !== "router") return;
   const target = parseRoute(runtime, url);
   const result = await runMiddleware(runtime, target);
-  if (result === false) return;
+  if (result === false || navigation !== runtime.navigations) return;
   if (result !== undefined) return visit(runtime, result, options);
   if (runtime.isServer) {
     runtime.serverRedirect = url;

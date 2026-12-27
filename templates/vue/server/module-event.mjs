@@ -4,6 +4,7 @@ import {
   clientIp,
   CROSS_ORIGIN_ERROR,
   isSameOrigin,
+  requestHost,
   requestScheme,
 } from "./auth/client-ip.mjs";
 import {
@@ -46,7 +47,7 @@ import { pipeWebBody } from "./web-body.mjs";
  * @typedef {object} EventContext
  * @property {ServerRequest} request
  * @property {ServerResponse} response
- * @property {Pick<import("./module-route-types.mjs").ServerRoute, "bodyLimit">} route
+ * @property {{ bodyLimit?: number }} route Without a limit, the event has no body and leaves the request's unread
  * @property {Readonly<Record<string, string>>} params
  * @property {{ id: string, options?: unknown, privateOptions?: unknown }} module
  * @property {{ authEstablishEndpoints?: readonly string[] }} [app]
@@ -62,9 +63,9 @@ const BODY_TOO_LARGE = "Request body too large";
 
 /** @param {IncomingMessage} request */
 function requestOrigin(request) {
-  const host = request.headers.host;
   try {
-    return new URL(`${requestScheme(request)}://${host}`).origin;
+    return new URL(`${requestScheme(request)}://${requestHost(request)}`)
+      .origin;
   } catch {
     return "http://frontend.local";
   }
@@ -106,14 +107,16 @@ function limitedBody(request, limit) {
  */
 function webRequest(request, route) {
   const url = new URL(request.url, requestOrigin(request));
-  const hasBody = !["GET", "HEAD"].includes(request.method);
+  const { bodyLimit } = route;
+  const hasBody =
+    bodyLimit !== undefined && !["GET", "HEAD"].includes(request.method);
   const declaredLength = Number(request.headers["content-length"] ?? 0);
-  if (hasBody && declaredLength > route.bodyLimit)
+  if (hasBody && declaredLength > bodyLimit)
     throw new RequestBodyError(413, BODY_TOO_LARGE);
   return new Request(url, {
     method: request.method,
     headers: requestHeaders(request),
-    body: hasBody ? limitedBody(request, route.bodyLimit) : undefined,
+    body: hasBody ? limitedBody(request, bodyLimit) : undefined,
     duplex: "half",
   });
 }

@@ -130,6 +130,35 @@ async function withBackend(
   }
 }
 
+void describe("telling the backend where the dashboard is", () => {
+  for (const [host, expected] of [
+    ["127.0.0.1", "localhost"],
+    ["::1", "localhost"],
+    ["127.0.0.2", "127.0.0.2"],
+  ] as const)
+    void it(`sends ${expected} when the server listens on ${host}`, async () => {
+      const hosts: string[] = [];
+      const backend = createHttpServer((req, res) => {
+        const { searchParams } = new URL(req.url ?? "/", BACKEND_URL);
+        const clientUrl = searchParams.get("clientUrl");
+        if (clientUrl) hosts.push(new URL(clientUrl).hostname);
+        res.writeHead(500).end();
+      });
+      await new Promise<void>((settle) =>
+        backend.listen({ port: 0, host: "127.0.0.1" }, settle),
+      );
+      try {
+        const backendUrl = `http://127.0.0.1:${addressOf(backend).port}`;
+        await runCli(["dev", "-b", backendUrl], {
+          env: { DMS_SESSION_SECRET: SESSION_SECRET, HOST: host },
+        });
+      } finally {
+        await closeServer(backend);
+      }
+      assert.deepEqual([...new Set(hosts)], [expected]);
+    });
+});
+
 void describe("telling a skipped prepare from a failed one", () => {
   const STRICT_HINT =
     /\n {2}prepare never fails an install; add --strict to make this an error\.\n$/;

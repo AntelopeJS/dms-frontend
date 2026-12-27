@@ -262,6 +262,8 @@ export interface DmsFrontendRuntime {
    * `setDmsAsyncDataScope` read again.
    */
   boundAsyncData: Set<AsyncDataEntry<unknown>>;
+  /** Counts the navigations asked for: a newer one stops the one before. */
+  navigations: number;
   /** Orders the data no caller shows, the least recently shown first. */
   asyncDataClock: number;
   /**

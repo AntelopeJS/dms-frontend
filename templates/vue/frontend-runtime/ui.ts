@@ -1,6 +1,7 @@
 import { Link as InertiaLink } from "@inertiajs/vue3";
 import {
   type App,
+  camelize,
   type Component,
   type ComponentInternalInstance,
   type ComputedRef,
@@ -69,25 +70,30 @@ export function useI18n(): DmsI18n {
 }
 
 function shouldNavigateDmsLink(event: MouseEvent): boolean {
+  if (event.defaultPrevented) return false;
   const element = event.currentTarget;
+  if (!(element instanceof HTMLAnchorElement)) return true;
   return !(
-    event.defaultPrevented ||
     event.button !== 0 ||
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
     event.shiftKey ||
-    (element instanceof HTMLAnchorElement &&
-      Boolean(element.target) &&
-      element.target !== "_self")
+    (Boolean(element.target) && element.target !== "_self")
   );
 }
 
+/** Reads the options as a component's props: `preserve-scroll` alone is `true`. */
 function dmsLinkNavigationOptions(
   attributes: SetupContext["attrs"],
 ): DmsNavigationOptions {
   // SAFETY: The link's attributes are the navigation options DmsNavigationOptions names, which the Link component passes along with its own.
-  const options = attributes as DmsNavigationOptions;
+  const options = Object.fromEntries(
+    Object.entries(attributes).map(([name, value]) => [
+      camelize(name),
+      value === "" ? true : value,
+    ]),
+  ) as DmsNavigationOptions;
   return {
     async: options.async,
     component: options.component,
@@ -131,6 +137,56 @@ function isClickHandler(value: unknown): value is (event: MouseEvent) => void {
   return typeof value === "function";
 }
 
+function isGetLink({ method }: SetupContext["attrs"]): boolean {
+  return !method || String(method).toLowerCase() === "get";
+}
+
+function isTagName(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isComponent(value: unknown): value is Component {
+  return typeof value === "function" || (typeof value === "object" && !!value);
+}
+
+interface DmsLinkElementProps {
+  /** The attributes the link was written with. */
+  link: SetupContext["attrs"];
+  navigate: (event: MouseEvent) => void;
+}
+
+/**
+ * The element Inertia's Link draws. Inertia's own handlers visit the page
+ * without the DMS's middlewares: `navigate` runs before its click handler,
+ * which leaves a handled click alone, and the link's own listeners replace
+ * the ones that visit when the mouse button or the key goes up.
+ */
+const DmsLinkElement = defineComponent(
+  (props: DmsLinkElementProps, { attrs, slots }: SetupContext) =>
+    () => {
+      const { as, onKeydown, onKeyup, onMouseup } = props.link;
+      const { href, onClick, ...rest } = attrs;
+      const element = {
+        ...rest,
+        onClick: [props.navigate, onClick].flat(),
+        onKeydown,
+        onKeyup,
+        onMouseup,
+      };
+      if (isComponent(as)) return h(as, { ...element, href }, slots);
+      if (isTagName(as) && as !== "a" && as !== "button")
+        return h(as, element, slots);
+      return as === "button" || !isGetLink(props.link)
+        ? h("button", { ...element, type: "button" }, slots)
+        : h("a", { ...element, href }, slots);
+    },
+  {
+    name: "DmsLinkElement",
+    inheritAttrs: false,
+    props: ["link", "navigate"],
+  },
+);
+
 /**
  * A link of the dashboard. A link of this site goes through the router; a
  * link to another site ({@link linkDestination}) is a plain anchor the
@@ -151,7 +207,8 @@ export const DmsLink: Component = defineComponent({
       ? attrs.prefetch
       : undefined;
     const onClick = (event: MouseEvent) => {
-      if (isClickHandler(attrs.onClick)) attrs.onClick(event);
+      for (const handler of [attrs.onClick].flat())
+        if (isClickHandler(handler)) handler(event);
       if (!shouldNavigateDmsLink(event)) return;
       event.preventDefault();
       void visit(runtime, props.to, dmsLinkNavigationOptions(attrs));
@@ -167,7 +224,15 @@ export const DmsLink: Component = defineComponent({
         );
       return h(
         InertiaLink,
-        { ...attrs, href, onClick, prefetch: prefetch ?? "hover" },
+        {
+          ...attrs,
+          href,
+          as: DmsLinkElement,
+          link: attrs,
+          navigate: onClick,
+          onClick: undefined,
+          prefetch: isGetLink(attrs) && (prefetch ?? "hover"),
+        },
         slots,
       );
     };

@@ -58,20 +58,21 @@ export interface DevOptions {
 /** The environment `ajs project dev` runs without `-e`. */
 const BASE_ENVIRONMENT = "default";
 
+const LOCAL_HOSTS = new Set(["0.0.0.0", "::", "[::]", "127.0.0.1", "::1"]);
+
 /**
  * Host advertised to the backend in `clientUrl`. The frontend server honors the HOST
  * env var when binding, so a non-default HOST means localhost is the
  * wrong origin. Wildcard binds (0.0.0.0, ::) are not reachable origins,
  * though — the browser will still use a concrete address, and localhost
- * is the best guess we have.
+ * is the best guess we have. The server prints a loopback address as
+ * localhost, so the backend is told the same.
  *
  * Bare IPv6 literals need brackets inside a URL.
  */
 function clientHost(): string {
   const host = process.env.HOST?.trim();
-  if (!host || host === "0.0.0.0" || host === "::" || host === "[::]") {
-    return "localhost";
-  }
+  if (!host || LOCAL_HOSTS.has(host)) return "localhost";
   return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
 }
 

@@ -69,7 +69,7 @@ export function requestScheme(request) {
  * @param {ForwardedRequest} request
  * @returns {string | undefined}
  */
-function requestHost(request) {
+export function requestHost(request) {
   if (!isProxyTrusted(request)) return request.headers.host;
   return (
     String(request.headers["x-forwarded-host"] ?? "")

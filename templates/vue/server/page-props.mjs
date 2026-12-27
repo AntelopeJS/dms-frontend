@@ -46,6 +46,7 @@ const NOT_FOUND = 404;
  *
  * @typedef {{
  *   signInPath: string,
+ *   isSignInExempt: (pathname: string) => boolean,
  *   view: (session: import("./auth/session.mjs").Session | undefined) => { user?: unknown, session?: unknown }
  * }} PageAuth
  */
@@ -123,19 +124,22 @@ function pagePath(url, withShared) {
 }
 
 /**
- * A page only the frontend has: a custom page, with no backend data.
+ * A page only the frontend has: a custom page, with no backend data. Signed
+ * out, a visitor opens the sign-in page, what is below it, and the pages the
+ * module owning sign-in exempts.
  *
  * @param {string} pathname
- * @param {string} signInPath
+ * @param {PageAuth} auth
  */
-function frontendOnlyPage(pathname, signInPath) {
+function frontendOnlyPage(pathname, { signInPath, isSignInExempt }) {
   return {
     componentName: pathname,
     isFrontendOnly: true,
     route: {
       fullId: pathname.slice(1).replaceAll("/", "."),
       fullSlug: pathname,
-      hasAccess: pathname.startsWith(`${signInPath}/`),
+      hasAccess:
+        `${pathname}/`.startsWith(`${signInPath}/`) || isSignInExempt(pathname),
     },
     layout: { layout: { componentName: "DefaultLayout" } },
   };
@@ -145,15 +149,10 @@ function frontendOnlyPage(pathname, signInPath) {
  * @param {URL} url
  * @param {boolean} withShared
  * @param {PageBackend} backend
- * @param {string} signInPath
+ * @param {PageAuth} auth
  * @returns {Promise<{ page: PageProps["page"], shared: unknown }>}
  */
-async function loadPage(
-  url,
-  withShared,
-  { fetchJson, isFrontendPage },
-  signInPath,
-) {
+async function loadPage(url, withShared, { fetchJson, isFrontendPage }, auth) {
   const { pathname } = url;
   try {
     const answer = await fetchJson(pagePath(url, withShared));
@@ -166,7 +165,7 @@ async function loadPage(
       throw error;
     if (!(await isFrontendPage(pathname))) throw error;
     return {
-      page: frontendOnlyPage(pathname, signInPath),
+      page: frontendOnlyPage(pathname, auth),
       shared: undefined,
     };
   }
@@ -184,7 +183,7 @@ async function loadPage(
  * @returns {Promise<PageProps>}
  */
 export async function propsForQuery(props, url, backend, auth) {
-  const { page } = await loadPage(url, false, backend, auth.signInPath);
+  const { page } = await loadPage(url, false, backend, auth);
   return { ...props, page };
 }
 
@@ -232,7 +231,7 @@ export async function loadPageProps(request, backend, auth) {
   /** @type {unknown} */
   let shared;
   if (wants("page")) {
-    const loaded = await loadPage(url, withShared, backend, auth.signInPath);
+    const loaded = await loadPage(url, withShared, backend, auth);
     props.page = loaded.page;
     shared = loaded.shared;
   } else if (withShared) {
