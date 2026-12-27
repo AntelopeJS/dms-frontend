@@ -356,8 +356,7 @@ async function answeredByVite(devServer, request, response) {
  * Whether the renderer has a file at `pathname`: a development source Vite
  * serves (under the workspace or its `public/`), or a built asset the
  * production server serves. Only a path with an extension names one, but for
- * `/.well-known/`, which RFC 8615 reserves for public files and whose files are
- * often extensionless (`apple-app-site-association`).
+ * the public files of `/.well-known/` (RFC 8615), which often have none.
  *
  * The path is decoded as Vite and the asset server read it: `%2E` is a dot.
  *
