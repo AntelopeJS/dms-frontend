@@ -101,4 +101,33 @@ void describe("Icons in a server render", () => {
     );
     assert.equal(dmsIconSprite(new Map()), "");
   });
+
+  void it("draws an icon with ids once, each symbol keeping ids of its own", async () => {
+    const gradient = (color: string) =>
+      `<defs><linearGradient id="a"><stop stop-color="${color}"/></linearGradient></defs><path fill="url(#a)" d="M1 1h2"/>`;
+    registerDmsIconCollections([
+      {
+        prefix: "ids",
+        icons: {
+          red: { body: gradient("red") },
+          blue: { body: gradient("blue") },
+        },
+      },
+    ]);
+    const draw = async () => {
+      const app = page("ids:red", "ids:blue", "ids:red");
+      const symbols = collectDmsIconSymbols(app);
+      await renderToString(app);
+      return symbols;
+    };
+    const symbols = await draw();
+    assert.equal(symbols.size, 2);
+    assert.deepEqual(await draw(), symbols);
+    const ids = [...symbols.values()].map((symbol) => {
+      const id = /<linearGradient id="([^"]+)"/.exec(symbol)?.[1];
+      assert.ok(symbol.includes(`fill="url(#${id})"`), symbol);
+      return id;
+    });
+    assert.notEqual(ids[0], ids[1]);
+  });
 });
