@@ -1,13 +1,5 @@
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { getProcessUi, isQuietRun, type Ui } from "@antelopejs/core/cli";
 import chokidar, { type FSWatcher } from "chokidar";
 import { createPathMapper, type PathMapper } from "./child-output";
@@ -30,6 +22,7 @@ import {
   type TimedMessageOptions,
   writeFeedback,
 } from "./output";
+import { createPassScheduler } from "./pass-scheduler";
 import { ResolvedLayer } from "./workspace";
 import {
   applyContent,
@@ -40,30 +33,7 @@ import {
   sanitizedBuildDeclaration,
   sanitizedPackageContent,
 } from "./fs-sync";
-
-/**
- * Quiet time after the last watcher event, of any layer, before the pass that
- * applies them all.
- */
-const WATCH_DEBOUNCE_MS = 80;
-
-/**
- * How late the end of a quiet period may come before the event loop counts as
- * blocked during it (see `createPassScheduler`).
- */
-const STALL_TOLERANCE_MS = 20;
-
-/** The longest a pass waits for quiet: a file written without a pause must not hold back every edit. */
-const MAX_QUIET_WAIT_MS = 1_000;
-
-/**
- * Least time between a pass that regenerated a derived output and the next
- * pass. It must stay above the 50 ms during which Vite's file watcher
- * (chokidar, without FSEvents, so on Linux) drops a second change to the same
- * file: two regenerations closer than that would leave the dev server on the
- * first one.
- */
-const DERIVED_REFRESH_GAP_MS = 100;
+import { createWatchFilter } from "./watch-filter";
 
 /**
  * What the watcher tells the user while dev runs: a failure it survives, the
@@ -115,7 +85,7 @@ function take(staged: Set<string>, select: (rel: string) => boolean): string[] {
 
 /**
  * Per-layer event stager. Watcher events are coalesced, with those of every
- * other layer, over `WATCH_DEBOUNCE_MS` (see `createPassScheduler`) and
+ * other layer, until they pause (see `createPassScheduler`) and
  * applied as one ordered pass: create dirs, upsert files (content-gated +
  * atomic), then deletions LAST. Applying deletes last — and only when the
  * entry is truly gone from the source — means a rapid delete+recreate (common
@@ -445,97 +415,6 @@ function runPass(
   for (const sync of syncs) sync.apply((path) => !isReadAsData(path));
   const isChanged = writeOutputs((output) => !isDataOutput(output));
   return isDataChanged || isChanged;
-}
-
-/**
- * Runs `pass` once the watchers have been quiet for `WATCH_DEBOUNCE_MS`, or
- * `MAX_QUIET_WAIT_MS` after the first event they did not leave quiet, and
- * never within `DERIVED_REFRESH_GAP_MS` of a pass that regenerated a derived
- * output. One pass for every layer, rather than one per layer, is what makes
- * the changes of several layers saved together one regeneration.
- *
- * A wait that ends more than `STALL_TOLERANCE_MS` late was not quiet: the
- * event loop was blocked, and the events of the same save can still be queued
- * behind the timer, such as a file in a new directory, which the watcher
- * reports only after reading that directory. The pass then waits one more
- * quiet period, so they join it.
- */
-function createPassScheduler(pass: () => boolean) {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let lastRegeneration = Number.NEGATIVE_INFINITY;
-  let firstEvent: number | undefined;
-
-  const flush = (): void => {
-    timer = null;
-    firstEvent = undefined;
-    if (pass()) lastRegeneration = Date.now();
-  };
-
-  const wait = (delayMs: number, isRetry: boolean): void => {
-    const due = Date.now() + delayMs;
-    timer = setTimeout(() => {
-      if (isRetry || Date.now() - due <= STALL_TOLERANCE_MS) flush();
-      else wait(WATCH_DEBOUNCE_MS, true);
-    }, delayMs);
-  };
-
-  return {
-    arm: (): void => {
-      if (timer) clearTimeout(timer);
-      const now = Date.now();
-      firstEvent ??= now;
-      const gap = lastRegeneration + DERIVED_REFRESH_GAP_MS - now;
-      const left = firstEvent + MAX_QUIET_WAIT_MS - now;
-      wait(Math.max(0, gap, Math.min(WATCH_DEBOUNCE_MS, left)), false);
-    },
-    flushNow: (): void => {
-      if (!timer) return;
-      clearTimeout(timer);
-      flush();
-    },
-  };
-}
-
-/**
- * Whether `path`, in the layer at `src`, is a link that leads to `workspace`
- * or back to one of the folders it lies in. One that cannot be read is not.
- */
-function isLinkCycle(src: string, workspace: string, path: string): boolean {
-  try {
-    if (path === src || !lstatSync(path).isSymbolicLink()) return false;
-    const real = realpathSync.native(path);
-    if (real === workspace) return true;
-    let folder = path;
-    do {
-      folder = dirname(folder);
-      if (realpathSync.native(folder) === real) return true;
-    } while (folder !== src && folder !== dirname(folder));
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Tells the paths of `layerPath` its watcher skips, the ones
- * `materializeLayers` leaves out of the copy: a blocklisted path, the
- * workspace itself, and a link cycle, which would be watched without end.
- */
-function createWatchFilter(
-  layerPath: string,
-  workspaceDir: string,
-): (path: string) => boolean {
-  const src = resolve(layerPath);
-  const real = realpathSync.native(src);
-  const workspace = realpathSync.native(workspaceDir);
-  return (path) => {
-    const watched = resolve(path);
-    return (
-      isBlocklistedCopyPath(src, watched) ||
-      join(real, relative(src, watched)) === workspace ||
-      isLinkCycle(src, workspace, watched)
-    );
-  };
 }
 
 /**
