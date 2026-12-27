@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { CliError, getProcessTasks, isVerboseRun } from "@antelopejs/core/cli";
 import {
@@ -228,6 +234,9 @@ function workspaceInstallEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * `--ignore-scripts`. An install that finds no mature version of a package
  * runs again without the release age of that package; every other one keeps it.
  *
+ * The record of the last install goes first: one that fails can leave
+ * `node_modules` half changed.
+ *
  * Disables npm's update notifier: the workspace pins its own pnpm, which a DMS
  * user has no reason to upgrade. Leaves out the install settings of the
  * caller's environment, so the workspace installs the same from any caller.
@@ -237,6 +246,7 @@ export async function installDeps(
   mapLine?: PathMapper,
   extraArgs: string[] = [],
 ): Promise<void> {
+  rmSync(join(workspaceDir, DEPS_HASH_FILE), { force: true });
   const progress = new InstallProgress();
   const task = getProcessTasks().start(progress.label);
   const install = (args: string[]) =>
