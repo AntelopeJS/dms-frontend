@@ -63,23 +63,117 @@ export type DmsPagedDataResult<TPage, TCursor> = DmsPagedData<TPage, TCursor> &
 
 type PagedValue<TPage, TCursor> = DmsPagedDataValue<TPage, TCursor>;
 
-/** Reads `count` pages from the first, as long as each has a next one. */
+/** How many pages a revalidation reads at once. */
+const PAGES_AT_ONCE = 4;
+
+/**
+ * Whether two cursors read the same page: the same value, or arrays and
+ * plain objects with the same data properties, holding the same cursors.
+ * Any other object is the same only as itself.
+ */
+function sameCursor<T>(left: T, right: T): boolean {
+  if (Object.is(left, right)) return true;
+  if (!isPlainData(left) || !isPlainData(right)) return false;
+  if (Object.getPrototypeOf(left) !== Object.getPrototypeOf(right))
+    return false;
+  const keys = Reflect.ownKeys(left);
+  return (
+    keys.length === Reflect.ownKeys(right).length &&
+    keys.every((key) => {
+      const own = Object.getOwnPropertyDescriptor(left, key);
+      const other = Object.getOwnPropertyDescriptor(right, key);
+      return (
+        own !== undefined &&
+        other !== undefined &&
+        "value" in own &&
+        "value" in other &&
+        sameCursor(own.value, other.value)
+      );
+    })
+  );
+}
+
+function isPlainData<T>(value: T): value is T & object {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return (
+    prototype === Object.prototype ||
+    prototype === Array.prototype ||
+    prototype === null
+  );
+}
+
+/** The cursors `pages` were read with, as far as `nextCursor` gives them. */
+function loadedCursors<TPage, TCursor>(
+  options: UseDmsPagedDataOptions<TPage, TCursor>,
+  pages: TPage[],
+): (TCursor | undefined)[] {
+  const cursors = [options.initialCursor];
+  for (let index = 1; index < pages.length; index++) {
+    let cursor: TCursor | null | undefined;
+    try {
+      cursor = options.nextCursor(pages[index - 1], pages.slice(0, index));
+    } catch {
+      break;
+    }
+    if (cursor == null) break;
+    cursors.push(cursor);
+  }
+  return cursors;
+}
+
+/**
+ * Reads `count` pages from the first, as long as each has a next one. Up to
+ * `PAGES_AT_ONCE` of them are read at once, each ahead with its cursor in
+ * `loaded`, and a page read ahead is kept only when the page before it gives
+ * the same cursor; from the first one that gives another, the reads ahead
+ * are aborted and the rest is read one after the other.
+ */
 async function readPages<TPage, TCursor>(
   handler: DmsPagedDataHandler<TPage, TCursor>,
   options: UseDmsPagedDataOptions<TPage, TCursor>,
+  loaded: (TCursor | undefined)[],
   count: number,
   signal: AbortSignal,
 ): Promise<PagedValue<TPage, TCursor>> {
+  const ahead = new AbortController();
+  const stopAhead = () => ahead.abort();
+  if (signal.aborted) stopAhead();
+  signal.addEventListener("abort", stopAhead, { signal: ahead.signal });
+  const reads: Array<Promise<TPage> | undefined> = [];
   const pages: TPage[] = [];
   let cursor: TCursor | undefined = options.initialCursor;
-  for (let index = 0; index < count; index++) {
-    const page = await handler({ cursor, index, signal });
-    pages.push(page);
-    const next = options.nextCursor(page, pages);
-    if (next == null) return { pages, next: null };
-    cursor = next;
+  try {
+    for (let index = 0; index < count; index++) {
+      const read = reads[index] ?? handler({ cursor, index, signal });
+      const end = Math.min(loaded.length, count, index + PAGES_AT_ONCE);
+      for (
+        let at = Math.max(reads.length, index + 1);
+        at < end && !ahead.signal.aborted;
+        at++
+      ) {
+        const early = handler({
+          cursor: loaded[at],
+          index: at,
+          signal: ahead.signal,
+        });
+        early.catch(() => {});
+        reads[at] = early;
+      }
+      const page = await read;
+      pages.push(page);
+      const next = options.nextCursor(page, pages);
+      if (next == null) return { pages, next: null };
+      if (!sameCursor(next, loaded[index + 1])) {
+        reads.length = index + 1;
+        stopAhead();
+      }
+      cursor = next;
+    }
+    return { pages, next: cursor ?? null };
+  } finally {
+    stopAhead();
   }
-  return { pages, next: cursor ?? null };
 }
 
 /** Resolves once `result` has no run in flight. */
@@ -100,9 +194,10 @@ function untilSettled<T>(result: DmsAsyncData<T>): Promise<void> {
  * waits for it and transfers it), and `loadMore()` appends the next one to
  * the same key, so the pages a component loaded show at once on a return to
  * it. A revalidation (a mount, `refresh()`, `refreshDmsPageData()`, the
- * polling) reads every page loaded so far again, from the first, and
- * replaces them once all are in. Put what filters the list in the key: a new
- * key starts again from its first page.
+ * polling) reads every page loaded so far again, up to 4 at once, and
+ * replaces them once all are in: the handler runs for several pages at the
+ * same time. Put what filters the list in the key: a new key starts again
+ * from its first page.
  *
  * @param key The key, or a ref or getter for it
  * @param handler Reads one page, from the cursor it receives
@@ -119,10 +214,18 @@ export function useDmsPagedData<TPage, TCursor = unknown>(
     ...asyncOptions
   } = options;
   const loaded = useDmsData<PagedValue<TPage, TCursor>>(key);
-  const loadedCount = () => Math.max(1, loaded.data.value?.pages.length ?? 0);
   const call = useDmsAsyncData<PagedValue<TPage, TCursor>>(
     key,
-    ({ signal }) => readPages(handler, options, loadedCount(), signal),
+    ({ signal }) => {
+      const pages = loaded.data.value?.pages ?? [];
+      return readPages(
+        handler,
+        options,
+        loadedCursors(options, pages),
+        Math.max(1, pages.length),
+        signal,
+      );
+    },
     asyncOptions,
   );
   const result: DmsPagedData<TPage, TCursor> = Object.assign(
