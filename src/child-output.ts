@@ -267,15 +267,22 @@ export function createPathMapper(
         shown,
       }));
     });
+  const toProject = relative(workspaceDir, projectDir);
+  const namesProject = /[^./\\]/.test(toProject);
+  const projectRules = namesProject
+    ? [
+        {
+          pattern: new RegExp(
+            `${RELATIVE_START}${pathPattern(toProject)}${PATH_END}`,
+            flags,
+          ),
+          shown: showSource(projectDir),
+        },
+      ]
+    : [];
   const rules: PathRule[] = [
     ...layerRules,
-    {
-      pattern: new RegExp(
-        `${RELATIVE_START}${pathPattern(relative(workspaceDir, projectDir))}${PATH_END}`,
-        flags,
-      ),
-      shown: showSource(projectDir),
-    },
+    ...projectRules,
     {
       pattern: new RegExp(`${pathPattern(workspaceDir)}${PATH_END}`, flags),
       shown: shownWorkspace,

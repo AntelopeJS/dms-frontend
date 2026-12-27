@@ -263,6 +263,19 @@ void describe("workspace paths in child output", () => {
   });
 });
 
+void describe("a relative import in child output", () => {
+  void it("stays as it is written when the workspace is in the project", () => {
+    for (const [workspace, project] of [
+      ["/repo/.dms-frontend", "/repo"],
+      ["/repo", "/repo"],
+    ]) {
+      const map = createPathMapper(workspace, [], { projectDir: project });
+      const error = "Could not resolve '../proj/format' in main.ts";
+      assert.equal(map(error), error);
+    }
+  });
+});
+
 void describe("pnpm install progress", () => {
   void it("follows the counts pnpm prints, then says what it installed", () => {
     const progress = new InstallProgress();
