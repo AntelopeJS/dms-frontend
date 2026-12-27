@@ -287,3 +287,19 @@ void describe("Vue request runtime", () => {
 
   registerNavigationStateTests();
 });
+
+void describe("the helpers of a DMS runtime", () => {
+  void it("removes one registration of a hook callback, not the others", async () => {
+    const { app } = application("hooks");
+    const hooks = app.runWithContext(useDmsRuntimeHooks);
+    let calls = 0;
+    const count = () => {
+      calls += 1;
+    };
+    const remove = hooks.hook("app:refresh", count);
+    hooks.hook("app:refresh", count);
+    remove();
+    await hooks.callHook("app:refresh");
+    assert.equal(calls, 1);
+  });
+});
