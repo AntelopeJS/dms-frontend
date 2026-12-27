@@ -214,6 +214,24 @@ void describe("Request owners", () => {
     });
   });
 
+  void it("are never a module route on a path the renderer reserves", () => {
+    const { modules: greedy } = resolved([
+      {
+        id: "greedy",
+        setup: (s) => {
+          s.registerRoute("GET", "/:slug", handler);
+          s.registerRoute("GET", "/api/:name", handler);
+        },
+      },
+    ]);
+    const kind = (path: string) =>
+      requestOwner("GET", path, greedy, () => false).kind;
+    assert.equal(kind("/assets"), "page");
+    assert.equal(kind("/api/_dms"), "page");
+    assert.equal(kind("/about"), "module");
+    assert.equal(kind("/api/items"), "module");
+  });
+
   void it("then the backend proxies, whoever asks", () => {
     for (const method of ["GET", "POST", "HEAD"])
       assert.equal(owner(method, "/api/items").kind, "backend");
