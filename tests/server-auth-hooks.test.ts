@@ -2,6 +2,9 @@ import * as assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
 import { after, before, describe, it } from "node:test";
 import { serverAuth } from "../templates/vue/server/auth-hooks.mjs";
+import { BackendResponseError } from "../templates/vue/server/backend-response.mjs";
+import { loadPageProps } from "../templates/vue/server/page-props.mjs";
+import { redirectSignedOutPrivatePage } from "../templates/vue/server/page-redirects.mjs";
 import * as sessions from "../templates/vue/server/auth/session.mjs";
 import { resolveServerDeclarations } from "../templates/vue/server/module-routes.mjs";
 import type {
@@ -119,6 +122,38 @@ function registerDefaultAuthTests(): void {
   });
 }
 
+function registerSignInPageTests(): void {
+  void it("open the pages of a signed-out visit that only the frontend has", async () => {
+    const { modules } = resolved([
+      {
+        id: "dms",
+        setup: (s) =>
+          s.registerAuth({ signInPath: "/login", signInExempt: ["/welcome"] }),
+      },
+    ]);
+    const auth = serverAuth(modules.auth, context);
+    const frontendOnly = {
+      fetchJson: () => Promise.reject(new BackendResponseError(404, undefined)),
+      isFrontendPage: () => Promise.resolve(true),
+    };
+    const redirected = [];
+    for (const url of [
+      "/login?redirect=%2Fx",
+      "/login/reset",
+      "/welcome",
+      "/x",
+      "/logins",
+    ]) {
+      const request = serverRequestOf({ method: "GET", url });
+      const { props } = await loadPageProps(request, frontendOnly, auth);
+      const response = responseOf(request);
+      if (redirectSignedOutPrivatePage(request, response, props, auth))
+        redirected.push(url);
+    }
+    assert.deepEqual(redirected, ["/x", "/logins"]);
+  });
+}
+
 void describe("Auth hook declarations", () => {
   void it("come from the highest-priority module that registers them, and another one is reported", () => {
     const { modules, warnings } = resolved([
@@ -163,6 +198,8 @@ void describe("Auth hook declarations", () => {
   });
 
   registerDefaultAuthTests();
+
+  registerSignInPageTests();
 
   void it("call the provider's hooks with the registered object as this", async () => {
     const secret = process.env.DMS_SESSION_SECRET;

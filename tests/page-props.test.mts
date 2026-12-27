@@ -5,7 +5,11 @@ import { BackendResponseError } from "../templates/vue/server/backend-response.m
 import type { JsonValue } from "./helpers/json";
 import { propsForQuery } from "../templates/vue/server/page-props.mjs";
 
-const AUTH = { signInPath: "/signin", view: () => ({}) };
+const AUTH = {
+  signInPath: "/signin",
+  isSignInExempt: () => false,
+  view: () => ({}),
+};
 const URL_OF_PAGE = new URL("http://frontend.local/articles?x=1");
 
 function backendAnswering(answer: () => Promise<JsonValue>) {
