@@ -11,6 +11,7 @@ import { readLocaleFile } from "./locale-files";
 import {
   affectsAssetDirectory,
   isLayerDirectory,
+  type AssetRoot,
   moduleAssetRoots,
 } from "./asset-roots";
 import { frontendLayerTypePaths } from "./layer-aliases";
@@ -287,9 +288,10 @@ function discoverAssets(
   registry: FrontendModuleRegistry,
   directory: string,
   extensions: string[],
+  assetRoots: (moduleRoot: string) => AssetRoot[] = moduleAssetRoots,
 ): DiscoveredAsset[] {
   return registry.modules.flatMap((module) => {
-    return moduleAssetRoots(module.root).flatMap((assetRoot) => {
+    return assetRoots(module.root).flatMap((assetRoot) => {
       const root = join(assetRoot.absolutePath, directory);
       return collectFiles(root)
         .filter((file) =>
@@ -337,7 +339,7 @@ export function affectsLocaleMessages(relativePath: string): boolean {
 
 /**
  * Merge every module's `i18n/locales/*.json` into one catalog per locale, in
- * manifest-priority order, and write what the app, the server renderer and
+ * manifest-priority order, the layer whose name sorts last first, and write what the app, the server renderer and
  * the email bundle import: `locales.generated/<locale>.{json,ts}`,
  * `locales.generated.ts` and `email-locales.generated.json`.
  *
@@ -358,7 +360,12 @@ export function writeLocaleMessages(
   workspaceDir: string,
   registry: FrontendModuleRegistry,
 ): boolean {
-  const locales = discoverAssets(registry, LOCALE_DIRECTORY, [".json"]);
+  const locales = discoverAssets(
+    registry,
+    LOCALE_DIRECTORY,
+    [".json"],
+    (moduleRoot) => moduleAssetRoots(moduleRoot).reverse(),
+  );
   const messages = readLocaleMessages(locales, registry);
   const outputDir = join(workspaceDir, "locales.generated");
   const outputs = new Set<string>();
