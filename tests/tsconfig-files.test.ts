@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { it } from "node:test";
-import { listTsconfigFiles } from "../src/tsconfig-files";
+import { readTsconfig } from "../src/tsconfig-files";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 
 void it("lists more files than fit in Node's default 1 MiB of output", async () => {
@@ -28,7 +28,7 @@ void it("lists more files than fit in Node's default 1 MiB of output", async () 
   for (const name of names) writeFileSync(join(folder, name), "");
   writeFileSync(join(workspace, "tsconfig.json"), '{ "include": ["**/*.ts"] }');
 
-  const files = await listTsconfigFiles(workspace, "tsconfig.json");
+  const { files } = await readTsconfig(workspace, "tsconfig.json");
 
   assert.equal(files.length, names.length);
 });

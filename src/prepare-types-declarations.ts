@@ -13,7 +13,7 @@ import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
 import { isObjectLike, isText } from "./internal/guards";
 import { runFramedCommand, toPosixPath } from "./common";
-import { listTsconfigFiles } from "./tsconfig-files";
+import { readTsconfig } from "./tsconfig-files";
 import type { ResolvedLayer } from "./common";
 import {
   declarationsRoot,
@@ -189,9 +189,8 @@ export async function emitVueDeclarations(
   let components: string[];
   try {
     explanation = await explainFiles(workspace);
-    components = (
-      await listTsconfigFiles(workspace, DECLARATIONS_CONFIG)
-    ).filter((file) => file.endsWith(".vue"));
+    const { files } = await readTsconfig(workspace, DECLARATIONS_CONFIG);
+    components = files.filter((file) => file.endsWith(".vue"));
   } finally {
     rmSync(config, { force: true });
   }

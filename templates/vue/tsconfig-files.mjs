@@ -1,7 +1,7 @@
 /**
- * Prints, as a JSON array, the absolute path of every file the tsconfig named
- * by the first argument includes, `.vue` files among them, its excludes
- * applied the way TypeScript applies them.
+ * Prints, as JSON, the tsconfig named by the first argument, read the way
+ * TypeScript reads it: `files`, the absolute path of every file it includes,
+ * `.vue` files among them, and its `types` and `typeRoots`, if it sets them.
  *
  * @packageDocumentation
  */
@@ -28,4 +28,10 @@ const config = ts.getParsedCommandLineOfConfigFile(
   undefined,
   [VUE_EXTENSION],
 );
-process.stdout.write(JSON.stringify(config?.fileNames ?? []));
+process.stdout.write(
+  JSON.stringify({
+    files: config?.fileNames ?? [],
+    types: config?.options.types,
+    typeRoots: config?.options.typeRoots,
+  }),
+);
