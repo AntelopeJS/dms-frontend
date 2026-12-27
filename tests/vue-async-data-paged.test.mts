@@ -282,6 +282,26 @@ void describe("Paged async data over its life", () => {
     assert.equal(list.pages.value.length, 3);
     app.unmount();
   });
+
+  void it("clears the failure of loadMore once a retry succeeds", async () => {
+    const { app } = clientApp();
+    let offline = true;
+    const list = await app.runWithContext(() =>
+      useDmsPagedData<Page, number>(
+        "retried",
+        async ({ cursor }) => {
+          if (cursor === 1 && offline) throw new Error("offline");
+          return { items: [`at${cursor ?? 0}`], next: (cursor ?? 0) + 1 };
+        },
+        pagedOptions,
+      ),
+    );
+    await list.loadMore();
+    offline = false;
+    await list.loadMore();
+    assert.equal(list.pages.value.length, 2);
+    assert.equal(list.error.value, null);
+  });
 });
 
 void describe("Polling", () => {

@@ -173,6 +173,7 @@ function pagedControls<TPage, TCursor>(
         pages,
         next: options.nextCursor(page, pages) ?? null,
       };
+      if (call.status.value !== "error") call.error.value = null;
     } catch (reason) {
       if (controller === current) call.error.value = reason;
     } finally {
