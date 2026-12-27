@@ -24,7 +24,7 @@ const SESSION_SECRET = "framed-output-test-session-secret-0123";
 /** One call the CLI made to the fake pnpm. */
 export interface PnpmCall {
   args: string[];
-  env: { updateNotifier?: string; viteLogLevel?: string };
+  env: { updateNotifier?: string; viteLogLevel?: string; nodeEnv?: string };
 }
 
 function isPnpmCall(value: unknown): value is PnpmCall {
@@ -40,7 +40,10 @@ function isPnpmCall(value: unknown): value is PnpmCall {
       isText(value.env.updateNotifier)) &&
     (!("viteLogLevel" in value.env) ||
       value.env.viteLogLevel === undefined ||
-      isText(value.env.viteLogLevel))
+      isText(value.env.viteLogLevel)) &&
+    (!("nodeEnv" in value.env) ||
+      value.env.nodeEnv === undefined ||
+      isText(value.env.nodeEnv))
   );
 }
 

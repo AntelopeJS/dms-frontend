@@ -367,6 +367,7 @@ async function buildProduction(
     nameFile: createFileNamer(layers),
     env: {
       ...process.env,
+      NODE_ENV: "production",
       NODE_OPTIONS: serverNodeOptions(process.env.NODE_OPTIONS),
       NODE_PATH: join(workspaceDir, "node_modules"),
       [VITE_LOG_LEVEL_VARIABLE]: viteLogLevel(isVerbose),

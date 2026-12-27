@@ -218,6 +218,20 @@ void describePosix("framing pnpm install and the production build", () => {
 
   registerInstallAndBuildTests();
 
+  void it("builds for production when NODE_ENV says development", async () => {
+    const run = await cli.run(projectBuild, {
+      setUp: projectHome,
+      env: { NODE_ENV: "development" },
+    });
+
+    assert.equal(run.code, 0, run.stderr);
+    const bundles = run.calls.filter((call) => call.args.includes("run"));
+    assert.deepEqual(
+      new Set(bundles.map((call) => call.env.nodeEnv)),
+      new Set(["production"]),
+    );
+  });
+
   void it("keeps only the warnings of a quiet build", async () => {
     const run = await cli.run([...projectBuild, "-q"], {
       setUp: projectHome,
