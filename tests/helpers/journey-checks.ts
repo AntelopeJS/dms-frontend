@@ -249,15 +249,16 @@ async function exportedJourneys<J>(
  * journey lists it in `knownFailures`, and a listed check that passes is an error too, so a fixed finding is
  * removed from the list.
  *
- * @returns The checks that failed unlisted and the listed ones that passed, then the evidence folder, kept only then; empty when the journey holds
+ * @returns The checks that failed unlisted and the listed ones that passed, what the journey threw, then the evidence folder, kept only then; empty when the journey holds
  */
 export async function judgeJourney(journey: CliJourney): Promise<string[]> {
   const ctx = new CliJourneyContext(journey.id);
   const known = journey.knownFailures ?? {};
+  let thrown: string | undefined;
   try {
     await journey.run(ctx);
   } catch (error) {
-    if (!(error instanceof CriticalStep)) throw error;
+    if (!(error instanceof CriticalStep)) thrown = `it threw ${String(error)}`;
   }
   const problems = ctx.checks.flatMap((check) => {
     const listed = Object.hasOwn(known, check.name);
@@ -266,6 +267,7 @@ export async function judgeJourney(journey: CliJourney): Promise<string[]> {
       return [`${check.name} passes: remove it from knownFailures`];
     return [];
   });
+  if (thrown) problems.push(thrown);
   if (ctx.checks.length === 0) problems.push("the journey recorded no check");
   if (problems.length === 0)
     rmSync(ctx.state.dir, { recursive: true, force: true });

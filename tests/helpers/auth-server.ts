@@ -76,44 +76,55 @@ export async function startAuthServer(
     mkdtempSync(join(tmpdir(), "dms-auth-fixture-")),
   );
   const backendServer = createServer(backend);
-  process.env.DMS_API_BASE_URL = await listen(backendServer);
-  process.env.DMS_SESSION_SECRET = secret;
-  process.env.DMS_COOKIE_SECURE = "false";
-
-  copyStaticTemplates(workspace);
-  writeFile(workspace, "package.json", '{"type":"module"}');
-  const layers = modules.map(({ packageName, priority }, index) => ({
-    path: sources[index],
-    packageName,
-    priority,
-  }));
-  modules.forEach(({ entry }, index) =>
-    writeFile(sources[index], "dms.server.ts", entry),
-  );
-  const registry = createFrontendModuleRegistry(workspace, layers);
-  sources.forEach((source, index) =>
-    cpSync(source, registry.modules[index].root, { recursive: true }),
-  );
-  writeFrontendModuleRegistry(workspace, layers);
-  const { build } = await import("vite");
-  await build({
-    configFile: join(workspace, "vite.server.config.ts"),
-    root: workspace,
-    logLevel: "silent",
-  });
-  const frontend = createServer(await requestHandlerOf(workspace));
-  const url = await listen(frontend);
-  return {
-    url,
-    async close() {
-      await close(frontend);
-      await close(backendServer);
-      for (const [name, value] of Object.entries(environment))
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      rmSync(workspace, { recursive: true, force: true });
-      for (const source of sources)
-        rmSync(source, { recursive: true, force: true });
-    },
+  const release = async () => {
+    await close(backendServer);
+    for (const [name, value] of Object.entries(environment))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    rmSync(workspace, { recursive: true, force: true });
+    for (const source of sources)
+      rmSync(source, { recursive: true, force: true });
   };
+  const serve = async () => {
+    process.env.DMS_API_BASE_URL = await listen(backendServer);
+    process.env.DMS_SESSION_SECRET = secret;
+    process.env.DMS_COOKIE_SECURE = "false";
+
+    copyStaticTemplates(workspace);
+    writeFile(workspace, "package.json", '{"type":"module"}');
+    const layers = modules.map(({ packageName, priority }, index) => ({
+      path: sources[index],
+      packageName,
+      priority,
+    }));
+    modules.forEach(({ entry }, index) =>
+      writeFile(sources[index], "dms.server.ts", entry),
+    );
+    const registry = createFrontendModuleRegistry(workspace, layers);
+    sources.forEach((source, index) =>
+      cpSync(source, registry.modules[index].root, { recursive: true }),
+    );
+    writeFrontendModuleRegistry(workspace, layers);
+    const { build } = await import("vite");
+    await build({
+      configFile: join(workspace, "vite.server.config.ts"),
+      root: workspace,
+      logLevel: "silent",
+    });
+    return requestHandlerOf(workspace);
+  };
+  try {
+    const frontend = createServer(await serve());
+    const url = await listen(frontend);
+    return {
+      url,
+      async close() {
+        await close(frontend);
+        await release();
+      },
+    };
+  } catch (error) {
+    await release();
+    throw error;
+  }
 }
