@@ -318,6 +318,23 @@ void describe("A generated workspace", () => {
     );
   });
 
+  void it("fails the production server bundle when a server entry imports that src", async (t) => {
+    const fixture = layout(t);
+    put(
+      fixture.layer,
+      "dms.server.ts",
+      `import x from ${JSON.stringify(join(fixture.backend, "src/x.ts"))};\nexport default () => x;\n`,
+    );
+    const workspace = workspaceOf(t, layerOf(fixture));
+    const bundled = build({
+      root: workspace,
+      configFile: join(workspace, "vite.server.config.ts"),
+      logLevel: "silent",
+      build: { write: false },
+    });
+    assert.equal(await bundled.then(() => "built", failure), "boundary");
+  });
+
   void it("loads a module that imports that package's built files", async (t) => {
     const fixture = layout(t);
     put(
