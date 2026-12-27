@@ -27,6 +27,13 @@ function chattyLines(output: string): string[] {
 /** A finished task, with the duration a slow machine may add. */
 const DONE = "(?: \\S+)?\n";
 
+/** The build steps `output` says are done, sorted since they run at once. */
+function builtSteps(output: string): string[] {
+  return [...output.matchAll(/^✔ (?:Built|Compressed) the \D+?(?= \d|$)/gm)]
+    .map(([step]) => step)
+    .sort();
+}
+
 /** A backend serving a one-module manifest whose source is `layer`. */
 function serveManifest(
   layer: string,
@@ -159,21 +166,25 @@ function registerInstallAndBuildTests(): void {
     assert.doesNotMatch(run.stderr, /Run with --verbose/);
   });
 
-  void it("builds step by step and lists Vite's warnings where logs are read later", async () => {
+  void it("builds every bundle, compresses after the client's, and lists Vite's warnings where logs are read later", async () => {
     const run = await cli.run(projectBuild, { setUp: projectHome });
 
     assert.equal(run.code, 0, run.stderr);
+    assert.deepEqual(builtSteps(run.stderr), [
+      "✔ Built the SSR bundle",
+      "✔ Built the client bundle",
+      "✔ Built the e-mail bundle",
+      "✔ Built the server modules",
+      "✔ Compressed the client assets",
+    ]);
+    assert.match(
+      run.stderr,
+      /\n✔ Built the client bundle(?:.*\n)+✔ Compressed the client assets/,
+    );
     assert.match(
       run.stderr,
       new RegExp(
-        [
-          "✔ Built the client bundle",
-          "✔ Compressed the client assets",
-          "✔ Built the SSR bundle",
-          "✔ Built the e-mail bundle",
-          "✔ Built the server modules",
-        ].join(DONE) +
-          `${DONE}▲ 1 Vite warning\n  \\(!\\) Some chunks are larger than 500 kB`,
+        `✔ .+${DONE}▲ 1 Vite warning\n  \\(!\\) Some chunks are larger than 500 kB`,
       ),
     );
     assert.match(
@@ -190,16 +201,7 @@ function registerInstallAndBuildTests(): void {
       ),
     );
     const steps = run.calls.slice(1);
-    assert.deepEqual(
-      steps.map((call) => call.args),
-      [
-        "build:client",
-        "build:compress",
-        "build:ssr",
-        "build:email",
-        "build:server",
-      ].map((script) => ["--silent", "run", script]),
-    );
+    assert.equal(steps.length, 5);
     assert.ok(steps.every((call) => call.env.viteLogLevel === "warn"));
   });
 }
@@ -230,6 +232,20 @@ void describePosix("framing pnpm install and the production build", () => {
       new Set(bundles.map((call) => call.env.nodeEnv)),
       new Set(["production"]),
     );
+  });
+
+  void it("leaves the compressed copies out with --no-compress", async () => {
+    const run = await cli.run([...projectBuild, "--no-compress"], {
+      setUp: projectHome,
+    });
+
+    assert.equal(run.code, 0, run.stderr);
+    assert.deepEqual(builtSteps(run.stderr), [
+      "✔ Built the SSR bundle",
+      "✔ Built the client bundle",
+      "✔ Built the e-mail bundle",
+      "✔ Built the server modules",
+    ]);
   });
 
   void it("keeps only the warnings of a quiet build", async () => {
@@ -308,10 +324,9 @@ void describePosix("framing pnpm install and the production build", () => {
     assert.equal(run.code, 1);
     assert.match(
       run.stderr,
-      /✖ SSR bundle failed(?: \S+)?\n✖ Vite could not compile \.\/frontend-vue\/app\/components\/Callout\.vue:10:50\n {2}\[vue\/compiler-sfc\] Unexpected token\n {2}10 \|.*\n {5}\| +\^\n {2}Run with --verbose for the full Vite output\.\n {2}→ Fix the file and run ajs dms build again\n$/,
+      /✖ SSR bundle failed(?: \S+)?\n(?:✔ .+\n)*✖ Vite could not compile \.\/frontend-vue\/app\/components\/Callout\.vue:10:50\n {2}\[vue\/compiler-sfc\] Unexpected token\n {2}10 \|.*\n {5}\| +\^\n {2}Run with --verbose for the full Vite output\.\n {2}→ Fix the file and run ajs dms build again\n$/,
     );
     assert.doesNotMatch(run.stderr, /at constructor|frontend-modules/);
-    assert.doesNotMatch(run.stderr, /e-mail bundle/);
   });
 });
 

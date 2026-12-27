@@ -71,6 +71,15 @@ jobs:
     if: needs.select.outputs.tier != 'none'
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: prepare-types
+            files: tests/cli-prepare-types.test.mts
+          - part: others
+            files: tests/cli.test.ts tests/cli-!(prepare-types).test.{ts,mts}
+    name: cli (${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +90,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run test:cli
+      - run: |
+          set -f
+          pnpm run test:cli:files $FILES
+        env:
+          FILES: ${{ matrix.files }}
 
   verify-source-dms:
     needs: select
@@ -172,7 +185,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[{"part":"browser","shard":"1/2"},{"part":"browser","shard":"2/2"},{"part":"journeys","shard":"1/4"},{"part":"journeys","shard":"2/4"},{"part":"journeys","shard":"3/4"},{"part":"journeys","shard":"4/4"}]' || '[{"part":"browser"}]') }}
+        include: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[{"part":"browser","shard":"1/2"},{"part":"browser","shard":"2/2"},{"part":"journeys","shard":"1/12"},{"part":"journeys","shard":"2/12"},{"part":"journeys","shard":"3/12"},{"part":"journeys","shard":"4/12"},{"part":"journeys","shard":"5/12"},{"part":"journeys","shard":"6/12"},{"part":"journeys","shard":"7/12"},{"part":"journeys","shard":"8/12"},{"part":"journeys","shard":"9/12"},{"part":"journeys","shard":"10/12"},{"part":"journeys","shard":"11/12"},{"part":"journeys","shard":"12/12"}]' || '[{"part":"browser"}]') }}
     name: e2e (${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     env:
       SUITE: ${{ needs.select.outputs.e2e }}
@@ -207,7 +220,8 @@ jobs:
       - run: |
           echo "DMS_PLAYGROUND=${GITHUB_WORKSPACE}/dms/packages/dms/playground" >> "$GITHUB_ENV"
           echo "DMS_E2E_RUNS=${RUNNER_TEMP}/dms-runs" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: e2e-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/mongodb-binaries
@@ -215,14 +229,15 @@ jobs:
             ~/.cache/dms-e2e
           key: e2e-v2-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: e2e-v2-${{ matrix.part }}-${{ runner.os }}-
-      - name: Install Chromium and its system packages
+      - name: Install Chromium, and its system packages when the runner lacks one
         if: matrix.part == 'browser'
         run: |
-          if timeout 240 pnpm exec playwright install --with-deps --only-shell chromium; then
-            exit 0
-          fi
-          echo "::warning::Chromium's system packages did not install: installing the browser alone"
           pnpm exec playwright install --only-shell chromium
+          browser=$(find ~/.cache/ms-playwright -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep 'not found'; then
+            timeout 240 pnpm exec playwright install-deps chromium || echo "::warning::Chromium's system packages did not install"
+          fi
       - if: matrix.part == 'browser' && env.SUITE == 'smoke'
         run: pnpm e2e --grep @smoke
       - if: matrix.part == 'browser' && env.SUITE == 'full'
@@ -233,6 +248,14 @@ jobs:
         run: pnpm test:journeys
         env:
           DMS_JOURNEY_SHARD: ${{ matrix.shard }}
+      - if: github.event_name == 'schedule' && steps.e2e-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/mongodb-binaries
+            ~/.cache/ms-playwright
+            ~/.cache/dms-e2e
+          key: ${{ steps.e2e-cache.outputs.cache-primary-key }}
       - if: always() && matrix.part == 'browser' && env.SUITE == 'full'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -250,15 +273,6 @@ jobs:
             ${{ runner.temp }}/dms-runs/*/logs
           retention-days: 7
 
-  ubuntu:
-    if: always()
-    needs: [select, ci, cli, verify-source-dms, e2e]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 5
-    steps:
-      - if: >-
-          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.tier != 'none' && (needs.cli.result == 'skipped' || needs.verify-source-dms.result == 'skipped' || needs.e2e.result == 'skipped'))
-        run: exit 1
   renovate-sync:
     if: >-
       github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
@@ -269,7 +283,7 @@ jobs:
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
   verdict:
-    needs: [ci, select, cli, verify-source-dms, e2e, ubuntu, renovate-sync]
+    needs: [ci, select, cli, verify-source-dms, e2e, renovate-sync]
     if: ${{ !cancelled() }}
     permissions: {}
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2

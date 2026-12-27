@@ -51,7 +51,7 @@ function install() {
   console.log("Progress: resolved 3, reused 3, downloaded 0, added 3, done");
 }
 
-/** @param {string | undefined} script The package script the fake runs, the last argument */
+/** @param {string | undefined} script The package script the fake runs, the argument after `run` */
 function build(script) {
   if (script === "build:types")
     writeFileSync(join(process.cwd(), "auto-imports.d.ts"), "export {};\n");
@@ -84,4 +84,4 @@ function build(script) {
 }
 
 if (args[0] === "install") install();
-else build(args[args.length - 1]);
+else build(args[args.indexOf("run") + 1]);

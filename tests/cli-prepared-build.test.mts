@@ -5,13 +5,14 @@ import { after, before, describe, it } from "node:test";
 import { FakePnpmCli, projectHome } from "./fixtures/fake-pnpm-cli.mts";
 
 const INSTALL = ["install", "--no-frozen-lockfile", "--reporter=append-only"];
+/** Sorted, since the bundles are built at once. */
 const BUNDLES = [
-  "build:client",
-  "build:compress",
-  "build:ssr",
-  "build:email",
-  "build:server",
-].map((script) => ["--silent", "run", script]);
+  "--silent run build:client",
+  "--silent run build:compress",
+  "--silent run build:email",
+  "--silent run build:server",
+  "--silent run build:ssr --bypass-lock",
+];
 
 let cli: FakePnpmCli;
 
@@ -71,7 +72,7 @@ function registerSetupAndPreparedTests(): void {
 
     assert.equal(run.code, 0, run.stderr);
     assert.deepEqual(
-      run.calls.map((call) => call.args),
+      run.calls.map((call) => call.args.join(" ")).sort(),
       BUNDLES,
     );
     assert.doesNotMatch(
@@ -95,7 +96,7 @@ function registerSetupAndPreparedTests(): void {
 
       assert.equal(run.code, 0, run.stderr);
       assert.deepEqual(
-        run.calls.map((call) => call.args),
+        run.calls.map((call) => call.args.join(" ")).sort(),
         BUNDLES,
       );
     }

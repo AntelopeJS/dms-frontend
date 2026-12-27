@@ -53,7 +53,7 @@ export const journeys = [
         ctx.holds("the failing step is marked and named", lines.includes("✖ Client bundle failed") && lines.includes("✖ Vite could not build the client bundle"), failed.stderr),
         ctx.holds("the error points at the component in the module with line and column, not at the workspace copy", failed.stderr.includes(`[plugin vite:vue] ${bad.component}:6:10`) && !failed.stderr.includes(`${workspace}/frontend-modules`), failed.stderr),
         ctx.holds("it says how to see everything", failed.stderr.includes("  Run with --verbose for the full Vite output.\n"), failed.stderr),
-        ctx.equal("the steps after the failure did not run", lines.filter((line) => line.startsWith("✔ Built the SSR")).length, 0),
+        ctx.equal("neither bundle that holds the component is built, and nothing is compressed", lines.filter((line) => /^✔ (Built the (client|SSR) bundle|Compressed)/.test(line)), []),
         ctx.holds("--verbose streams the step output, names the steps, and omits the hint", verbose.code === 1 && verbose.stderr.length > failed.stderr.length && !verbose.stderr.includes("Run with --verbose for the full Vite output."), verbose.stderr.slice(0, 800)),
       ]);
     },

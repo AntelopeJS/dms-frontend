@@ -57,6 +57,8 @@ export interface BuildOptions {
   install?: boolean;
   /** Bundle the workspace a setup finished, without setting it up again. */
   prepared?: boolean;
+  /** False (`--no-compress`) writes no Brotli or gzip copy of the client assets. */
+  compress?: boolean;
 }
 
 /** What one run of `build` does, out of setting the workspace up and bundling it. */
@@ -181,6 +183,10 @@ export function productionWorkspace(options: {
 interface BuildStep {
   /** The workspace script that runs the step; its `build` script chains them. */
   script: string;
+  /** The script of the step whose output it reads; it starts once that ends. */
+  after?: string;
+  /** What `build` adds to the script, since it runs the bundles at once. */
+  concurrentArgs?: string[];
   /** Names the step in the gutter of a verbose run. */
   name: string;
   /** What the step produces, for an error Vite reports without a file. */
@@ -192,7 +198,14 @@ interface BuildStep {
   stopped: string;
 }
 
-/** The production build, one task per step, in the order `build` runs them. */
+/**
+ * The production build, one task per step, in the order the workspace's `build`
+ * script chains them. Each bundle writes its own directory of `dist`.
+ *
+ * Vite locks a project per command, root, config file and mode, which the
+ * client and SSR builds share: only the SSR build bypasses the lock, so a
+ * second `ajs dms build` in the workspace is still refused.
+ */
 export const BUILD_STEPS: BuildStep[] = [
   {
     script: "build:client",
@@ -205,6 +218,7 @@ export const BUILD_STEPS: BuildStep[] = [
   },
   {
     script: "build:compress",
+    after: "build:client",
     name: "compress",
     subject: "compressed assets",
     running: "Compressing the client assets",
@@ -214,6 +228,7 @@ export const BUILD_STEPS: BuildStep[] = [
   },
   {
     script: "build:ssr",
+    concurrentArgs: ["--bypass-lock"],
     name: "ssr",
     subject: "SSR bundle",
     running: "Building the SSR bundle",
@@ -246,7 +261,6 @@ interface BuildContext {
   env: NodeJS.ProcessEnv;
   mapLine: PathMapper;
   nameFile: (file: string) => string;
-  warnings: ViteWarnings;
   isVerbose: boolean;
 }
 
@@ -286,17 +300,21 @@ export function buildStepFailure(
 async function runBuildStep(
   step: BuildStep,
   context: BuildContext,
+  warnings: ViteWarnings,
 ): Promise<void> {
   const task = getProcessTasks().start(step.running);
   let result: FramedCommandResult;
   try {
-    result = await runWorkspacePnpm(["--silent", "run", step.script], {
-      name: step.name,
-      cwd: context.workspaceDir,
-      env: context.env,
-      mapLine: context.mapLine,
-      onLine: (line) => context.warnings.read(line),
-    });
+    result = await runWorkspacePnpm(
+      ["--silent", "run", step.script, ...(step.concurrentArgs ?? [])],
+      {
+        name: step.name,
+        cwd: context.workspaceDir,
+        env: context.env,
+        mapLine: context.mapLine,
+        onLine: (line) => warnings.read(line),
+      },
+    );
   } catch (error) {
     endInterruptedTask(
       task,
@@ -316,6 +334,38 @@ async function runBuildStep(
     );
   }
   task.succeed(step.done);
+}
+
+/**
+ * Runs the steps at once, each after the one it reads. Every step runs to its
+ * end, so a failure is reported once nothing else writes to the screen: a stop
+ * first, else the first step that failed, in their usual order. The warnings
+ * of each are kept apart, since their lines interleave.
+ */
+async function runBuildSteps(
+  steps: BuildStep[],
+  context: BuildContext,
+): Promise<ViteWarnings> {
+  const stepWarnings = steps.map(() => new ViteWarnings());
+  const runs = new Map<string, Promise<void>>();
+  for (const [index, step] of steps.entries()) {
+    const previous = step.after ? runs.get(step.after) : undefined;
+    const run = async () => {
+      await previous;
+      await runBuildStep(step, context, stepWarnings[index]);
+    };
+    runs.set(step.script, run());
+  }
+  const outcomes = await Promise.allSettled(runs.values());
+  const failures = outcomes.filter((outcome) => outcome.status === "rejected");
+  const failure =
+    failures.find(({ reason }) => reason instanceof CancelledError) ??
+    failures[0];
+  if (failure) throw failure.reason;
+  const warnings = new ViteWarnings();
+  for (const line of stepWarnings.flatMap((step) => step.lines()))
+    warnings.read(line);
+  return warnings;
 }
 
 /**
@@ -373,7 +423,6 @@ async function buildProduction(
   const context: BuildContext = {
     workspaceDir,
     isVerbose,
-    warnings: new ViteWarnings(),
     mapLine: createPathMapper(workspaceDir, layers),
     nameFile: createFileNamer(layers),
     env: {
@@ -384,8 +433,12 @@ async function buildProduction(
       [VITE_LOG_LEVEL_VARIABLE]: viteLogLevel(isVerbose),
     },
   };
-  for (const step of BUILD_STEPS) await runBuildStep(step, context);
-  reportViteWarnings(context.warnings, isVerbose, ui);
+  const steps =
+    options.compress === false
+      ? BUILD_STEPS.filter((step) => step.script !== "build:compress")
+      : BUILD_STEPS;
+  const warnings = await runBuildSteps(steps, context);
+  reportViteWarnings(warnings, isVerbose, ui);
   reportEntryWeight(ui, workspaceDir, process.env);
 
   writeBlankLine();
