@@ -323,6 +323,29 @@ void describe("Paged async data over its life", () => {
       ["b0"],
     );
   });
+
+  void it("reads no page for a component that left while loadMore waited", async () => {
+    const backend = pagedBackend(8, 2);
+    const visible = ref(true);
+    let list!: ReturnType<typeof useDmsPagedData<Page, number>>;
+    const List = defineComponent({
+      setup() {
+        list = useDmsPagedData("leaving", backend.handler, pagedOptions);
+        return () => h("p");
+      },
+    });
+    const app = mountRuntime(createDmsFrontendRuntime(), {
+      render: () => (visible.value ? h(List) : null),
+    });
+    await settle();
+    void list.refresh();
+    void list.loadMore();
+    backend.reads.length = 0;
+    visible.value = false;
+    await settle();
+    assert.deepEqual(backend.reads, []);
+    app.unmount();
+  });
 });
 
 void describe("Polling", () => {

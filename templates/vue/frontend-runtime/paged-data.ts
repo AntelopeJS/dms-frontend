@@ -148,13 +148,19 @@ function pagedControls<TPage, TCursor>(
     controller = undefined;
     loadingMore.value = false;
   };
+  let disposed = false;
   watch(call.key, abort);
-  if (getCurrentScope()) onScopeDispose(abort);
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true;
+      abort();
+    });
   const hasMore = computed(
     () => !call.placeholder.value && (call.data.value?.next ?? null) !== null,
   );
   const loadMore = async (): Promise<void> => {
     if (call.pending.value) await untilSettled(call);
+    if (disposed) return;
     const before = call.placeholder.value ? null : call.data.value;
     if (!before) return call.execute();
     if (before.next === null || controller) return;
