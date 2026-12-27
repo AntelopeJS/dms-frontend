@@ -535,6 +535,7 @@ function isEntryPoint() {
 }
 
 if (isEntryPoint()) {
+  process.on("disconnect", () => process.exit(0));
   frontendHttpServer = createServer(SERVER_OPTIONS, handleRequestSafely);
   const server = frontendHttpServer;
   server.on("clientError", (error, socket) =>

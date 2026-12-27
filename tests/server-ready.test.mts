@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { listenHost } from "../templates/vue/server/listen-host.mjs";
 import { addressOf } from "./helpers/net";
 import { isNumber } from "./helpers/guards";
@@ -274,6 +275,16 @@ throw error;
     },
   );
 }
+
+void describe("a server whose CLI died", () => {
+  void it("stops with the process that started it", async (context) => {
+    const started = startServer(context, 0, true);
+    await firstMessage(started);
+    started.server.disconnect();
+    const alive = delay(5_000, "still running", { ref: false });
+    assert.equal(await Promise.race([started.exited, alive]), 0);
+  });
+});
 
 void describe("Frontend server startup", () => {
   void it(
