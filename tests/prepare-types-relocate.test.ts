@@ -360,6 +360,14 @@ void describe("relocateAutoImports", () => {
     );
   });
 
+  void it("escapes the quote of a source path that holds a quote", () => {
+    const source = resolve(OUT, "..", "client's shop");
+    assert.match(
+      relocateAutoImports(AUTO_IMPORTS, [CORE, { ...SHOP, source }], OUT),
+      /import\('\.\.\/client\\'s shop\/app\/useShop\.ts'\)/,
+    );
+  });
+
   void it("fails when a copy of a module it does not know is left", () => {
     assert.throws(
       () => relocateAutoImports(AUTO_IMPORTS, [CORE], OUT),

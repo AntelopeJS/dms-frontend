@@ -452,7 +452,8 @@ export function relocateAutoImports(
       );
       if (!layer) return statement;
       const inside = specifier.slice(`${COPY_ROOT}${layer.id}/`.length);
-      return `${lead}${quote}${configPath(outDir, join(layer.source, inside))}${quote}`;
+      const target = configPath(outDir, join(layer.source, inside));
+      return `${lead}${quote}${target.replaceAll(quote, `\\${quote}`)}${quote}`;
     },
   );
   const left = [...relocated.matchAll(COPY_SPECIFIER)].map((match) =>
