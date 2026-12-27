@@ -9,7 +9,7 @@ import type { ProjectFrontendModule } from "../src/project-modules";
 
 const MODULE_NAME = "@fixture/module-frontend-vue";
 
-function writeModule(project: string, revision: string): void {
+function writeModule(project: string, revision: string, code = ""): void {
   const module = join(project, "modules", "fixture");
   mkdirSync(join(module, "frontend-vue"), { recursive: true });
   writeFileSync(
@@ -22,7 +22,8 @@ function writeModule(project: string, revision: string): void {
   );
   writeFileSync(
     join(module, "frontend.js"),
-    `exports.frontendModule = (config, context) => ({
+    `${code}
+exports.frontendModule = (config, context) => ({
   name: "${MODULE_NAME}",
   sourcePath: require("node:path").join(__dirname, "frontend-vue"),
   renderer: { name: "vue", version: "3" },
@@ -70,6 +71,21 @@ void describe("dev reads the project's modules", () => {
       [{ title: "after", revision: "second", dev: true }],
     );
   });
+
+  void it(
+    "while a module leaves a handle open",
+    { timeout: 20_000 },
+    async () => {
+      writeModule(
+        project,
+        "third",
+        "require('node:net').createServer().listen(0, '127.0.0.1');",
+      );
+      writeConfig(project, "open");
+      const modules = await readProjectModulesFresh(options);
+      assert.equal(modules[0].layer.options?.revision, "third");
+    },
+  );
 
   void it("fails with the CLI's own problem when the project cannot be read", async () => {
     await assert.rejects(
