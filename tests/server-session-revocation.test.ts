@@ -172,6 +172,18 @@ function registerWriteTests(send: Send, origin: () => string): void {
       });
     }
   });
+
+  void it("asks a visitor to sign in when the renewal of a refused session throws", async (t) => {
+    const broken = {
+      accessToken: "stale",
+      refreshToken: "broken",
+      persistent: false,
+    };
+    const page = await send("/private", aged(t, broken, 0));
+    assert.equal(page.status, 302);
+    assert.equal(page.headers.get("location"), "/login?redirect=%2Fprivate");
+    assert.ok(!clears(page, sessionName()));
+  });
 }
 
 /** Routes the backend refused the session for, and requests no route answers. */

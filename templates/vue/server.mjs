@@ -7,7 +7,7 @@ import {
   backendJson,
   serverComponentFetch,
 } from "./server/backend-request.mjs";
-import { readSession } from "./server/auth/session.mjs";
+import { readSession, setRequestSession } from "./server/auth/session.mjs";
 import {
   BackendResponseError,
   redirectAccessRefusal,
@@ -487,7 +487,14 @@ async function writeRequestFailure(error, request, response) {
     !request.dmsSessionRetry
   ) {
     request.dmsSessionRetry = true;
-    if (await (await currentAuth()).refresh(request, response)) {
+    const { refresh } = await currentAuth();
+    const renewed = await refresh(request, response).catch(
+      /** @param {unknown} failure */ (failure) => {
+        console.error("DMS session renewal failed", failure);
+        setRequestSession(request, undefined);
+      },
+    );
+    if (renewed) {
       await handleRequestSafely(request, response);
       return;
     }
