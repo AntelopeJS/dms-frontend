@@ -239,7 +239,7 @@ function copyLayerDirectory(
 
 /**
  * Copy a layer's source tree into its destination inside the workspace,
- * filtering out entries that match `LAYER_COPY_BLOCKLIST` at any depth.
+ * filtering out entries that `isLeftOutOfLayerCopy` names at any depth.
  * We deliberately do NOT honor the layer's `.gitignore` — that would make
  * the copy depend on a file the layer author maintains for their own
  * local dev needs and can rightfully use to exclude runtime-relevant

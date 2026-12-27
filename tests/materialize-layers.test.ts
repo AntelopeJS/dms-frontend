@@ -108,6 +108,32 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     ]);
   });
 
+  void it("copies a layer that lies inside the workspace", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "materialize-outer-"));
+    try {
+      const layer: ResolvedLayer = {
+        path: join(workspace, "sources", "module"),
+        packageName: "@fixture/module",
+        priority: 10,
+      };
+      mkdirSync(join(layer.path, "app"), { recursive: true });
+      writeFileSync(
+        join(layer.path, "package.json"),
+        JSON.stringify({ name: layer.packageName }),
+      );
+      writeFileSync(join(layer.path, "app", "page.vue"), "<template />\n");
+
+      materializeLayers(workspace, [layer]);
+
+      const copy = getLayerWorkspacePath(workspace, layer);
+      assert.ok(existsSync(join(copy, "app", "page.vue")), "app is copied");
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+});
+
+void describe("what materializeLayers copies", () => {
   void it("copies the layer without its broken links", () => {
     const root = temporaryDirectory("materialize-broken-link-");
     const path = writePackage(join(root, "module"), {
@@ -137,28 +163,25 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     );
   });
 
-  void it("copies a layer that lies inside the workspace", () => {
-    const workspace = mkdtempSync(join(tmpdir(), "materialize-outer-"));
-    try {
-      const layer: ResolvedLayer = {
-        path: join(workspace, "sources", "module"),
-        packageName: "@fixture/module",
-        priority: 10,
-      };
-      mkdirSync(join(layer.path, "app"), { recursive: true });
-      writeFileSync(
-        join(layer.path, "package.json"),
-        JSON.stringify({ name: layer.packageName }),
-      );
-      writeFileSync(join(layer.path, "app", "page.vue"), "<template />\n");
-
-      materializeLayers(workspace, [layer]);
-
-      const copy = getLayerWorkspacePath(workspace, layer);
-      assert.ok(existsSync(join(copy, "app", "page.vue")), "app is copied");
-    } finally {
-      rmSync(workspace, { recursive: true, force: true });
+  void it("copies the folders that share only their case with a build folder", () => {
+    const root = temporaryDirectory("materialize-case-");
+    const path = writePackage(join(root, "module"), {
+      name: "@fixture/module",
+    });
+    for (const name of ["Coverage", "DIST"]) {
+      mkdirSync(join(path, "app", name), { recursive: true });
+      writeFileSync(join(path, "app", name, "Map.vue"), "<template />\n");
     }
+    for (const name of [".ENV", ".NpmRc"])
+      writeFileSync(join(path, "app", name), "TOKEN=1\n");
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+
+    materializeLayers(workspace, [layer]);
+
+    const copy = getLayerWorkspacePath(workspace, layer);
+    assert.deepEqual(listNames(join(copy, "app")).sort(), ["Coverage", "DIST"]);
   });
 });
 

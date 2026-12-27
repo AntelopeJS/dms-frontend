@@ -204,13 +204,10 @@ export const PROJECT_ROOT_FILE = "generated-project.json";
  * workspace owns its compiler configuration: Rolldown reads a `jsconfig.json`
  * as it reads a `tsconfig.json`, and a layer's `extends` points into its
  * source tree. Generic build and tool caches are also omitted.
- * A module's environment files and `.npmrc` stay with its source: they can
- * hold secrets, other users can read the workspace, and neither Vite nor pnpm
- * reads them there.
  * A module's `server/` directories are copied: its `dms.server.ts` imports
  * them, and the dev server never serves them to the browser.
  */
-export const LAYER_COPY_BLOCKLIST: readonly string[] = [
+const LAYER_BUILD_FILES: readonly string[] = [
   "node_modules",
   "dist",
   ".git",
@@ -221,6 +218,14 @@ export const LAYER_COPY_BLOCKLIST: readonly string[] = [
   "tsconfig.*.json",
   "jsconfig.json",
   "jsconfig.*.json",
+];
+
+/**
+ * A module's environment files and `.npmrc`, in any case, stay with its
+ * source: they can hold secrets, other users can read the workspace, and
+ * neither Vite nor pnpm reads them there.
+ */
+const LAYER_SECRET_FILES: readonly string[] = [
   ".env",
   ".env.*",
   "!.env.example",
@@ -239,7 +244,15 @@ export const TYPES_MARKER = "dms-types.json";
  */
 export const TYPES_RUN_DIRECTORY = /\.(?:next|previous)\.(\d+)(?:\/|$)/;
 
-export const layerCopyIgnore = ignore().add([...LAYER_COPY_BLOCKLIST]);
+const layerBuildFiles = ignore({ ignorecase: false }).add([
+  ...LAYER_BUILD_FILES,
+]);
+const layerSecretFiles = ignore().add([...LAYER_SECRET_FILES]);
+
+/** Whether a module's copy leaves out `path`, POSIX and relative to the module. */
+export function isLeftOutOfLayerCopy(path: string): boolean {
+  return layerBuildFiles.ignores(path) || layerSecretFiles.ignores(path);
+}
 
 /**
  * Lifecycle scripts pnpm runs automatically during `pnpm install`. Any of
