@@ -136,6 +136,11 @@ export interface FramedCommandOptions {
   mapLine?: PathMapper;
   /** Receives each line, mapped and without colors. */
   onLine?: (line: string) => void;
+  /**
+   * Receives each line of stdout first, as the child wrote it. A line it
+   * returns true for is data: it is neither shown nor kept.
+   */
+  takeLine?: (line: string) => boolean;
 }
 
 export interface FramedCommandResult {
@@ -198,7 +203,14 @@ export async function runFramedCommand(
   args: string[],
   options: FramedCommandOptions,
 ): Promise<FramedCommandResult> {
-  const { name, cwd, env, mapLine = (line) => line, onLine } = options;
+  const {
+    name,
+    cwd,
+    env,
+    mapLine = (line) => line,
+    onLine,
+    takeLine,
+  } = options;
   const isVerbose = isVerboseRun();
   const tails = [new OutputTail(), new OutputTail()];
   const readLine = (tail: OutputTail, line: string) => {
@@ -216,9 +228,10 @@ export async function runFramedCommand(
     (child) => {
       const streams = [child.stdout, child.stderr];
       for (const [index, stream] of streams.entries()) {
-        const splitter = new LineSplitter((line) =>
-          readLine(tails[index], line),
-        );
+        const splitter = new LineSplitter((line) => {
+          if (stream === child.stdout && takeLine?.(line)) return;
+          readLine(tails[index], line);
+        });
         stream?.setEncoding("utf8");
         stream?.on("data", (chunk: string) => splitter.push(chunk));
         stream?.once("end", () => splitter.flush());

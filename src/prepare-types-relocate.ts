@@ -387,7 +387,7 @@ export interface Reach {
 }
 
 /**
- * The files that `explanation`, the output of `tsc --explainFiles`, shows the
+ * The files that `explanation`, the lines of `tsc --explainFiles`, shows the
  * sources and the declared components reach through relative imports and
  * references alone: each file that a file under `sources`, a declared
  * component, or such a file imports or references by a relative path. A
@@ -395,13 +395,13 @@ export interface Reach {
  * paths in `explanation` are relative to `cwd`.
  */
 export function relativelyReached(
-  explanation: string,
+  explanation: readonly string[],
   cwd: string,
   { sources, declared }: Reach,
 ): string[] {
   const edges: [from: string, to: string][] = [];
   let file: string | undefined;
-  for (const line of explanation.split(/\r?\n/)) {
+  for (const line of explanation) {
     if (line !== "" && !/^\s/.test(line)) file = resolve(cwd, line);
     const [, verb, , specifier, importer] = REACHED_BY.exec(line) ?? [];
     if (

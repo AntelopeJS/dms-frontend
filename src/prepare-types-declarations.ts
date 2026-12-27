@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import {
   existsSync,
   readdirSync,
@@ -8,10 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { promisify } from "node:util";
 import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
-import { isObjectLike, isText } from "./internal/guards";
 import { runFramedCommand, toPosixPath } from "./common";
 import { readTsconfig } from "./tsconfig-files";
 import type { ResolvedLayer } from "./common";
@@ -28,48 +25,13 @@ import type { VerificationContext } from "./verify-source-build";
 
 const DECLARATIONS_CONFIG = "tsconfig.vue-declarations.json";
 const DECLARATION_SUFFIX = ".d.ts";
-/** Room for the output of `--explainFiles`, a few lines per file of the program. */
-const EXPLANATION_BUFFER = 512 * 1024 * 1024;
-const runFile = promisify(execFile);
-
-/** The output of `cause`, a failed `execFile`, when it printed any. */
-function printedOutput(cause: unknown): string | undefined {
-  if (!isObjectLike(cause) || !("stdout" in cause)) return undefined;
-  return isText(cause.stdout) && cause.stdout !== "" ? cause.stdout : undefined;
-}
 
 /**
- * Why each file is in the program of the declarations config of `workspace`,
- * as `vue-tsc --listFilesOnly --explainFiles` prints it. A syntax error in a
- * component exits 1 with the listing printed: the type check is the module's
- * own to run, so only a run that printed nothing fails.
+ * A line `vue-tsc --explainFiles` prints before its listing: a diagnostic, or
+ * the indented rest of one. The listing, why each file is in the program,
+ * starts with the path of a file.
  */
-async function explainFiles(workspace: string): Promise<string> {
-  try {
-    const { stdout } = await runFile(
-      process.execPath,
-      [
-        "--import",
-        "./typecheck-loader.mjs",
-        "./node_modules/vue-tsc/bin/vue-tsc.js",
-        "--project",
-        DECLARATIONS_CONFIG,
-        "--listFilesOnly",
-        "--explainFiles",
-      ],
-      { cwd: workspace, maxBuffer: EXPLANATION_BUFFER },
-    );
-    return stdout;
-  } catch (error) {
-    const printed = printedOutput(error);
-    if (printed !== undefined) return printed;
-    throw new CliError({
-      title:
-        "The files the .vue files of the sources import could not be listed",
-      reason: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
+const BEFORE_LISTING = /^(?:$|\s|(?:.+\(\d+,\d+\): )?error TS\d+:)/;
 
 const DIAGNOSTIC = /^(.+?)\(\d+,\d+\): (error .*)$/;
 
@@ -176,19 +138,24 @@ export async function emitVueDeclarations(
     "--project",
     DECLARATIONS_CONFIG,
     "--noCheck",
+    "--explainFiles",
   ];
   const lines: string[] = [];
+  const listing: string[] = [];
   const result = await runFramedCommand(process.execPath, typecheckArguments, {
     name: "vue-tsc",
     cwd: workspace,
     mapLine: context.mapLine,
     onLine: (line) => lines.push(line),
+    takeLine: (line) => {
+      if (listing.length === 0 && BEFORE_LISTING.test(line)) return false;
+      listing.push(line);
+      return true;
+    },
   });
   const sources = table.map(({ source }) => source);
-  let explanation: string;
   let components: string[];
   try {
-    explanation = await explainFiles(workspace);
     const { files } = await readTsconfig(workspace, DECLARATIONS_CONFIG);
     components = files.filter((file) => file.endsWith(".vue"));
   } finally {
@@ -210,7 +177,7 @@ export async function emitVueDeclarations(
   const rootDir = declarationsRoot([
     ...sources,
     ...declared.map((component) => dirname(component)),
-    ...relativelyReached(explanation, workspace, { sources, declared }).map(
+    ...relativelyReached(listing, workspace, { sources, declared }).map(
       (file) => dirname(file),
     ),
   ]);
@@ -219,7 +186,14 @@ export async function emitVueDeclarations(
   const missing = components.filter(
     (component) => !existsSync(declarationOf(emitted, rootDir, component)),
   );
-  if (missing.length === 0) return;
+  if (missing.length === 0) {
+    if (listing.length > 0 || components.length === 0) return;
+    throw new CliError({
+      title:
+        "The files the .vue files of the sources import could not be listed",
+      reason: `vue-tsc --explainFiles exited with code ${result.code} and listed none.`,
+    });
+  }
   const failure = describeChildFailure({
     title: `No declaration was written for ${pluralize(missing.length, ".vue component")}`,
     command: "vue-tsc --noCheck",

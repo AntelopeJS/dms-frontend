@@ -276,6 +276,11 @@ void describe("emitVueDeclarations", () => {
             `${join(source, "app", "nested", "Grid.vue")}: error TS4025: Exported variable '__VLS_export' has or is using private name 'Props'.`,
           ],
         );
+        assert.doesNotMatch(
+          error.problem.details?.join("\n") ?? "",
+          /include pattern/,
+          "the listing of the files stays out of the output shown",
+        );
         return true;
       },
     );
