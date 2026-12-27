@@ -64,6 +64,9 @@ function rejection(directory: string): string | undefined {
   return undefined;
 }
 
+/** What the scanner reads as a pattern: it turns a backslash into a slash, so none can be escaped. */
+const GLOB_CHARACTERS = /[()[\]{}*?]/;
+
 /**
  * The directories the modules declared in their `dms.frontend.build.ts`, as
  * the auto-importer's scan globs. Each module's `app/build/` directories and
@@ -73,6 +76,8 @@ function rejection(directory: string): string | undefined {
  *
  * Globs are POSIX on every platform: the scanner reads a backslash as an
  * escape, not as a separator.
+ *
+ * @throws Error for a module whose path the scanner would read as a pattern
  */
 export function autoImportDirectories(
   modules: readonly FrontendModuleRoot[],
@@ -93,6 +98,10 @@ export function autoImportDirectories(
       return !reason;
     });
     if (accepted.length === 0) return [];
+    if (GLOB_CHARACTERS.test(root))
+      throw new Error(
+        `Auto-imports cannot be read from ${root}: the scanner takes ( ) [ ] { } * ? in a path for a pattern. Move the project, or build in another folder with --workspace.`,
+      );
     return [
       ...accepted.map((directory) => ({
         glob: scan(`${directory}/**/*`),
