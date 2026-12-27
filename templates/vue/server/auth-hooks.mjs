@@ -9,8 +9,8 @@ import { isFunction, isRecord, isString } from "./type-guards.mjs";
 
 const DEFAULT_SIGN_IN_PATH = "/auth";
 const DEFAULT_ONBOARDING_PATH = "/onboarding";
-/** A hook reads no request body. */
-const HOOK_ROUTE = Object.freeze({ bodyLimit: 0 });
+/** Without a body limit, a hook gets no request body: the route it runs before reads it. */
+const HOOK_ROUTE = Object.freeze({});
 
 /**
  * How long a sealed session is used without the module that owns sign-in

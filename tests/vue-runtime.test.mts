@@ -427,6 +427,38 @@ void describe("Vue request runtime", () => {
     assert.equal(visit.mock.callCount(), 0);
   });
 
+  void it("follows only the last navigation asked for while a middleware runs", async (context) => {
+    const { app } = application("first");
+    const visits = recordVisits(context);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((settle) => (release = settle));
+    await registerGlobalMiddleware(async (to) => {
+      if (to.path === "/slow") await gate;
+      return undefined;
+    });
+    const slow = app.runWithContext(() => navigateDms("/slow"));
+    void app.runWithContext(() => navigateDms("/fast"));
+    await new Promise((settle) => setTimeout(settle, 0));
+    release();
+    void slow;
+    await new Promise((settle) => setTimeout(settle, 0));
+    assert.deepEqual(
+      visits.map(({ url }) => url),
+      ["/fast"],
+    );
+  });
+
+  void it("keeps the redirect of a middleware that navigates itself", async () => {
+    const { app, runtime } = application("server", {}, true);
+    await registerGlobalMiddleware(async (to) => {
+      if (to.path === "/private")
+        await app.runWithContext(() => navigateDms("/login"));
+      return undefined;
+    });
+    await app.runWithContext(() => navigateDms("/private"));
+    assert.equal(runtime.serverRedirect, "/login");
+  });
+
   registerNavigationTests();
 
   registerAsyncRemountTests();

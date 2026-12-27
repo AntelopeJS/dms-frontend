@@ -57,6 +57,7 @@ Reflect.set(
 );
 Reflect.set(globalThis, "XMLHttpRequest", RecordedRequest);
 Reflect.set(globalThis, "HTMLElement", class {});
+Reflect.set(globalThis, "HTMLAnchorElement", class {});
 
 const { router } = await import("@inertiajs/vue3");
 const {
@@ -64,6 +65,7 @@ const {
   createDmsFrontendRuntime,
   keepDmsRouterOnSite,
   provideDmsFrontendRuntime,
+  setupFrontendModules,
   useDmsRouter,
 } = await import("../templates/vue/frontend-module.ts");
 
@@ -209,6 +211,93 @@ void describe("A DmsLink to another site", () => {
       requests.includes(`GET ${SITE.origin}/orders/2`),
       requests.join(),
     );
+  });
+});
+
+interface LinkProps {
+  to: string;
+  method?: string;
+  onClick?: ((event: Event) => void)[];
+  prefetch?: "hover" | "click" | false;
+  "preserve-scroll"?: "";
+}
+
+/** Presses and clicks `link` as a mouse does, without hovering it first. */
+async function press(link: Element): Promise<void> {
+  for (const name of ["onMousedown", "onMouseup", "onClick"]) {
+    const event = pointerEvent(link);
+    for (const listener of link.listeners.get(name) ?? []) listener(event);
+  }
+  await settle();
+}
+
+/** The paths the global middleware saw, each stopped when `isStopped`. */
+async function guardNavigations(isStopped: boolean): Promise<string[]> {
+  const seen: string[] = [];
+  const guard = ({ path }: { path: string }) => {
+    seen.push(path);
+    return isStopped ? false : undefined;
+  };
+  await setupFrontendModules([
+    {
+      module: {
+        setup: (sdk) =>
+          sdk.registerMiddleware("guard", guard, { global: true }),
+      },
+      options: { public: {} },
+    },
+  ]);
+  return seen;
+}
+
+void describe("A click on a DmsLink of this site", () => {
+  const link = (props: LinkProps) =>
+    mount({ render: () => h(DmsLink, props, () => "link") });
+
+  for (const prefetch of ["hover", false] as const)
+    void it(`runs the middlewares, which can stop it, with prefetch ${prefetch}`, async () => {
+      const seen = await guardNavigations(true);
+      await press(link({ to: "/blocked", prefetch }));
+      assert.deepEqual(seen, ["/blocked"]);
+      assert.deepEqual(requests, []);
+    });
+
+  void it("visits once the middlewares ran when it prefetches on the press", async () => {
+    const seen = await guardNavigations(true);
+    await press(link({ to: "/pressed", prefetch: "click" }));
+    assert.deepEqual(seen, ["/pressed"]);
+    assert.deepEqual(requests, [`GET ${SITE.origin}/pressed`]);
+  });
+
+  void it("runs every click handler first, and one of them can keep the page", async () => {
+    await guardNavigations(false);
+    const clicks: string[] = [];
+    const onClick = [
+      () => clicks.push("first"),
+      (event: Event) => {
+        clicks.push("second");
+        event.preventDefault();
+      },
+    ];
+    await press(link({ to: "/kept", onClick }));
+    assert.deepEqual(clicks, ["first", "second"]);
+    assert.deepEqual(requests, []);
+  });
+
+  void it("sends the method and options written as attributes", async () => {
+    await guardNavigations(false);
+    const button = link({
+      to: "/orders/2",
+      method: "post",
+      "preserve-scroll": "",
+    });
+    assert.equal(button.tag, "button");
+    assert.equal(button.href, undefined);
+    for (const listener of button.listeners.get("onMouseenter") ?? [])
+      listener(pointerEvent(button));
+    await settle();
+    await press(button);
+    assert.deepEqual(requests, [`POST ${SITE.origin}/orders/2`]);
   });
 });
 
