@@ -41,7 +41,7 @@ import {
   unfilledPrivateValues,
 } from "../private-values";
 import type { FrontendModuleOptions } from "../workspace";
-import { productionWorkspace } from "./build-action";
+import { productionWorkspace, repeatedOptions } from "./build-action";
 
 const PUBLIC_OPTIONS_VARIABLE = "DMS_PUBLIC_OPTIONS";
 
@@ -223,11 +223,7 @@ export async function runStart(options: StartOptions): Promise<void> {
     throw new CliError({
       title: "No production build to serve",
       reason: `${showWorkspace(workspaceDir)} has no built server or client.`,
-      fixes: [
-        options.workspace
-          ? `Build it first: ajs dms build --workspace ${options.workspace}`
-          : "Build it first: ajs dms build",
-      ],
+      fixes: [`Build it first: ajs dms build${repeatedOptions(options)}`],
     });
   }
 

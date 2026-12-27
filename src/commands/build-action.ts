@@ -7,7 +7,7 @@ import {
   isVerboseRun,
   type SummaryBlock,
 } from "@antelopejs/core/cli";
-import { UsageError } from "../config";
+import { DEFAULT_ENVIRONMENT, DEFAULT_PROJECT, UsageError } from "../config";
 import {
   forgetPreparedLayers,
   readPreparedWorkspace,
@@ -27,6 +27,7 @@ import {
 } from "../common";
 import {
   endInterruptedTask,
+  shellArgument,
   showWorkspace,
   writeBlankLine,
   writeHeader,
@@ -84,9 +85,19 @@ function buildPlan(options: BuildOptions): BuildPlan {
   return options.prepared ? { kind: "prepared" } : { kind: "full" };
 }
 
-/** The `--workspace` a printed command repeats. */
-function workspaceFlag(options: BuildOptions): string {
-  return options.workspace ? ` --workspace ${options.workspace}` : "";
+/** The options a printed command repeats to act on the project, environment and workspace of this run. */
+export function repeatedOptions(
+  options: Pick<BuildOptions, "project" | "env" | "workspace">,
+): string {
+  const { project, env, workspace } = options;
+  const repeated: [string, string | undefined][] = [
+    ["--project", project === DEFAULT_PROJECT ? undefined : project],
+    ["-e", env === DEFAULT_ENVIRONMENT ? undefined : env],
+    ["--workspace", workspace],
+  ];
+  return repeated
+    .map(([flag, value]) => (value ? ` ${flag} ${shellArgument(value)}` : ""))
+    .join("");
 }
 
 /**
@@ -117,7 +128,7 @@ function setupSummary(
   workspaceDir: string,
   startedAt: number,
 ): SummaryBlock {
-  const flag = workspaceFlag(options);
+  const repeated = repeatedOptions(options);
   return {
     headline: install
       ? "Set up the production workspace"
@@ -127,11 +138,11 @@ function setupSummary(
     nextSteps: [
       install
         ? {
-            command: `ajs dms build --prepared${flag}`,
+            command: `ajs dms build --prepared${repeated}`,
             description: "builds this workspace as it is",
           }
         : {
-            command: `ajs dms build --setup-only${flag}`,
+            command: `ajs dms build --setup-only${repeated}`,
             description: "installs its dependencies",
           },
     ],
@@ -150,7 +161,7 @@ function preparedProductionWorkspace(
     title: `${showWorkspace(workspaceDir)} is not prepared`,
     reason: found.reason,
     fixes: [
-      `Run ajs dms build --setup-only${workspaceFlag(options)} first, or build without --prepared`,
+      `Run ajs dms build --setup-only${repeatedOptions(options)} first, or build without --prepared`,
     ],
     exitCode: NOT_PREPARED_EXIT_CODE,
   });
@@ -384,9 +395,7 @@ async function buildProduction(
     durationMs: Date.now() - startedAt,
     nextSteps: [
       {
-        command: options.workspace
-          ? `ajs dms start -b <backend> --workspace ${options.workspace}`
-          : "ajs dms start -b <backend>",
+        command: `ajs dms start -b <backend>${repeatedOptions(options)}`,
         description:
           "from the project, with DMS_SESSION_SECRET, the server's secrets and the deployment's variables in its environment",
       },

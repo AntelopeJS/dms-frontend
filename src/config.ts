@@ -329,6 +329,10 @@ export function flagOrEnv(flag: boolean | undefined, name: string): boolean {
 const BOOTSTRAP_SECRET_DESCRIPTION =
   "Credential for the backend's layer endpoints; prefer the variable, a command line is visible to other processes";
 
+/** The project and the environment a command reads when it is given none. */
+export const DEFAULT_PROJECT = ".";
+export const DEFAULT_ENVIRONMENT = "production";
+
 /**
  * Options several commands share. Those whose meaning depends on the command
  * take the description that command gives them.
@@ -366,13 +370,13 @@ export const Options = {
   project: new Option(
     "--project <dir>",
     "The AntelopeJS project whose antelope.config.ts and installed modules make the frontend",
-  ).default("."),
+  ).default(DEFAULT_PROJECT),
 
   env: new Option(
     "-e, --env <environment>",
     "The AntelopeJS environment whose configuration applies, as ajs project start -e",
   )
-    .default("production")
+    .default(DEFAULT_ENVIRONMENT)
     .env("ANTELOPEJS_LAUNCH_ENV"),
 
   bootstrapSecret(discovery?: string): Option {

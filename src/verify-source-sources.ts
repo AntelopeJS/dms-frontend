@@ -4,7 +4,7 @@ import type { CliProblem } from "@antelopejs/core/cli";
 import { type ResolvedLayer, UsageError } from "./common";
 import { isText } from "./internal/guards";
 import { isPlainObject } from "./internal/plain-object";
-import { showPath } from "./output";
+import { shellArgument, showPath } from "./output";
 import { LAYER_PATH_FIX, VERIFY_SOURCE_COMMAND } from "./verify-source-result";
 
 interface PackageManifest {
@@ -139,13 +139,6 @@ function readLayer(root: string): ResolvedLayer {
 
 function isCoreLayer(layer: ResolvedLayer): boolean {
   return layer.packageName === DMS_CORE_LAYER_PACKAGE;
-}
-
-/** A path as an argument to paste in a shell. */
-function shellArgument(path: string): string {
-  const plain =
-    process.platform === "win32" ? /^[\w@%+=:,./\\~-]+$/ : /^[\w@%+=:,./~-]+$/;
-  return plain.test(path) ? path : JSON.stringify(path);
 }
 
 /**
