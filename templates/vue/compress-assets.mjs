@@ -1,4 +1,5 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -53,4 +54,17 @@ async function compressAsset(path) {
   ]);
 }
 
-for (const path of await assetFiles(ASSET_ROOT)) await compressAsset(path);
+const pending = (await assetFiles(ASSET_ROOT)).values();
+
+/**
+ * Compresses the files no other call has taken, one after another.
+ *
+ * @returns {Promise<void>}
+ */
+async function compressPending() {
+  for (const path of pending) await compressAsset(path);
+}
+
+await Promise.all(
+  Array.from({ length: availableParallelism() }, compressPending),
+);
