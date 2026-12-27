@@ -145,6 +145,27 @@ void it("starts another builder after one that was killed", async () => {
   });
 });
 
+void it("renders a template added beside the others, without a restart", async () => {
+  await inDevelopment(async ({ email, moduleRoot }) => {
+    writeFileSync(
+      join(moduleRoot, "dms.email.ts"),
+      'export const serverEmailTemplates = import.meta.glob("./emails/**/*.vue");\n',
+    );
+    assert.match(await email.renderEmailTemplate("Welcome", {}), /first/);
+    writeFileSync(
+      join(moduleRoot, "emails", "Added.vue"),
+      "<template><p>added</p></template>\n",
+    );
+    assert.match(
+      await renderUntil(
+        () => email.renderEmailTemplate("Added", {}),
+        (html) => html.includes("<p>added"),
+      ),
+      /<p>added/,
+    );
+  });
+});
+
 void it("lets a render in progress finish before a rebuild replaces the bundle", async () => {
   const { workspace, moduleRoot, email } = await emailWorkspace({
     "Welcome.vue": `<script setup lang="ts">
