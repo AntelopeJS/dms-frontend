@@ -325,7 +325,11 @@ export async function visit(
     await visitInBrowser(url, options);
     return;
   }
-  await new Promise<void>((resolve) =>
+  await new Promise<void>((resolve) => {
+    let starts = false;
+    const stopListening = inertiaRouter.on("before", (event) => {
+      starts = !event.defaultPrevented;
+    });
     inertiaRouter.visit(url, {
       ...options,
       preserveState: options.preserveState ?? samePath,
@@ -334,8 +338,10 @@ export async function visit(
         options.onFinish?.(completedVisit);
         resolve();
       },
-    }),
-  );
+    });
+    stopListening();
+    if (!starts) resolve();
+  });
 }
 
 /**
