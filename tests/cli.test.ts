@@ -97,6 +97,13 @@ void describe("DMS CLI plugin", () => {
     assert.throws(() => parseBackendUrl("not a url"), UsageError);
   });
 
+  void it("drops the spaces around a backend URL", () => {
+    assert.equal(
+      parseBackendUrl(" http://127.0.0.1:5010 "),
+      "http://127.0.0.1:5010",
+    );
+  });
+
   void it("shows a backend URL without its credentials and query", () => {
     for (const [given, shown] of [
       ["http://127.0.0.1:5010/", "http://127.0.0.1:5010"],

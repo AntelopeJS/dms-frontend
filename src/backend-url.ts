@@ -36,7 +36,8 @@ export function writtenUrl(value: string): string {
  * that it parses is not enough.
  */
 export function parseBackendUrl(value: string): string {
-  if (httpUrl(value.trim())) return value;
+  const trimmed = value.trim();
+  if (httpUrl(trimmed)) return trimmed;
   const shown = displayUrl(value);
   throw new UsageError({
     title: `Invalid backend URL '${shown}'`,
