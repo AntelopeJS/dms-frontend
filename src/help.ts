@@ -43,6 +43,10 @@ export const ENVIRONMENT_VARIABLES: ReadonlyArray<readonly [string, string]> = [
     "Build of Vue and its libraries the server loads (default: development in dev, production in start)",
   ],
   [
+    "DMS_RENDER_WORKERS",
+    "Worker threads that render the pages in start (default: 0, the server's own thread renders them)",
+  ],
+  [
     "DMS_CLIENT_IP_HEADER",
     "Header the hosting platform overwrites with the client's address, e.g. X-Client-IP (default: none)",
   ],

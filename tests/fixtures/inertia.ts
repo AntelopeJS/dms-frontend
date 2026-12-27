@@ -63,11 +63,11 @@ export const SSR_RENDERER_FIXTURE = `export async function renderDmsPage(page) {
   const serialized = JSON.stringify(page).replaceAll("/", "\\\\/");
   return { body: \`<script data-page="app" type="application/json">\${serialized}</script><div data-server-rendered="true" id="app"></div>\`, head: { headTags: "", htmlAttrs: "", bodyAttrs: "" }, overlays: "" };
 }
-export function isDmsFrontendPage(path) {
-  return path === "/auth/custom";
-}
-export function accessRedirect(code) {
-  return code === "${ACCESS_BLOCKED_CODE}" ? "/workspace-suspended" : undefined;
+export function frontendRoutes() {
+  return {
+    pages: new Set(["auth/custom"]),
+    accessRedirects: new Map([["${ACCESS_BLOCKED_CODE}", "/workspace-suspended"]]),
+  };
 }\n`;
 
 export async function writeSsrRendererFixture(): Promise<void> {

@@ -66,9 +66,16 @@ import { isEntryPoint } from "./server/entry-point.mjs";
 import { listenHost } from "./server/listen-host.mjs";
 import * as icons from "./server/icons.mjs";
 import { ssrRenderer } from "./server/ssr-module.mjs";
+import {
+  frontendRoutes,
+  renderedPage,
+  renderWorkerCount,
+  startRenderWorkers,
+} from "./server/render-workers.mjs";
+import { trimSlashes } from "./trim-slashes.mjs";
 import * as requestFailure from "./server/request-failure.mjs";
 import { backendRetryScript } from "./server/backend-retry.mjs";
-import { clientRenderedShell, serverRendered } from "./server/page-render.mjs";
+import { clientRenderedShell } from "./server/page-render.mjs";
 import { proxy } from "./server/proxy-request.mjs";
 import {
   hasOriginFormTarget,
@@ -148,6 +155,10 @@ async function currentAuth() {
   return (await loadServerModules(await developmentServer())).serverAuth;
 }
 
+async function loadRoutes() {
+  return frontendRoutes(await developmentServer());
+}
+
 /**
  * @param {ServerRequest} request
  * @param {AbortSignal} gone
@@ -157,9 +168,7 @@ function pageBackend(request, gone) {
   return {
     fetchJson: (path) => backendJson(path, request, gone),
     isFrontendPage: async (pathname) =>
-      (await ssrRenderer(await developmentServer())).isDmsFrontendPage(
-        pathname,
-      ),
+      (await loadRoutes()).pages.has(trimSlashes(pathname)),
   };
 }
 
@@ -210,7 +219,7 @@ export async function renderHtml(
   const rendered =
     options.ssr === false
       ? clientRenderedShell(page)
-      : await serverRendered(
+      : await renderedPage(
           page,
           serverFetch,
           requestCookies,
@@ -304,9 +313,7 @@ async function writeBackendError(error, request, response) {
     redirectFrontendVisit(request, response, auth.signInLocation(request.url));
     return;
   }
-  const loadRenderer = async () => ssrRenderer(await developmentServer());
-  if (await redirectAccessRefusal(error, request, response, loadRenderer))
-    return;
+  if (await redirectAccessRefusal(error, request, response, loadRoutes)) return;
   if (response.destroyed) return;
   console.error("DMS backend request failed", error);
   if (isFrontendVisit(request)) {
@@ -518,6 +525,7 @@ if (isEntryPoint(import.meta.url)) {
   server.once("error", onListenError);
   server.listen(port, host, () => {
     server.off("error", onListenError);
+    startRenderWorkers(renderWorkerCount());
     void announceReady();
   });
 }
@@ -536,8 +544,9 @@ async function reportServerModules() {
  * Report the server ready. In development Vite and what every page loads
  * would otherwise start with the first request, so they are loaded here:
  * "ready" then means the first page is served without that wait. In
- * production the renderer loads right after, so that ready is not delayed. One
- * that fails to load is reported by the first page.
+ * production the renderer loads meanwhile in the render workers, or right after
+ * without any, so that ready is not delayed. One that fails to load is reported
+ * by the first page.
  */
 async function announceReady() {
   try {
@@ -553,5 +562,6 @@ async function announceReady() {
   const { address, port } = listening;
   await reportReady(address, port);
   await reportServerModules();
-  await ssrRenderer(await developmentServer()).catch(() => {});
+  if (renderWorkerCount() === 0)
+    await ssrRenderer(await developmentServer()).catch(() => {});
 }

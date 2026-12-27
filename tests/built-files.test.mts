@@ -83,11 +83,8 @@ function writeProductionWorkspace(workspace: string): void {
   const name = page.props.page.componentName;
   return { body: '<div id="app">' + (name ?? "error") + "</div>", head: { headTags: "", htmlAttrs: "", bodyAttrs: "" }, overlays: "", modules: name === ${JSON.stringify(PAGE_COMPONENT)} ? [${JSON.stringify(PAGE_MODULE)}] : [] };
 }
-export function isDmsFrontendPage() {
-  return false;
-}
-export function accessRedirect() {
-  return undefined;
+export function frontendRoutes() {
+  return { pages: new Set(), accessRedirects: new Map() };
 }
 export function registerDmsIconCollections() {}\n`,
   );

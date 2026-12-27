@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { describe, it } from "node:test";
+import { serverReads } from "../templates/vue/server/in-place-render.mjs";
 import { requestOf, responseOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 import { server } from "./fixtures/inertia";
@@ -103,9 +104,7 @@ function registerRoutingTests(): void {
       path: "/articles",
       patterns,
     });
-    const reads = Object.assign(async () => undefined, {
-      reuseCompletedReads: () => undefined,
-    });
+    const reads = serverReads(() => ({}));
     const { html } = await runtime.renderHtml(
       page,
       "/articles",

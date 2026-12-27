@@ -26,10 +26,8 @@ import {
   type DmsPayload,
   type DmsServerFetch,
   createDmsFrontendRuntime,
-  hasDmsPage,
   pageErrorData,
   preloadDmsPage,
-  resolveDmsAccessRedirect,
   serializeDmsPayload,
   setDmsServerRuntimeResolver,
   setupFrontendModules,
@@ -37,6 +35,7 @@ import {
   trackDmsServerScopes,
   withPublicOptions,
 } from "./frontend-module";
+import { registry } from "./frontend-runtime/state";
 import { type DmsMessageSubset, SSR_MESSAGES_ID } from "./message-subset";
 import { parsePublicOptions } from "./public-options";
 import { frontendModules } from "./frontend-modules.generated";
@@ -82,6 +81,14 @@ export interface DmsSsrHead {
   bodyAttrs: string;
   headTags: string;
   htmlAttrs: string;
+}
+
+/** What the frontend modules registered that the server answers from, without a render. */
+export interface DmsFrontendRoutes {
+  /** The path of each page the frontend has, without the slashes around it. */
+  pages: Set<string>;
+  /** The path registered for each typed code of a backend refusal. */
+  accessRedirects: Map<string, string>;
 }
 
 interface ExpectedFailure extends Error {
@@ -175,12 +182,11 @@ await setupFrontendModules(
   appConfigs,
 );
 
-export function isDmsFrontendPage(path: string): boolean {
-  return hasDmsPage(path);
-}
-
-export function accessRedirect(code: string): string | undefined {
-  return resolveDmsAccessRedirect(code);
+export function frontendRoutes(): DmsFrontendRoutes {
+  return {
+    pages: new Set(registry.pages.keys()),
+    accessRedirects: registry.accessRedirects,
+  };
 }
 
 /**

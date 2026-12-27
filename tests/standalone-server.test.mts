@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
-import { resolve } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { SERVER_OPTIONS } from "../templates/vue/server/proxy-transfers.mjs";
-import { addressOf } from "./helpers/net";
+import { backendUrlOf, startServer } from "./helpers/standalone-server";
 
-const SERVER = resolve("templates/vue/server.mjs");
-const READY = /Server ready on http:\/\/127\.0\.0\.1:(\d+)/;
 const REQUEST_TIMEOUT = /requestTimeout=(\d+)/;
 /** Prints the request timeout each HTTP server listens with. */
 const REPORT_REQUEST_TIMEOUT = `data:text/javascript,${encodeURIComponent(`
@@ -19,49 +14,11 @@ Server.prototype.listen = function (...args) {
 };
 `)}`;
 
-async function failingBackend(context: TestContext): Promise<string> {
-  const backend = createServer((_request, response) => {
+function failingBackend(context: TestContext): Promise<string> {
+  return backendUrlOf(context, (_request, response) => {
     response.writeHead(503, { "content-type": "application/json" });
     response.end("{}");
   });
-  await new Promise<void>((settle) => backend.listen(0, "127.0.0.1", settle));
-  context.after(() => backend.close());
-  return `http://127.0.0.1:${addressOf(backend).port}`;
-}
-
-async function startServer(context: TestContext, backendUrl: string) {
-  const server = spawn(
-    process.execPath,
-    ["--import", REPORT_REQUEST_TIMEOUT, SERVER],
-    {
-      env: {
-        ...process.env,
-        PORT: "0",
-        HOST: "127.0.0.1",
-        DMS_DEV: "",
-        DMS_API_BASE_URL: backendUrl,
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  const exited = new Promise((settle) => server.once("exit", settle));
-  context.after(async () => {
-    server.kill();
-    await exited;
-  });
-  const output = { stdout: "", stderr: "" };
-  server.stderr.on("data", (chunk: Buffer) => (output.stderr += chunk));
-  const port = await new Promise<number>((settle, fail) => {
-    server.stdout.on("data", (chunk: Buffer) => {
-      output.stdout += chunk;
-      const match = output.stdout.match(READY);
-      if (match) settle(Number(match[1]));
-    });
-    server.on("exit", (code) =>
-      fail(new Error(`server exited (${code}) before ready: ${output.stderr}`)),
-    );
-  });
-  return { port, output, exited };
 }
 
 void describe("the standalone frontend server", () => {
@@ -93,6 +50,7 @@ void describe("the standalone frontend server", () => {
       const { output } = await startServer(
         context,
         await failingBackend(context),
+        { preload: REPORT_REQUEST_TIMEOUT },
       );
       assert.equal(
         Number(output.stderr.match(REQUEST_TIMEOUT)?.[1]),
