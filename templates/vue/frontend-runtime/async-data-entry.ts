@@ -35,6 +35,8 @@ interface AsyncDataBinding<T> {
 }
 
 interface AsyncDataRun {
+  replaced: boolean;
+  trailing?: Promise<void>;
   promise: Promise<void>;
   controller: AbortController;
 }
@@ -74,7 +76,10 @@ export interface AsyncDataEntry<T> {
   running(): boolean;
   /**
    * `refreshDmsPageData`'s run, for data a caller shows and opted into: data
-   * a caller waits to `execute()` stays unread.
+   * a caller waits to `execute()` stays unread. It replaces the run in flight,
+   * unless that run itself replaced one that had not answered: it then reads
+   * once more after that run answers, a read every page refresh meanwhile
+   * shares, and none when another run, `clear()` or an unmount stops it first.
    */
   pageRefresh(): Promise<void> | undefined;
   /**
@@ -217,6 +222,26 @@ function createAsyncDataAdoption<T>(
   };
 }
 
+/** An entry's `pageRefresh`, given its run in flight and its `refresh()`. */
+function refreshPageData<T>(
+  bindings: AsyncDataBinding<T>[],
+  status: Ref<DmsAsyncDataStatus>,
+  inFlight: () => AsyncDataRun | undefined,
+  refresh: () => Promise<void>,
+): Promise<void> | undefined {
+  const run = inFlight();
+  const wanted = bindings.some(
+    (binding) => binding.options.refreshOnPageRefresh !== false,
+  );
+  if (!wanted || (status.value === "idle" && !run)) return undefined;
+  if (!run?.replaced || bindings.at(-1)?.options.dedupe === "defer")
+    return refresh();
+  run.trailing ??= run.promise.then(() => {
+    if (!run.controller.signal.aborted && !inFlight()) return refresh();
+  });
+  return run.trailing;
+}
+
 function createAsyncDataEntry<T>(
   runtime: DmsFrontendRuntime,
   key: string | undefined,
@@ -238,9 +263,14 @@ function createAsyncDataEntry<T>(
   let answeredAt = 0;
   const start = (binding: AsyncDataBinding<T>): Promise<void> => {
     adoption.release();
+    const replaced = run !== undefined;
     run?.controller.abort();
     const controller = new AbortController();
-    const current: AsyncDataRun = { controller, promise: Promise.resolve() };
+    const current: AsyncDataRun = {
+      controller,
+      replaced,
+      promise: Promise.resolve(),
+    };
     run = current;
     runtime.asyncDataRuns.add(controller);
     status.value = "pending";
@@ -323,13 +353,7 @@ function createAsyncDataEntry<T>(
     justReadForAnother: () =>
       bindings.length > 1 && Date.now() - answeredAt < JOIN_WITHOUT_READ_MS,
     running: () => run !== undefined,
-    pageRefresh() {
-      const wanted = bindings.some(
-        (binding) => binding.options.refreshOnPageRefresh !== false,
-      );
-      if (!wanted || (status.value === "idle" && !run)) return undefined;
-      return refresh();
-    },
+    pageRefresh: () => refreshPageData(bindings, status, () => run, refresh),
     adoptLater: adoption.hold,
     adoptNow: adoption.adopt,
     adoption: adoption.waiting,
