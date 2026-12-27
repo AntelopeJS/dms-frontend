@@ -56,6 +56,7 @@ import {
   useDmsAppConfig,
   useDmsState,
   useDmsError,
+  useDmsRoute,
   useDmsUserSession,
 } from "./frontend-module";
 import {
@@ -351,6 +352,10 @@ function followSessionLocale(
   );
 }
 
+/**
+ * Every page's outer layout. It reads the route so that the route follows the
+ * page on screen even when no other mounted component reads it.
+ */
 const DmsPersistentLayout = defineComponent({
   name: "DmsPersistentLayout",
   inheritAttrs: false,
@@ -358,6 +363,7 @@ const DmsPersistentLayout = defineComponent({
     const props = computed(() => pagePropsOf(attrs));
     const i18n = useI18n();
     const { user } = useDmsUserSession();
+    useDmsRoute();
     useHead({
       htmlAttrs: { lang: computed(() => i18n.locale.value) },
     });

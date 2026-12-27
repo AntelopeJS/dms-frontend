@@ -73,7 +73,7 @@ type AppRuntime = Pick<
 >;
 type FrontendModule = Pick<
   typeof import("../templates/vue/frontend-module.ts"),
-  "createDmsFrontendRuntime" | "setDmsServerRuntimeResolver"
+  "createDmsFrontendRuntime" | "setDmsServerRuntimeResolver" | "useDmsRouter"
 >;
 type CreateHead = typeof import("@unhead/vue/server").createHead;
 
@@ -108,7 +108,9 @@ function isFrontendModule(value: unknown): value is FrontendModule {
     "createDmsFrontendRuntime" in value &&
     isCallable(value.createDmsFrontendRuntime) &&
     "setDmsServerRuntimeResolver" in value &&
-    isCallable(value.setDmsServerRuntimeResolver)
+    isCallable(value.setDmsServerRuntimeResolver) &&
+    "useDmsRouter" in value &&
+    isCallable(value.useDmsRouter)
   );
 }
 
@@ -255,6 +257,20 @@ void it("takes the interface language from the session, not from a restored page
     await settle();
     assert.equal(localeOf(app), "en");
 
+    app.unmount();
+  });
+});
+
+void it("follows the route under a layout whose components never read it", async () => {
+  await withRuntime(async (fixture) => {
+    const app = await configuredApp(fixture, ref(anonymousPage()));
+    const { currentRoute } = app.runWithContext(fixture.frontend.useDmsRouter);
+
+    const { showPage } = await import("./helpers/show-page.mts");
+    await showPage("/orders?tab=open");
+    await nextTick();
+
+    assert.equal(currentRoute.value.fullPath, "/orders?tab=open");
     app.unmount();
   });
 });
