@@ -339,8 +339,9 @@ export function affectsLocaleMessages(relativePath: string): boolean {
 
 /**
  * Merge every module's `i18n/locales/*.json` into one catalog per locale, in
- * manifest-priority order, the layer whose name sorts last first, and write what the app, the server renderer and
- * the email bundle import: `locales.generated/<locale>.{json,ts}`,
+ * manifest-priority order, a module's layers from the last name to the first,
+ * and write what the app, the server renderer and the email bundle import:
+ * `locales.generated/<locale>.{json,ts}`,
  * `locales.generated.ts` and `email-locales.generated.json`.
  *
  * The application's catalog of a locale (`<locale>.ts`) is complete: the

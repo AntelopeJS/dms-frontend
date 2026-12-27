@@ -211,8 +211,9 @@ interface LayerCopy {
 
 /**
  * Copies the entries of `from`, a directory of the layer, into `to`,
- * following symlinks and leaving out the ones that lead nowhere. Paths are compared by their real paths, so neither a
- * symlink nor a layer reached through one leads the copy into the workspace.
+ * following symlinks and leaving out the ones that lead nowhere. Paths are
+ * compared by their real paths, so neither a symlink nor a layer reached
+ * through one leads the copy into the workspace.
  * `ancestors` holds the real paths of the directories being copied: an entry
  * that resolves to one of them is a cycle and is left out.
  */

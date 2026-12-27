@@ -25,6 +25,12 @@ function closeServer(server: Server): Promise<void> {
   });
 }
 
+function refuseToListen(this: Server): Server {
+  const refusal = Object.assign(new Error("listen EACCES"), { code: "EACCES" });
+  queueMicrotask(() => this.emit("error", refusal));
+  return this;
+}
+
 void describe("reserveFreePort", () => {
   void it("reports the port the system picked when asked for port 0", async () => {
     const reserved = await reserveFreePort(0, 0);
@@ -154,16 +160,18 @@ void describe("reservePort", () => {
   });
 
   void it("tells a port that needs privileges from a busy one", async (context) => {
-    context.mock.method(Server.prototype, "listen", function (this: Server) {
-      const refusal = Object.assign(new Error("listen EACCES"), {
-        code: "EACCES",
-      });
-      queueMicrotask(() => this.emit("error", refusal));
-      return this;
-    });
+    context.mock.method(Server.prototype, "listen", refuseToListen);
     const refused = /cannot listen on 0\.0\.0\.0:80/;
     await assert.rejects(reservePort(80), refused);
     await assert.rejects(reserveFreePort(80), refused);
+  });
+
+  void it("moves on from a port the system keeps for itself, as Windows does", async (context) => {
+    const listen = context.mock.method(Server.prototype, "listen");
+    listen.mock.mockImplementationOnce(refuseToListen);
+    const reserved = await reserveFreePort(3100);
+    await reserved.release();
+    assert.equal(reserved.isFallback, true);
   });
 
   void it("does not move to another port when the requested one is busy", async () => {

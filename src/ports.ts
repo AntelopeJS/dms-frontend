@@ -51,8 +51,11 @@ export function describeListenError(error: ListenError): CliProblem {
   if (code === "EACCES") {
     return {
       title: `The server cannot listen on ${host}:${port}`,
-      reason: "Permission denied: ports below 1024 need elevated privileges.",
-      fixes: ["Pass a port above 1023: -p <port>"],
+      reason:
+        port < 1024
+          ? "Permission denied: ports below 1024 need elevated privileges."
+          : "Permission denied: the system keeps this port for itself.",
+      fixes: ["Pass another port, above 1023: -p <port>"],
     };
   }
   return {
@@ -92,7 +95,7 @@ function tryListen(port: number): Promise<Server | undefined> {
  * silently — ajs dms must know the real port, since it is sent to the
  * backend as the manifest's `clientUrl`.
  *
- * @returns The reservation, with `isFallback` true when `preferred` was busy.
+ * @returns The reservation, with `isFallback` true when `preferred` was busy or refused.
  * Port 0 never falls back: the system picks a free port for it.
  */
 export async function reserveFreePort(
@@ -100,10 +103,16 @@ export async function reserveFreePort(
   range: number = PORT_FALLBACK_RANGE,
 ): Promise<ReservedPort & { isFallback: boolean }> {
   const end = Math.min(preferred + range, MAX_TCP_PORT);
+  let refusal: unknown;
   for (let port = preferred; port <= end; port++) {
-    const reserved = await reservePort(port);
-    if (reserved) return { ...reserved, isFallback: port !== preferred };
+    try {
+      const reserved = await reservePort(port);
+      if (reserved) return { ...reserved, isFallback: port !== preferred };
+    } catch (error) {
+      refusal ??= error;
+    }
   }
+  if (refusal) throw refusal;
   throw new CliError({
     title: `No free port found between ${preferred} and ${end}`,
     fixes: ["Free one of these ports, or pass another one: -p <port>"],
