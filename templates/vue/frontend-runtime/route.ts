@@ -24,7 +24,8 @@ function extractRouteParams(
   if (patternSegments.length !== pathSegments.length) return {};
   const params: Record<string, string> = {};
   const matches = patternSegments.every((segment, index) => {
-    if (!segment.startsWith(":")) return segment === pathSegments[index];
+    if (!segment.startsWith(":"))
+      return [segment, encodeURI(segment)].includes(pathSegments[index]);
     params[segment.slice(1)] = decodeURIComponent(pathSegments[index] ?? "");
     return true;
   });

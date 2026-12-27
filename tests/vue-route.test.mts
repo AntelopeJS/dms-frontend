@@ -99,6 +99,18 @@ void describe("Route of the page", () => {
     });
   });
 
+  void it("matches a pattern written with accents", () => {
+    const app = createSSRApp({ render: () => null });
+    provideDmsFrontendRuntime(
+      app,
+      createDmsFrontendRuntime(undefined, {}, true),
+    );
+    app.runWithContext(() => {
+      hydrateDmsPageProps(pageProps("/données/7"), "/données/7");
+      assert.deepEqual(useDmsRoute("/données/:id").params, { id: "7" });
+    });
+  });
+
   void it("gives a plugin its own request's URL during a server render", async () => {
     const Page: DefineComponent = defineComponent({
       setup: () => () => h("p", "page"),
