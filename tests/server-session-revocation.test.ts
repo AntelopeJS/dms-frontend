@@ -21,6 +21,7 @@ export default defineDmsServer((server) => {
       if (session.refreshToken === "revoked") return event.session.clear();
       if (session.refreshToken === "unreachable")
         return event.session.useForRequest(undefined);
+      if (session.refreshToken === "broken") throw new Error("not renewed");
       const renewed = { ...session, accessToken: "renewed" };
       event.session.write(renewed);
       return renewed;
@@ -30,6 +31,11 @@ export default defineDmsServer((server) => {
   const read = (event) => ({ read: event.session.read()?.refreshToken ?? null });
   server.registerRoute("GET", "/api/_fixture/session", read);
   server.registerRoute("POST", "/api/_fixture/note", read);
+  server.registerRoute("POST", "/api/_fixture/echo", async (event) => ({
+    token: event.session.read()?.accessToken ?? null,
+    body: await event.readJson(),
+    origin: event.url.origin,
+  }));
   server.registerRoute("DELETE", "/api/_fixture/session", async (event) => {
     const session = event.session.read();
     if (session?.refreshToken) {
@@ -138,6 +144,33 @@ function registerLateRenewalTest(send: Send): void {
     );
     assert.equal(jsonAt(await responseJson(reconfirmed), "read"), null);
     assert.ok(clears(reconfirmed, sessionName()));
+  });
+}
+
+/** A renewal happens on whatever request comes first, a form's included. */
+function registerWriteTests(send: Send, origin: () => string): void {
+  void it("renews an old session on a write without touching its body", async (t) => {
+    const text = '{"note":"kept"}';
+    const chunked = new Blob([text]).stream();
+    for (const body of [text, chunked]) {
+      const cookie = aged(
+        t,
+        { accessToken: "stale", refreshToken: "live", persistent: false },
+        STALE,
+      );
+      const write = {
+        method: "POST",
+        headers: { origin: origin() },
+        body,
+        duplex: "half",
+      };
+      const echo = await send("/api/_fixture/echo", cookie, write);
+      assert.deepEqual(await responseJson(echo), {
+        token: "renewed",
+        body: { note: "kept" },
+        origin: origin(),
+      });
+    }
   });
 }
 
@@ -321,4 +354,6 @@ void describe("Revoking a session on the production server", () => {
   });
 
   registerLateRenewalTest(send);
+
+  registerWriteTests(send, () => server?.url ?? "");
 });
