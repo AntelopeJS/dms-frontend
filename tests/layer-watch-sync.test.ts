@@ -90,4 +90,22 @@ void describe("the dev watcher's copy of a module", () => {
       assert.equal(notices().match(/is not fully watched/g)?.length, 1);
     },
   );
+
+  void it("applies an edit while another file is written without a pause", async (context) => {
+    const module = watchedModule(context);
+    module.setUp();
+    module.watch();
+    let lines = 0;
+    const log = setInterval(
+      () => writeFile(join(module.source, `${++lines % 5}.log`), `${lines}`),
+      20,
+    );
+    context.after(() => clearInterval(log));
+    let edits = 0;
+    await eventually(
+      () => writeFile(join(module.source, "app", "page.vue"), `${++edits}`),
+      () => module.copied("app/page.vue") !== "first",
+    );
+    assert.ok(Number(module.copied("app/page.vue")) > 0);
+  });
 });

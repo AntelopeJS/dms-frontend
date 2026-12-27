@@ -50,6 +50,9 @@ const WATCH_DEBOUNCE_MS = 80;
  */
 const STALL_TOLERANCE_MS = 20;
 
+/** The longest a pass waits for quiet: a file written without a pause must not hold back every edit. */
+const MAX_QUIET_WAIT_MS = 1_000;
+
 /**
  * Least time between a pass that regenerated a derived output and the next
  * pass. It must stay above the 50 ms during which Vite's file watcher
@@ -426,7 +429,8 @@ function runPass(
 }
 
 /**
- * Runs `pass` once the watchers have been quiet for `WATCH_DEBOUNCE_MS`, and
+ * Runs `pass` once the watchers have been quiet for `WATCH_DEBOUNCE_MS`, or
+ * `MAX_QUIET_WAIT_MS` after the first event they did not leave quiet, and
  * never within `DERIVED_REFRESH_GAP_MS` of a pass that regenerated a derived
  * output. One pass for every layer, rather than one per layer, is what makes
  * the changes of several layers saved together one regeneration.
@@ -440,9 +444,11 @@ function runPass(
 function createPassScheduler(pass: () => boolean) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastRegeneration = Number.NEGATIVE_INFINITY;
+  let firstEvent: number | undefined;
 
   const flush = (): void => {
     timer = null;
+    firstEvent = undefined;
     if (pass()) lastRegeneration = Date.now();
   };
 
@@ -457,8 +463,11 @@ function createPassScheduler(pass: () => boolean) {
   return {
     arm: (): void => {
       if (timer) clearTimeout(timer);
-      const gap = lastRegeneration + DERIVED_REFRESH_GAP_MS - Date.now();
-      wait(Math.max(WATCH_DEBOUNCE_MS, gap), false);
+      const now = Date.now();
+      firstEvent ??= now;
+      const gap = lastRegeneration + DERIVED_REFRESH_GAP_MS - now;
+      const left = firstEvent + MAX_QUIET_WAIT_MS - now;
+      wait(Math.max(0, gap, Math.min(WATCH_DEBOUNCE_MS, left)), false);
     },
     flushNow: (): void => {
       if (!timer) return;
