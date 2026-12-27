@@ -11,7 +11,7 @@
 | `tests`     | The `node:test` suite                                                                          |
 | `e2e`       | The journeys, run as a Playwright suite by `pnpm e2e` and as `node:test` suites                |
 
-oxlint skips `templates/**/*.{ts,tsx,vue}` and knip skips `templates/**`: they resolve against the consumer's dependencies. Their `.mjs` files stay linted.
+knip skips `templates/**`, which resolves against the consumer's dependencies. oxlint lints it.
 
 ## Versioning
 
