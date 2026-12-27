@@ -3,7 +3,14 @@ import { createInertiaApp } from "@inertiajs/vue3";
 import { createHead, renderSSRHead } from "@unhead/vue/server";
 import { renderToString } from "@vue/server-renderer";
 import { stringify } from "devalue";
-import { type App, createSSRApp, h, readonly, type VNode } from "vue";
+import {
+  type App,
+  createSSRApp,
+  h,
+  onScopeDispose,
+  readonly,
+  type VNode,
+} from "vue";
 import { appConfigs } from "./app-configs.generated";
 import {
   DMS_PAYLOAD_ID,
@@ -219,10 +226,28 @@ function errorForPage(failure: Error): DmsErrorData {
   return { statusCode: 500 };
 }
 
+/** Settles as `work` does, or rejects once `gone` aborts. */
+function unlessGone<T>(work: Promise<T>, gone?: AbortSignal): Promise<T> {
+  if (!gone) return work;
+  return new Promise((resolve, reject) => {
+    const leave = () => reject(gone.reason);
+    if (gone.aborted) leave();
+    gone.addEventListener("abort", leave);
+    void work
+      .then(resolve, reject)
+      .finally(() => gone.removeEventListener("abort", leave));
+  });
+}
+
+/**
+ * Renders the page. Once `gone` aborts, it rejects and releases the render,
+ * which may never settle: the reads it waits for do not either (`serverReads`).
+ */
 export async function renderDmsPage(
   page: DmsSsrPage,
   serverFetch?: DmsServerFetch,
   requestCookies?: string,
+  gone?: AbortSignal,
 ): Promise<DmsSsrResult> {
   const runtime = createDmsFrontendRuntime(
     serverFetch,
@@ -237,23 +262,27 @@ export async function renderDmsPage(
   holdInertiaPage(runtime, page);
   const store: RuntimeStore = { runtime };
   try {
-    return await runtimeStorage.run(store, () =>
-      renderDmsPageWithRuntime(page, runtime, serverFetch),
+    const render = runtimeStorage.run(store, () =>
+      renderDmsPageWithRuntime(page, runtime, serverFetch, gone),
     );
+    return await unlessGone(render, gone);
   } finally {
     store.runtime = undefined;
+    runtime.scope.stop();
   }
 }
 
 /**
  * Renders the page with the runtime of its request. The runtime's scope stops
  * only once the head and the async data are serialized: both still read state
- * the rendered components own.
+ * the rendered components own. A render whose client left may go on after that
+ * scope stopped, so the scopes it creates since are stopped as it ends.
  */
 async function renderDmsPageWithRuntime(
   page: DmsSsrPage,
   runtime: DmsFrontendRuntime,
   serverFetch?: DmsServerFetch,
+  gone?: AbortSignal,
 ): Promise<DmsSsrResult> {
   await preloadDmsPage(page.props);
   let stopScopes = () => {};
@@ -279,6 +308,7 @@ async function renderDmsPageWithRuntime(
         icons = trackDmsIcons(app);
         iconSymbols = collectDmsIconSymbols(app);
         stopScopes = trackDmsServerScopes(app);
+        runtime.scope.run(() => onScopeDispose(stopScopes));
         const configured = await configureDmsApp({
           app,
           head,
@@ -311,6 +341,7 @@ async function renderDmsPageWithRuntime(
         { ...page, props: { ...page.props, error } },
         serverFetch,
         runtime.requestCookies,
+        gone,
       );
     }
     const renderedHead = await renderSSRHead(head);

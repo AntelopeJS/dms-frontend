@@ -39,20 +39,23 @@ export function backendHeaders(
 
 /**
  * @param {import("node:http").IncomingMessage} request
+ * @param {AbortSignal} [gone]
  * @returns {import("./in-place-render.mjs").ServerReads}
  */
-export function serverComponentFetch(request) {
-  return serverReads(() => backendHeaders(request));
+export function serverComponentFetch(request, gone) {
+  return serverReads(() => backendHeaders(request), gone);
 }
 
 /**
  * @param {string} path
  * @param {import("node:http").IncomingMessage} request
+ * @param {AbortSignal} signal Cancels the read
  * @returns {Promise<unknown>}
  */
-export async function backendJson(path, request) {
+export async function backendJson(path, request, signal) {
   const response = await fetch(new URL(path, process.env.DMS_API_BASE_URL), {
     headers: backendHeaders(request),
+    signal,
   });
   if (!response.ok) {
     throw await backendResponseError(response);

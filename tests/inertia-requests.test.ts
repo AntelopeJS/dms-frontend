@@ -37,48 +37,62 @@ function registerClientLifecycleTests(): void {
     assert.equal(writeCount, 0);
   });
 
-  void it("releases the backend stream of a client that leaves before it answers", async () => {
-    let backendClosed: () => void = () => {};
-    const released = new Promise<void>((settle) => {
-      backendClosed = settle;
+  for (const [read, path, headers] of [
+    ["stream", "/api/feed", { accept: "text/event-stream" }],
+    ["read of a document", "/articles", { accept: "text/html" }],
+    ["read of an Inertia visit", "/articles", { "x-inertia": "true" }],
+  ] as const)
+    void it(`releases the backend ${read} of a client that leaves before it answers`, async (context) => {
+      const errors = context.mock.method(console, "error", () => undefined);
+      let backendClosed: () => void = () => {};
+      const released = new Promise<void>((settle) => {
+        backendClosed = settle;
+      });
+      const client = new AbortController();
+      const backend = createServer((request) => {
+        request.socket.once("close", backendClosed);
+        client.abort();
+      });
+      await new Promise<void>((resolve) =>
+        backend.listen(0, "127.0.0.1", resolve),
+      );
+      const address = addressOf(backend);
+      process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
+      const runtime = await server;
+      const handled: Promise<void>[] = [];
+      const frontend = createServer((request, response) => {
+        handled.push(runtime.handleRequestSafely(request, response));
+      });
+      await new Promise<void>((resolve) =>
+        frontend.listen(0, "127.0.0.1", resolve),
+      );
+      const frontendAddress = addressOf(frontend);
+      try {
+        await assert.rejects(
+          fetch(`http://127.0.0.1:${frontendAddress.port}${path}`, {
+            headers,
+            signal: AbortSignal.any([
+              client.signal,
+              AbortSignal.timeout(2_000),
+            ]),
+          }),
+        );
+        const timeout = new Promise<string>((settle) =>
+          setTimeout(() => settle("still open"), 2_000).unref(),
+        );
+        assert.equal(
+          await Promise.race([released.then(() => "released"), timeout]),
+          "released",
+        );
+        await Promise.all(handled);
+        assert.equal(errors.mock.callCount(), 0, "leaving is not a failure");
+      } finally {
+        frontend.closeAllConnections();
+        frontend.close();
+        backend.closeAllConnections();
+        backend.close();
+      }
     });
-    const client = new AbortController();
-    const backend = createServer((request) => {
-      request.socket.once("close", backendClosed);
-      client.abort();
-    });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    try {
-      await assert.rejects(
-        fetch(`http://127.0.0.1:${frontendAddress.port}/api/feed`, {
-          headers: { accept: "text/event-stream" },
-          signal: AbortSignal.any([client.signal, AbortSignal.timeout(2_000)]),
-        }),
-      );
-      const timeout = new Promise<string>((settle) =>
-        setTimeout(() => settle("still open"), 2_000).unref(),
-      );
-      assert.equal(
-        await Promise.race([released.then(() => "released"), timeout]),
-        "released",
-      );
-    } finally {
-      frontend.closeAllConnections();
-      frontend.close();
-      backend.closeAllConnections();
-      backend.close();
-    }
-  });
 }
 
 function registerRoutingTests(): void {

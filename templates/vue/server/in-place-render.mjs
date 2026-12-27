@@ -52,6 +52,14 @@ function canonicalLoopback(url) {
   );
 }
 
+/**
+ * @param {AbortSignal | undefined} gone
+ * @param {AbortSignal | null | undefined} own
+ */
+function eitherSignal(gone, own) {
+  return gone && own ? AbortSignal.any([gone, own]) : (gone ?? own);
+}
+
 /** @param {Parameters<typeof fetch>[0]} target What a read ends up fetching */
 function reachesDmsBackend(target) {
   const url = target instanceof Request ? target.url : String(target);
@@ -74,10 +82,14 @@ function reachesDmsBackend(target) {
  * A read returns a copy: the render that read it may still change the object it
  * got. A body that cannot be copied is read again.
  *
+ * Once `gone` aborts, its reads are cancelled and never settle: a render told
+ * of the failure would go on to its error page, which nobody receives.
+ *
  * @param {() => ConstructorParameters<typeof Headers>[0]} backendHeaders
+ * @param {AbortSignal} [gone]
  * @returns {ServerReads}
  */
-export function serverReads(backendHeaders) {
+export function serverReads(backendHeaders, gone) {
   /** @type {Map<string, unknown>} */
   const completed = new Map();
   let reuse = false;
@@ -95,22 +107,29 @@ export function serverReads(backendHeaders) {
     });
     /** @type {typeof fetch} */
     const send = (target, init) => {
-      if (reachesDmsBackend(target)) return fetch(target, init);
+      const signal = eitherSignal(gone, init?.signal);
+      if (reachesDmsBackend(target)) return fetch(target, { ...init, signal });
       const own = new Headers(init?.headers);
       relayed.forEach((value, name) => {
         if (own.get(name) === value) own.delete(name);
       });
-      return fetch(target, { ...init, headers: own });
+      return fetch(target, { ...init, signal, headers: own });
     };
     const key = reusableReadKey(path, options, headers);
     if (reuse && key && completed.has(key))
       return Promise.resolve(structuredClone(completed.get(key)));
     /** @type {Promise<unknown>} */
-    const reading = ofetch.create({}, { fetch: send })(path, {
+    const answer = ofetch.create({}, { fetch: send })(path, {
       ...options,
       baseURL: process.env.DMS_API_BASE_URL,
       headers,
     });
+    const reading = answer.catch(
+      /** @param {unknown} error */ (error) => {
+        if (gone?.aborted) return new Promise(() => {});
+        throw error;
+      },
+    );
     if (!key) return reading;
     return reading.then((data) => {
       try {

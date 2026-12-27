@@ -150,24 +150,17 @@ async function currentAuth() {
 
 /**
  * @param {ServerRequest} request
+ * @param {AbortSignal} gone
  * @returns {import("./server/page-props.mjs").PageBackend}
  */
-function pageBackend(request) {
+function pageBackend(request, gone) {
   return {
-    fetchJson: (path) => backendJson(path, request),
+    fetchJson: (path) => backendJson(path, request, gone),
     isFrontendPage: async (pathname) =>
       (await ssrRenderer(await developmentServer())).isDmsFrontendPage(
         pathname,
       ),
   };
-}
-
-/**
- * @param {ServerRequest} request
- * @param {import("./server/page-props.mjs").PageAuth} auth
- */
-function pageProps(request, auth) {
-  return loadPageProps(request, pageBackend(request), auth);
 }
 
 /**
@@ -191,13 +184,13 @@ async function serveAsset(pathname, request, response) {
 
 /**
  * Renders a page document. With `{ ssr: false }` (a route rule), the client
- * renders the page from the shell instead.
+ * renders the page from the shell instead. A render rejects once `gone` aborts.
  *
  * @param {InertiaPage} page
  * @param {string} requestUrl
  * @param {ServerReads} serverFetch
  * @param {string | undefined} requestCookies
- * @param {{ ssr?: false }} [options]
+ * @param {{ ssr?: false, gone?: AbortSignal }} [options]
  * @returns {Promise<{ html: string, status: number, redirect?: string }>}
  */
 export async function renderHtml(
@@ -217,7 +210,13 @@ export async function renderHtml(
   const rendered =
     options.ssr === false
       ? clientRenderedShell(page)
-      : await serverRendered(page, serverFetch, requestCookies, devServer);
+      : await serverRendered(
+          page,
+          serverFetch,
+          requestCookies,
+          devServer,
+          options.gone,
+        );
   if (rendered.redirect)
     return { html: "", status: 200, redirect: rendered.redirect };
   const status = rendered.error?.statusCode ?? 200;
@@ -252,13 +251,15 @@ export async function renderHtml(
 /**
  * @param {InertiaPage} page
  * @param {ServerRequest} request
+ * @param {AbortSignal} gone
  * @param {Pick<import("./server/route-rules.mjs").RouteRule, "ssr">} [rule]
  * @param {ServerReads} [reads]
  */
-function renderRequestHtml(page, request, rule = {}, reads) {
-  const fetch = reads ?? serverComponentFetch(request);
+function renderRequestHtml(page, request, gone, rule = {}, reads) {
+  const fetch = reads ?? serverComponentFetch(request, gone);
   return renderHtml(page, request.url, fetch, request.headers.cookie, {
     ssr: rule.ssr,
+    gone,
   });
 }
 
@@ -268,17 +269,18 @@ function renderRequestHtml(page, request, rule = {}, reads) {
  *
  * @param {InertiaPage} page
  * @param {ServerRequest} request
+ * @param {AbortSignal} gone
  * @param {import("./server/route-rules.mjs").MergedRouteRule} rule
  * @param {import("./server/page-props.mjs").PageAuth} auth
  */
-function renderDocument(page, request, rule, auth) {
-  const fetch = serverComponentFetch(request);
+function renderDocument(page, request, gone, rule, auth) {
+  const fetch = serverComponentFetch(request, gone);
   return renderInPlace(
     request,
     page,
     fetch,
-    (served) => renderRequestHtml(served, request, rule, fetch),
-    (props, url) => propsForQuery(props, url, pageBackend(request), auth),
+    (served) => renderRequestHtml(served, request, gone, rule, fetch),
+    (props, url) => propsForQuery(props, url, pageBackend(request, gone), auth),
   );
 }
 
@@ -305,6 +307,7 @@ async function writeBackendError(error, request, response) {
   const loadRenderer = async () => ssrRenderer(await developmentServer());
   if (await redirectAccessRefusal(error, request, response, loadRenderer))
     return;
+  if (response.destroyed) return;
   console.error("DMS backend request failed", error);
   if (isFrontendVisit(request)) {
     const props = {
@@ -324,7 +327,8 @@ async function writeBackendError(error, request, response) {
         JSON.stringify(page),
       );
     }
-    const { html } = await renderRequestHtml(page, request);
+    const gone = requestFailure.clientGoneSignal(response);
+    const { html } = await renderRequestHtml(page, request, gone);
     return writeContent(
       request,
       response,
@@ -442,7 +446,9 @@ export async function handleRequest(request, response) {
   if (handleAssetVersionMismatch(request, response)) return;
   if (redirectToHomepage(request, response, pathname)) return;
   const { serverAuth: auth, rules } = modules;
-  const { props, onceProps } = await pageProps(request, auth);
+  const gone = requestFailure.clientGoneSignal(response);
+  const backend = pageBackend(request, gone);
+  const { props, onceProps } = await loadPageProps(request, backend, auth);
   if (redirectSignedOutPrivatePage(request, response, props, auth)) return;
   const page = createInertiaPage(request.url, props, undefined, onceProps);
   const rule = routeRuleFor(rules, pathname);
@@ -458,7 +464,13 @@ export async function handleRequest(request, response) {
       JSON.stringify(page),
     );
   }
-  const { rendered, served } = await renderDocument(page, request, rule, auth);
+  const { rendered, served } = await renderDocument(
+    page,
+    request,
+    gone,
+    rule,
+    auth,
+  );
   if (rendered.redirect) {
     redirectFrontendVisit(request, response, rendered.redirect);
     return;
