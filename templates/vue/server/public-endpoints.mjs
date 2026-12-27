@@ -212,11 +212,10 @@ function environmentEndpoints(declaration) {
   try {
     /** @type {unknown} */
     const parsed = JSON.parse(declaration);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    console.warn("Ignoring DMS_PUBLIC_ENDPOINTS: not a JSON array");
-    return [];
-  }
+    if (Array.isArray(parsed)) return parsed;
+  } catch {}
+  console.warn("Ignoring DMS_PUBLIC_ENDPOINTS: not a JSON array");
+  return [];
 }
 
 /** @param {unknown} methods */
