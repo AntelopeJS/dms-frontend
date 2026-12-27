@@ -1,5 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { getProcessUi, isQuietRun, type Ui } from "@antelopejs/core/cli";
 import chokidar, { type FSWatcher } from "chokidar";
 import { createPathMapper, type PathMapper } from "./child-output";
@@ -462,6 +469,48 @@ function createPassScheduler(pass: () => boolean) {
 }
 
 /**
+ * Whether `path`, in the layer at `src`, is a link that leads to `workspace`
+ * or back to one of the folders it lies in. One that cannot be read is not.
+ */
+function isLinkCycle(src: string, workspace: string, path: string): boolean {
+  try {
+    if (path === src || !lstatSync(path).isSymbolicLink()) return false;
+    const real = realpathSync.native(path);
+    if (real === workspace) return true;
+    let folder = path;
+    do {
+      folder = dirname(folder);
+      if (realpathSync.native(folder) === real) return true;
+    } while (folder !== src && folder !== dirname(folder));
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tells the paths of `layerPath` its watcher skips, the ones
+ * `materializeLayers` leaves out of the copy: a blocklisted path, the
+ * workspace itself, and a link cycle, which would be watched without end.
+ */
+function createWatchFilter(
+  layerPath: string,
+  workspaceDir: string,
+): (path: string) => boolean {
+  const src = resolve(layerPath);
+  const real = realpathSync.native(src);
+  const workspace = realpathSync.native(workspaceDir);
+  return (path) => {
+    const watched = resolve(path);
+    return (
+      isBlocklistedCopyPath(src, watched) ||
+      join(real, relative(src, watched)) === workspace ||
+      isLinkCycle(src, workspace, watched)
+    );
+  };
+}
+
+/**
  * Start one chokidar watcher per layer that mirrors filesystem changes
  * from the frontend-module source tree into its materialized copy inside the
  * workspace. Vite HMR then picks up the change through the workspace
@@ -533,10 +582,21 @@ export function startLayerWatchers(
 
     const watcher = chokidar.watch(src, {
       ignoreInitial: true,
-      ignored: (path: string) => isBlocklistedCopyPath(src, path),
+      ignored: createWatchFilter(src, workspaceDir),
       persistent: true,
     });
 
+    let hasFailed = false;
+    watcher.on("error", (error) => {
+      if (hasFailed) return;
+      hasFailed = true;
+      reporter.warn(`${reporter.show(src)} is not fully watched`, {
+        details: [
+          ...reporter.describe(classifyFailure(error)),
+          "Some edits in it may not reach the dev server until it restarts.",
+        ],
+      });
+    });
     watcher.on("add", (p) => sync.upsertFile(p));
     watcher.on("change", (p) => sync.upsertFile(p));
     watcher.on("unlink", (p) => sync.deleteFile(p));
