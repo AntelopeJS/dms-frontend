@@ -34,6 +34,7 @@ export async function listTsconfigFiles(
   try {
     ({ stdout } = await runFile(process.execPath, [FILES_SCRIPT, config], {
       cwd: workspace,
+      maxBuffer: Number.POSITIVE_INFINITY,
     }));
   } catch (error) {
     throw unlisted(error instanceof Error ? error.message : String(error));
