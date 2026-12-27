@@ -283,6 +283,26 @@ function registerQueryNavigationTests(): void {
   });
 }
 
+function registerRelativeNavigationTests(): void {
+  void it("reads a target of a query or a hash alone from the page on screen", async (context) => {
+    const { app, runtime } = application("first");
+    Object.assign(runtime.route, { path: "/data", fullPath: "/data?x=1" });
+    const targets: string[] = [];
+    await registerGlobalMiddleware((to) => {
+      targets.push(to.path);
+    });
+    const visits = recordVisits(context);
+    const navigation = app.runWithContext(useDmsRouter);
+    await navigation.push("?tab=b");
+    await navigation.push("#rows");
+    assert.deepEqual(targets, ["/data", "/data"]);
+    assert.deepEqual(
+      visits.map(({ kind, url }) => `${kind} ${url}`),
+      ["push /data?tab=b", "push /data?x=1#rows"],
+    );
+  });
+}
+
 function registerServerNavigationTests(): void {
   void it("asks the server for a query-only navigation it alone can honour", async (context) => {
     const { app, runtime } = application("first");
@@ -412,6 +432,8 @@ void describe("Vue request runtime", () => {
   registerAsyncRemountTests();
 
   registerQueryNavigationTests();
+
+  registerRelativeNavigationTests();
 
   registerServerNavigationTests();
 });

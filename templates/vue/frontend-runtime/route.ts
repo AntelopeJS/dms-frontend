@@ -32,12 +32,7 @@ function extractRouteParams(
 }
 
 function parseRoute(runtime: DmsFrontendRuntime, url: string): DmsRoute {
-  const parsed = new URL(
-    url,
-    typeof window === "undefined"
-      ? "http://frontend.local"
-      : window.location.origin,
-  );
+  const parsed = new URL(url, currentUrl(runtime));
   return {
     name: parsed.pathname,
     fullPath: `${parsed.pathname}${parsed.search}${parsed.hash}`,
@@ -305,7 +300,8 @@ export async function visit(
   to: RouteLocationRaw,
   options: DmsNavigationOptions = {},
 ): Promise<void> {
-  const url = locationToUrl(runtime, to);
+  const given = locationToUrl(runtime, to);
+  const url = /^[?#]/.test(given) ? parseRoute(runtime, given).fullPath : given;
   const destination = linkDestination(url, currentUrl(runtime));
   if (destination === "browser") {
     if (runtime.isServer) runtime.serverRedirect = url;
