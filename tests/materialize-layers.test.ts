@@ -108,6 +108,23 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     ]);
   });
 
+  void it("copies the layer without its broken links", () => {
+    const root = temporaryDirectory("materialize-broken-link-");
+    const path = writePackage(join(root, "module"), {
+      name: "@fixture/module",
+    });
+    symlinkSync("someone@host.1:2", join(path, ".#page.vue"));
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+    const layer = { path, packageName: "@fixture/module", priority: 10 };
+
+    materializeLayers(workspace, [layer]);
+
+    assert.deepEqual(listNames(getLayerWorkspacePath(workspace, layer)), [
+      "package.json",
+    ]);
+  });
+
   void it("copies a layer that lies inside the workspace", () => {
     const workspace = mkdtempSync(join(tmpdir(), "materialize-outer-"));
     try {

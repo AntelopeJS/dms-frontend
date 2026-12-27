@@ -202,7 +202,7 @@ interface LayerCopy {
 
 /**
  * Copies the entries of `from`, a directory of the layer, into `to`,
- * following symlinks. Paths are compared by their real paths, so neither a
+ * following symlinks and leaving out the ones that lead nowhere. Paths are compared by their real paths, so neither a
  * symlink nor a layer reached through one leads the copy into the workspace.
  * `ancestors` holds the real paths of the directories being copied: an entry
  * that resolves to one of them is a cycle and is left out.
@@ -216,7 +216,8 @@ function copyLayerDirectory(
   mkdirSync(to, { recursive: true });
   for (const entry of readdirSync(from)) {
     const source = join(from, entry);
-    if (isBlocklistedCopyPath(copy.root, source)) continue;
+    if (isBlocklistedCopyPath(copy.root, source) || !existsSync(source))
+      continue;
     const real = realpathSync.native(source);
     if (real === copy.workspace || ancestors.includes(real)) continue;
     const target = join(to, entry);
