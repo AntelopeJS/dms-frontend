@@ -59,7 +59,7 @@ export interface FrontendModuleRegistry {
   modules: FrontendModuleRegistryEntry[];
 }
 
-const GENERATED_MODULE_ID = /^[A-Za-z0-9_-]+$/;
+const GENERATED_MODULE_ID = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 function validateFrontendModuleRegistry(
   registry: FrontendModuleRegistry,

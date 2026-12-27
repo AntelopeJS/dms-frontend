@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import {
+  createFrontendModuleRegistry,
   getLayerWorkspacePath,
   installDeps,
   materializeLayers,
@@ -161,6 +162,19 @@ void describe("what materializeLayers copies", () => {
       () => materializeLayers(join(root, "workspace"), [{ path }]),
       /No name in the package\.json of .*module/,
     );
+  });
+
+  void it("registers a module whose package name holds a dot", () => {
+    const root = temporaryDirectory("materialize-dotted-");
+    const packageName = "@fixture/billing.io";
+    const path = writePackage(join(root, "module"), { name: packageName });
+    const register = (name: string) =>
+      createFrontendModuleRegistry(join(root, "workspace"), [
+        { path, packageName: name },
+      ]).modules.map((module) => module.id);
+
+    assert.deepEqual(register(packageName), ["fixture__billing.io"]);
+    assert.throws(() => register(".."), /Invalid or duplicate/);
   });
 
   void it("copies the folders that share only their case with a build folder", () => {
