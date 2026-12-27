@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { getProcessUi, pluralize } from "@antelopejs/core/cli";
 import { ensure } from "./internal/ensure";
 import { isObjectLike, isText } from "./internal/guards";
@@ -10,6 +11,28 @@ const EMAIL_BUILD_SIZE_CEILING_BYTES = 256 * 1024;
 /** The heavy libraries, and the folders of the dashboard's tables, such as `components/table/` or `composables/table-view/`. */
 const NON_EMAIL_RUNTIME_PATTERN =
   /DisplayRichText|ApexCharts|Tiptap|FlowCanvas|\/(?:components|composables)\/(?:[\w-]+-)?table(?:-view)?\//i;
+
+function isFunction(value: unknown): value is Function {
+  return typeof value === "function";
+}
+
+/**
+ * Loads `file` with Node's own `import()`, as the server does. The CLI is
+ * compiled to CommonJS, where an `import()` becomes a `require()`, which
+ * refuses a module that awaits at its top level.
+ */
+async function importBundle(workspace: string, file: string): Promise<object> {
+  const loader = join(workspace, "import-bundle.mjs");
+  writeFileSync(loader, "export const load = (url) => import(url);\n");
+  const loaded: unknown = await import(loader);
+  ensure(
+    isObjectLike(loaded) && "load" in loaded && isFunction(loaded.load),
+    `${loader} exports no load function`,
+  );
+  const bundle: unknown = await loaded.load(pathToFileURL(file).href);
+  ensure(isObjectLike(bundle), `${file} is not a module`);
+  return bundle;
+}
 
 /**
  * The server modules bundle holds no application code and loads in Node.js.
@@ -30,18 +53,17 @@ export async function checkServerModulesBundle(
     "The server modules bundle loads application code",
     "A dms.server.ts imports server code only, never .vue files or dms.frontend.ts.",
   );
-  const serverModules: unknown = (
-    await import(join(root, "server-modules.generated.js"))
-  ).serverModules;
+  const bundle = await importBundle(
+    workspace,
+    join(root, "server-modules.generated.js"),
+  );
+  const serverModules =
+    "serverModules" in bundle ? bundle.serverModules : undefined;
   ensure(
     Array.isArray(serverModules),
     "The server modules bundle exports none",
   );
   return `${pluralize(serverModules.length, "server module")}, ${formatSize(Buffer.byteLength(javascript))} JS`;
-}
-
-function isFunction(value: unknown): value is Function {
-  return typeof value === "function";
 }
 
 interface EmailCase {
@@ -171,8 +193,9 @@ export async function checkEmailContracts(workspace: string): Promise<string> {
     `The e-mail bundle is ${formatSize(emailBuildSize)} of JavaScript`,
     `The limit is ${limit}.`,
   );
-  const emailRenderer: unknown = await import(
-    join(emailRoot, "email-renderer.js")
+  const emailRenderer = await importBundle(
+    workspace,
+    join(emailRoot, "email-renderer.js"),
   );
   ensure(
     isObjectLike(emailRenderer) &&
