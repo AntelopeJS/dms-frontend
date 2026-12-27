@@ -7,8 +7,9 @@ import { parseViteManifest } from "./internal/vite-manifest";
 import { formatSize } from "./output";
 
 const EMAIL_BUILD_SIZE_CEILING_BYTES = 256 * 1024;
+/** The heavy libraries, and the folders of the dashboard's tables, such as `components/table/` or `composables/table-view/`. */
 const NON_EMAIL_RUNTIME_PATTERN =
-  /DisplayRichText|ApexCharts|Tiptap|FlowCanvas|app\/.*table|components\/table/i;
+  /DisplayRichText|ApexCharts|Tiptap|FlowCanvas|\/(?:components|composables)\/(?:[\w-]+-)?table(?:-view)?\//i;
 
 /**
  * The server modules bundle holds no application code and loads in Node.js.
