@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { isObjectLike } from "./type-guards.mjs";
@@ -25,6 +26,15 @@ const serverHandoff = {
       process.send?.({ state: "building" });
     });
     return held;
+  },
+  /**
+   * The Vite config read the modules' build declarations once: a new builder,
+   * which the next render starts, reads them again.
+   *
+   * @param {string} id
+   */
+  watchChange(id) {
+    if (basename(id) === "dms.frontend.build.ts") process.exit(0);
   },
 };
 

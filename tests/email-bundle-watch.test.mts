@@ -166,6 +166,28 @@ void it("renders a template added beside the others, without a restart", async (
   });
 });
 
+void it("renders with an edited build declaration, without a restart", async () => {
+  await inDevelopment(async ({ email, moduleRoot, workspace }) => {
+    const declare = (brand: string) =>
+      writeFileSync(
+        join(moduleRoot, "dms.frontend.build.ts"),
+        `export default (build: any) => build.registerVitePlugins(() => [{ name: "brand", enforce: "pre", transform: (code: string, id: string) => id.endsWith("Welcome.vue") ? code.replace("first", "${brand}") : null }]);\n`,
+      );
+    declare("brand one");
+    writeFileSync(
+      join(workspace, "frontend-builds.generated.ts"),
+      'import setup from "./frontend-modules/fixture/dms.frontend.build.ts";\nexport const frontendBuilds = [{ id: "fixture", setup }];\n',
+    );
+    const render = () => email.renderEmailTemplate("Welcome", {});
+    assert.match(await render(), /brand one/);
+    declare("brand two");
+    assert.match(
+      await renderUntil(render, (html) => html.includes("brand two")),
+      /brand two/,
+    );
+  });
+});
+
 void it("lets a render in progress finish before a rebuild replaces the bundle", async () => {
   const { workspace, moduleRoot, email } = await emailWorkspace({
     "Welcome.vue": `<script setup lang="ts">

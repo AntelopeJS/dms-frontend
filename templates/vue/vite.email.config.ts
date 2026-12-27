@@ -125,11 +125,18 @@ function emailLocaleAssets(): Plugin {
 /**
  * Watches the folder of each component of the bundle: a watched build follows
  * the files it read, so a template added under an `import.meta.glob` would
- * wait for an edit of another one.
+ * wait for an edit of another one. Watches the build declarations too, which
+ * the builder of `server/email-bundle-watch.mjs` ends on.
  */
 function emailTemplateFolders(): Plugin {
   return {
     name: "dms-email-template-folders",
+    buildStart() {
+      for (const { root } of registry.modules) {
+        const declaration = resolve(root, "dms.frontend.build.ts");
+        if (existsSync(declaration)) this.addWatchFile(declaration);
+      }
+    },
     transform: {
       filter: { id: { include: /\.vue$/, exclude: /\/node_modules\// } },
       handler(_, id) {
