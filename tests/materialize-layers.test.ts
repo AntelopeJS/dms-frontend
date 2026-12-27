@@ -125,6 +125,18 @@ void describe("materializeLayers when the workspace and a layer nest", () => {
     ]);
   });
 
+  void it("refuses a layer whose package.json has no name", () => {
+    const root = temporaryDirectory("materialize-unnamed-");
+    const path = join(root, "module");
+    mkdirSync(path);
+    writeFileSync(join(path, "package.json"), "{}\n");
+
+    assert.throws(
+      () => materializeLayers(join(root, "workspace"), [{ path }]),
+      /No name in the package\.json of .*module/,
+    );
+  });
+
   void it("copies a layer that lies inside the workspace", () => {
     const workspace = mkdtempSync(join(tmpdir(), "materialize-outer-"));
     try {

@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { getProcessUi } from "@antelopejs/core/cli";
+import { CliError, getProcessUi } from "@antelopejs/core/cli";
 import {
   AUTH_ESTABLISH_FILE,
   FRONTEND_BUILD_ENTRY,
@@ -30,6 +30,7 @@ import {
 } from "./derived-outputs";
 import { getLayerSafeName, getLayerWorkspacePath } from "./layers";
 import { MANIFEST_SECRET_ENV } from "./manifest-secrets";
+import { showPath } from "./output";
 import {
   BackendProxyDeclaration,
   FrontendModuleValue,
@@ -149,20 +150,28 @@ export function writeWorkspacePackageJson(
  * `pnpm-workspace.yaml`, so `pnpm install` treats each entry as a first-class
  * workspace package and hoists its transitive deps into
  * `<workspaceDir>/node_modules/`.
+ *
+ * @throws CliError naming a module whose package.json has no name
  */
 export function materializeLayers(
   workspaceDir: string,
   layers: ResolvedLayer[],
 ): void {
+  const unnamed = layers.find((layer) => !layer.packageName);
+  if (unnamed)
+    throw new CliError({
+      title: `No name in the package.json of ${showPath(unnamed.path)}`,
+      reason: "The workspace installs each module under its package name.",
+      fixes: ["Give the module a name in its package.json"],
+    });
   const layersRoot = join(workspaceDir, LAYERS_SUBDIR);
-  const copied = layers.filter((layer) => layer.packageName);
   clearLayerCopies(
     layersRoot,
-    new Set(copied.map((layer) => getLayerWorkspacePath(workspaceDir, layer))),
+    new Set(layers.map((layer) => getLayerWorkspacePath(workspaceDir, layer))),
   );
   mkdirSync(layersRoot, { recursive: true });
 
-  for (const layer of copied) {
+  for (const layer of layers) {
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     copyLayerSource(layer.path, dest, workspaceDir);
   }
