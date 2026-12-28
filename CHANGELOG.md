@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.16.1
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.16.0...v0.16.1)
+
+### 🩹 Fixes
+
+- **runtime:** Ask the server again when a link leads to the page on screen ([#549](https://github.com/AntelopeJS/dms-frontend/pull/549))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.16.0
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.15.0...v0.16.0)
