@@ -17,6 +17,7 @@ import {
 } from "./public-endpoints.mjs";
 import { writeBadRequest } from "./request-failure.mjs";
 import { reachesBackend } from "./request-routing.mjs";
+import { hasRendererFile } from "./built-files.mjs";
 
 import { serverOptionsOf } from "./generated-files.mjs";
 import { readPublicOptions } from "./public-options.mjs";
@@ -38,6 +39,7 @@ import { readPublicOptions } from "./public-options.mjs";
  * @property {() => readonly string[]} [authEstablishEndpoints]
  * @property {import("./public-endpoints.mjs").PublicEndpoint[]} [publicEndpoints]
  * @property {import("./backend-proxies.mjs").ManifestProxy[]} [backendProxies]
+ * @property {(pathname: string) => boolean} [hasRendererFile] Whether the renderer has a file at that path
  * @property {(message: string) => void} warn
  */
 /** @typedef {ReturnType<typeof createServerModules>} ServerModules */
@@ -48,6 +50,7 @@ const BUILT_LOADER = new URL(
   "dist/server-modules/server-modules.generated.js",
   WORKSPACE_ROOT,
 );
+const CLIENT_ROOT = fileURLToPath(new URL("dist/client", WORKSPACE_ROOT));
 const SERVER_OPTIONS_FILE = new URL(
   "generated-server-options.json",
   WORKSPACE_ROOT,
@@ -281,10 +284,12 @@ async function currentDeclarations(devServer) {
  *   publicEndpoints, backendProxies, warn }`: each module's options by id,
  *   the session-opening endpoints as a function (the environment can change
  *   them), the public endpoints, the backend proxies the manifest declares
- *   (`{ module, path, auth? }`), and where declaration problems are reported
- * @returns `{ routes, auth, context(id), serverAuth }`: `context` is what a
- *   handler of that module reads besides its request, `serverAuth` the
- *   session logic the module owning sign-in provides (see `auth-hooks.mjs`)
+ *   (`{ module, path, auth? }`), where declaration problems are reported, and
+ *   whether the renderer has a file at a path, none by default
+ * @returns `{ routes, auth, context(id), serverAuth, hasRendererFile }`:
+ *   `context` is what a handler of that module reads besides its request,
+ *   `serverAuth` the session logic the module owning sign-in provides (see
+ *   `auth-hooks.mjs`)
  */
 export function createServerModules(declarations, deployment) {
   const resolution = resolveServerDeclarations(
@@ -308,6 +313,7 @@ export function createServerModules(declarations, deployment) {
     ...resolution,
     context,
     serverAuth: serverAuth(resolution.auth, context),
+    hasRendererFile: deployment.hasRendererFile,
   };
 }
 
@@ -315,8 +321,9 @@ export function createServerModules(declarations, deployment) {
  * Resolved once per set of declarations: in development, once per edit.
  *
  * @param {ServerModuleDeclaration[]} declarations
+ * @param {import("vite").ViteDevServer | undefined} devServer
  */
-function serverModules(declarations) {
+function serverModules(declarations, devServer) {
   let modules = resolved.get(declarations);
   if (!modules) {
     modules = createServerModules(declarations, {
@@ -329,6 +336,8 @@ function serverModules(declarations) {
         ...environmentBackendProxies(),
       ],
       warn: (message) => console.warn(message),
+      hasRendererFile: (pathname) =>
+        hasRendererFile(devServer, CLIENT_ROOT, pathname),
     });
     resolved.set(declarations, modules);
   }
@@ -347,7 +356,7 @@ function serverModules(declarations) {
  * @param {import("vite").ViteDevServer | undefined} devServer Vite in development, `undefined` in production
  */
 export async function loadServerModules(devServer) {
-  return serverModules(await currentDeclarations(devServer));
+  return serverModules(await currentDeclarations(devServer), devServer);
 }
 
 /**
@@ -412,7 +421,8 @@ export async function handleModuleRoute(request, response, pathname, modules) {
     route: reached.route,
     params: reached.params,
     view: modules.serverAuth.view,
-    isProxiedPath: (path) => reachesBackend(path, modules),
+    isProxiedPath: (path) =>
+      reachesBackend(path, modules, modules.hasRendererFile),
     ...modules.context(reached.route.id),
   });
   return true;
