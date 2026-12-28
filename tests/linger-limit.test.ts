@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { LIMIT_MS } from "./fixtures/linger/limits";
 
 const TESTS = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(TESTS);
@@ -14,7 +15,10 @@ interface RunOutcome {
 }
 
 function runSuite(files: readonly string[]): Promise<RunOutcome> {
-  const env = { ...process.env };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    LINGER_LIMIT_MS: String(LIMIT_MS),
+  };
   delete env.NODE_TEST_CONTEXT;
   const args = [
     "--import",
@@ -59,7 +63,10 @@ void it("fails each test file that leaves an interval running, naming it, and pa
     assert.match(outcome.output, new RegExp(`^not ok \\d+ - .*${name}$`, "mu"));
     assert.match(
       outcome.output,
-      new RegExp(`${name} still runs .* held by: .*Timeout`, "u"),
+      new RegExp(
+        `${name} still runs ${LIMIT_MS} ms .* held by: .*Timeout`,
+        "u",
+      ),
     );
   }
   for (const name of HEALTHY.map(escaped)) {

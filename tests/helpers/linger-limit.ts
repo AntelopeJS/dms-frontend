@@ -15,8 +15,11 @@ import { tracingChannel } from "node:diagnostics_channel";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** How long a test file's process may stay alive after its tests and root hooks finished. */
-const LINGER_LIMIT_MS = 10_000;
+/**
+ * How long a test file's process may stay alive after its tests and root hooks finished. Only the test of
+ * this file sets the variable, to wait less.
+ */
+const LINGER_LIMIT_MS = Number(process.env.LINGER_LIMIT_MS ?? 10_000);
 
 const SELF = fileURLToPath(import.meta.url);
 

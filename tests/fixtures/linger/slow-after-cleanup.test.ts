@@ -1,9 +1,10 @@
 import * as assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, it } from "node:test";
+import { PAST_LIMIT_MS } from "./limits.ts";
 
 after(async () => {
-  await sleep(15_000);
+  await sleep(PAST_LIMIT_MS);
 });
 
 void it("cleans up for longer than the linger limit", () => {
