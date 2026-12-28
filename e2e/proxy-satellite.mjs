@@ -144,7 +144,10 @@ export async function startFakeBackend(handler) {
       reply.writeHead(200, { "content-type": "application/json" });
       reply.end('{"ok":true}');
     });
-    Promise.resolve(answer(request, response, seen)).catch(() => response.destroy());
+    Promise.resolve(answer(request, response, seen)).catch((/** @type {unknown} */ error) => {
+      console.error(`The fake backend failed to answer ${seen.method} ${seen.url}`, error);
+      response.destroy();
+    });
   });
   server.on("connection", (socket) => {
     sockets.add(socket);

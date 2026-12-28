@@ -20,6 +20,7 @@ const SCRUBBED = /^(DMS_|ANTELOPEJS_|AJS_|PORT$|HOST$|NODE_ENV$|CI$|NO_COLOR$|FO
 
 /**
  * @typedef {import("./control.d.ts").JourneyContext} Context
+ * @typedef {{ journey: string, state: { dir: string, renderer?: string } }} CliRun What running the CLI reads of a journey
  * @typedef {{ code: number | null, signal: string | null, stdout: string, stderr: string, ms: number, args: string[] }} CliResult
  * @typedef {{ cwd?: string, home?: string, env?: Record<string, string | undefined>, timeoutMs?: number, input?: string, umask?: string, script?: string }} CliOptions
  */
@@ -33,7 +34,7 @@ export function plain(text) {
 }
 
 /**
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @param {string} name A folder name, unique within the journey
  * @returns {string} A directory under the run, empty on its first use in this process, which `down` removes
  */
@@ -48,7 +49,7 @@ export function scratch(ctx, name) {
 }
 
 /**
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @returns {string} The renderer's CLI script
  */
 export function cliScript(ctx) {
@@ -59,7 +60,7 @@ export function cliScript(ctx) {
  * The environment of a CLI process: the run's, minus the variables the commands read, with the
  * caches of the run and the quiet defaults CI sets. `extra` goes last; `undefined` removes a variable.
  *
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @param {string} home The home directory
  * @param {Record<string, string | undefined>} [extra] Variables to set or remove
  * @returns {NodeJS.ProcessEnv} The environment
@@ -92,7 +93,7 @@ export function cliEnvironment(ctx, home, extra = {}) {
 /**
  * Runs the CLI to its end.
  *
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @param {string[]} args The arguments after `ajs dms`
  * @param {CliOptions} [options] Where and how to run it
  * @returns {Promise<CliResult>} How it ended
@@ -114,6 +115,8 @@ export function runCli(ctx, args, options = {}) {
     });
     let stdout = "";
     let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stdout.on("data", (part) => {
       stdout += String(part);
     });
@@ -136,7 +139,7 @@ export function runCli(ctx, args, options = {}) {
 /**
  * Runs the CLI under a pseudo terminal (`script`), so stdout and stderr are a terminal.
  *
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @param {string[]} args The arguments after `ajs dms`
  * @param {CliOptions & { columns?: number, answer?: string, waitForPrompt?: string }} [options] Where and how to run it
  * @returns {Promise<CliResult>} How it ended; both streams are in `stdout`
@@ -162,6 +165,8 @@ export function runCliOnTerminal(ctx, args, options = {}) {
         setTimeout(() => child.stdin.write(options.answer), 300);
       }
     };
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stdout.on("data", (part) => {
       stdout += String(part);
       feed();
@@ -197,7 +202,7 @@ export function runCliOnTerminal(ctx, args, options = {}) {
 /**
  * Starts the CLI and leaves it running (a server).
  *
- * @param {Context} ctx The journey
+ * @param {CliRun} ctx The journey
  * @param {string[]} args The arguments after `ajs dms`
  * @param {CliOptions} [options] Where and how to run it
  * @returns {RunningCli} The running process
@@ -215,6 +220,8 @@ export function startCli(ctx, args, options = {}) {
   let out = "";
   let err = "";
   let both = "";
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
   child.stdout.on("data", (part) => {
     out += String(part);
     both += String(part);
