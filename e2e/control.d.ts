@@ -185,6 +185,7 @@ export interface Locator {
 export interface ConsoleMessage {
   type(): string;
   text(): string;
+  location(): { url: string };
 }
 
 export interface Page {

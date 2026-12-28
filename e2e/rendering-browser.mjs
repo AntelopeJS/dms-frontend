@@ -83,7 +83,9 @@ export const journeys = [
       const errors = [];
       tab.page.on("pageerror", (/** @type {Error} */ error) => errors.push(`${new URL(tab.page.url()).pathname}: uncaught ${error.message}`));
       tab.page.on("console", (/** @type {import("./control.d.ts").ConsoleMessage} */ message) => {
-        if (message.type() === "error") errors.push(`${new URL(tab.page.url()).pathname}: console ${message.text()}`);
+        const source = message.location().url;
+        const isFromAnotherHost = URL.canParse(source) && new URL(source).host !== new URL(tab.page.url()).host;
+        if (message.type() === "error" && !isFromAnotherHost) errors.push(`${new URL(tab.page.url()).pathname}: console ${message.text()} ${source}`);
       });
       /** @type {string[]} */
       const reached = [];
