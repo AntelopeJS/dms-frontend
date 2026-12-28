@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import type { RequestListener } from "node:http";
 import { describe, it, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -139,6 +140,7 @@ void describe("the pages of a production server", () => {
   );
 
   registerReadTests();
+  registerReuseTests();
   registerLeaveTests();
   registerFailureTests();
   registerTimeoutTests();
@@ -255,6 +257,86 @@ function registerReadTests(): void {
       }
     },
   );
+}
+
+function registerReuseTests(): void {
+  void it(
+    "give a read with hooks once to each of many visitors at once, with its status and its cookies in every render",
+    { timeout: 30_000 },
+    async (context) => {
+      let calls: string[] = [];
+      const backendUrl = await backendUrlOf(
+        context,
+        pageBackend(({ headers }, response) => {
+          calls.push(String(headers.authorization));
+          response.setHeader("set-cookie", ["a=1", "b=2"]);
+          response.end(JSON.stringify(headers.authorization));
+        }),
+      );
+      setEnvironment(context, {
+        DMS_API_BASE_URL: backendUrl,
+        DMS_SESSION_SECRET: SESSION_SECRET,
+        DMS_COOKIE_SECURE: "false",
+      });
+      const visitors = Array.from({ length: 12 }, (_, visitor) => visitor);
+      const tokens = visitors.map((visitor) => `Bearer token-${visitor}`);
+      for (const workers of ["0", "1"]) {
+        calls = [];
+        const { document } = await startPages(context, backendUrl, {
+          env: { DMS_RENDER_WORKERS: workers },
+        });
+        const rendered = await Promise.all(
+          visitors.map((visitor) =>
+            document("/reads-with-hooks", { cookie: ownCookies(visitor) }),
+          ),
+        );
+        const seen = ["request", 200, ["a=1", "b=2"]];
+        assert.deepEqual(
+          rendered,
+          tokens.map((visitor) => ({ status: 200, body: { visitor, seen } })),
+          `${workers} workers`,
+        );
+        assert.deepEqual(calls.sort(), tokens.toSorted(), `${workers} workers`);
+      }
+    },
+  );
+
+  for (const [path, write] of [
+    ["/saves", "a write the second render waited for"],
+    ["/saves-late", "a write the first render did not wait for"],
+  ])
+    void it(
+      `read again after ${write}, in a worker as in the server`,
+      { timeout: 30_000 },
+      async (context) => {
+        for (const workers of ["0", "1"]) {
+          let item = "old";
+          const saved = new EventEmitter();
+          const backendUrl = await backendUrlOf(
+            context,
+            pageBackend(({ method, url }, response) => {
+              const answer = () => response.end(JSON.stringify([item]));
+              if (url === "/api/saved" && item === "old")
+                return saved.once("saved", answer);
+              if (method !== "PUT") return answer();
+              setTimeout(() => {
+                item = "new";
+                answer();
+                saved.emit("saved");
+              }, 300);
+            }),
+          );
+          const { document } = await startPages(context, backendUrl, {
+            env: { DMS_RENDER_WORKERS: workers },
+          });
+          assert.deepEqual(
+            await document(path),
+            { status: 200, body: ["new"] },
+            `${workers} workers`,
+          );
+        }
+      },
+    );
 }
 
 function registerLeaveTests(): void {

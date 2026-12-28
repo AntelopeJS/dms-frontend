@@ -22,10 +22,10 @@ import { ssrRenderer } from "./ssr-module.mjs";
  */
 
 /**
- * A rendered page, with the reads its request completed so far when the page
- * asks to be rendered again.
+ * A rendered page, with the reads its request keeps so far when the page asks to
+ * be rendered again.
  *
- * @typedef {{ result: DmsSsrResult, completed?: Map<string, unknown> }} RenderAnswer
+ * @typedef {{ result: DmsSsrResult, kept?: import("./in-place-render.mjs").KeptReads }} RenderAnswer
  */
 
 const RENDER_THREAD_URL = new URL("./render-thread.mjs", import.meta.url);
@@ -200,9 +200,9 @@ export async function renderedPage(page, reads, cookies, devServer, gone) {
       headers: backendHeaders(),
       kept,
     };
-    const { result, completed } = await nextWorker().ask(order, gone);
-    if (completed) kept.completed = completed;
-    return result;
+    const answer = await nextWorker().ask(order, gone);
+    Object.assign(kept, answer.kept);
+    return answer.result;
   } catch (error) {
     if (gone?.aborted) throw error;
     return failedRender(page, error);

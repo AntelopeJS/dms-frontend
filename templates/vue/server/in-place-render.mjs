@@ -9,35 +9,72 @@ import { publicBackendUrls } from "./public-options.mjs";
  */
 const IN_PLACE_RENDERS = 2;
 
+const JSON_TYPE = /^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i;
+
 /**
- * The key of a backend read a later render of the same request may reuse: a
- * plain JSON `GET`, without hooks that would expect to see the response.
+ * An answer of the backend, in values a render worker can be sent, and which
+ * render of the request read it.
  *
- * @param {string} path
- * @param {import("ofetch").FetchOptions} options
- * @param {Headers} headers
- * @returns {string | undefined}
+ * @typedef {{
+ *   text: string,
+ *   url: string,
+ *   head: { status: number, statusText: string, headers: [string, string][] },
+ *   render: number
+ * }} KeptAnswer
  */
-function reusableReadKey(path, options, headers) {
-  const method = (options.method ?? "GET").toUpperCase();
-  if (method !== "GET" || options.body !== undefined) return undefined;
-  if (options.responseType && options.responseType !== "json") return undefined;
-  if (options.parseResponse) return undefined;
-  if (Object.keys(options).some((name) => /^on[A-Z]/.test(name)))
-    return undefined;
-  return JSON.stringify([
-    path,
-    options.query ?? options.params ?? null,
-    [...headers],
-  ]);
+
+/**
+ * The answers a request's renders completed, by the key of their read, and how
+ * many renders ended before this one. A write leaves no `completed` for the
+ * rest of the request: any answer may be out of date from then on.
+ *
+ * @typedef {{ completed: Map<string, KeptAnswer> | undefined, renders: number }} KeptReads
+ */
+
+/**
+ * @param {KeptReads} kept
+ * @param {string} [method]
+ */
+function dropOnWrite(kept, method = "GET") {
+  if (!/^(?:GET|HEAD)$/i.test(method)) kept.completed = undefined;
 }
 
 /**
- * The reads a request's renders completed, by their key, and whether a render
- * is given them.
+ * The key of a `GET` as it leaves, once its hooks ran: its address and all its
+ * headers, the session's access token among them.
  *
- * @typedef {{ completed: Map<string, unknown>, isReused: boolean }} KeptReads
+ * @param {Parameters<typeof fetch>[0]} target
+ * @param {RequestInit} init
+ * @returns {string | undefined}
  */
+function sentReadKey(target, init) {
+  const isGet = (init.method ?? "GET").toUpperCase() === "GET";
+  if (!isGet || init.body || init.cache || target instanceof Request)
+    return undefined;
+  return JSON.stringify([String(target), [...new Headers(init.headers)]]);
+}
+
+/** @param {Response} response */
+function isKeepable({ status, redirected, headers }) {
+  const type = headers.get("content-type");
+  return status === 200 && !redirected && (!type || JSON_TYPE.test(type));
+}
+
+/**
+ * Keeps an answer once its whole body arrived, unless a write left meanwhile.
+ *
+ * @param {KeptReads} kept
+ * @param {string} key
+ * @param {Response} response
+ */
+async function keepAnswer(kept, key, response) {
+  const { url, status, statusText, headers } = response;
+  const head = { status, statusText, headers: [...headers] };
+  try {
+    const text = await response.text();
+    kept.completed?.set(key, { text, url, head, render: kept.renders });
+  } catch {}
+}
 
 /**
  * The reads of a request's server renders, with the switch that lets a later
@@ -87,12 +124,13 @@ function reachesDmsBackend(target) {
  * session's access token among them, and the read's own headers. One of any
  * other address is sent with its own headers alone. An `x-dms-ui-*` header
  * among those is dropped: the backend sees one only when the client sent it.
- * After `reuseCompletedReads()`, a later
- * render of the same request is given a copy of each read a previous render
- * completed instead of reading the backend again.
  *
- * A read returns a copy: the render that read it may still change the object it
- * got. A body that cannot be copied is read again.
+ * After `reuseCompletedReads()`, a `GET` that a previous render of the request
+ * completed is given the same answer without reaching the backend, when it
+ * leaves for the same address with the same headers. Its hooks run and its body
+ * is parsed as for any answer. Only a JSON `200` that no redirect led to is
+ * reused, never a stream nor a read with a `cache` option. Once a render sent a
+ * write, every later read of the request reaches the backend.
  *
  * Once `gone` aborts, its reads are cancelled and never settle: a render told
  * of the failure would go on to its error page, which nobody receives.
@@ -105,13 +143,14 @@ function reachesDmsBackend(target) {
 export function serverReads(
   backendHeaders,
   gone,
-  kept = { completed: new Map(), isReused: false },
+  kept = { completed: new Map(), renders: 0 },
 ) {
   /**
    * @param {string} path
    * @param {import("ofetch").FetchOptions} [options]
    */
   const read = (path, options = {}) => {
+    dropOnWrite(kept, options.method);
     const relayed = new Headers(backendHeaders());
     const headers = new Headers(relayed);
     new Headers(options.headers).forEach((value, name) => {
@@ -119,44 +158,65 @@ export function serverReads(
       headers.set(name, value);
       relayed.delete(name);
     });
+    /** @type {Promise<void> | undefined} */
+    let keeping;
+    /**
+     * @param {Parameters<typeof fetch>[0]} target
+     * @param {RequestInit} init
+     */
+    const keptOrFetched = async (target, init) => {
+      dropOnWrite(kept, init.method);
+      const key =
+        options.responseType === "stream"
+          ? undefined
+          : sentReadKey(target, init);
+      const answer = key ? kept.completed?.get(key) : undefined;
+      if (answer && answer.render < kept.renders) {
+        init.signal?.throwIfAborted();
+        return Object.defineProperty(
+          new Response(answer.text, answer.head),
+          "url",
+          { value: answer.url },
+        );
+      }
+      const response = await fetch(target, init);
+      if (key && isKeepable(response))
+        keeping = keepAnswer(kept, key, response.clone());
+      return response;
+    };
     /** @type {typeof fetch} */
     const send = (target, init) => {
       const signal = eitherSignal(gone, init?.signal);
-      if (reachesDmsBackend(target)) return fetch(target, { ...init, signal });
+      if (reachesDmsBackend(target))
+        return keptOrFetched(target, { ...init, signal });
       const own = new Headers(init?.headers);
       relayed.forEach((value, name) => {
         if (own.get(name) === value) own.delete(name);
       });
-      return fetch(target, { ...init, signal, headers: own });
+      return keptOrFetched(target, { ...init, signal, headers: own });
     };
-    const key = reusableReadKey(path, options, headers);
-    if (kept.isReused && key && kept.completed.has(key))
-      return Promise.resolve(structuredClone(kept.completed.get(key)));
     /** @type {Promise<unknown>} */
     const answer = ofetch.create({}, { fetch: send })(path, {
       ...options,
       baseURL: process.env.DMS_API_BASE_URL,
       headers,
     });
-    const reading = answer.catch(
+    return answer.then(
+      async (data) => {
+        await keeping;
+        return data;
+      },
       /** @param {unknown} error */ (error) => {
         if (gone?.aborted) return new Promise(() => {});
         throw error;
       },
     );
-    if (!key) return reading;
-    return reading.then((data) => {
-      try {
-        kept.completed.set(key, structuredClone(data));
-      } catch {}
-      return data;
-    });
   };
   return Object.assign(read, {
     backendHeaders,
     kept,
     reuseCompletedReads: () => {
-      kept.isReused = true;
+      kept.renders++;
     },
   });
 }

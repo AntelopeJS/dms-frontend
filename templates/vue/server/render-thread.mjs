@@ -7,7 +7,7 @@ import { isRecord } from "./type-guards.mjs";
 /**
  * Renders a page with the reads of its request, and keeps of the result what
  * the server uses: the status of an error without its `data`, which can be a
- * value no thread can be sent, and the completed reads only when the page asks
+ * value no thread can be sent, and the kept reads only when the page asks
  * to be rendered again.
  *
  * @param {import("./render-workers.mjs").RenderOrder} order
@@ -27,7 +27,7 @@ async function render({ page, props, cookies, headers, kept }, gone) {
   );
   return {
     result: { ...result, error: error && { statusCode: error.statusCode } },
-    completed: result.redirect ? kept.completed : undefined,
+    kept: result.redirect ? kept : undefined,
   };
 }
 

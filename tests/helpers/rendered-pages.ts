@@ -60,6 +60,32 @@ const pages = {
     if (!page.url.includes("?")) return html("", { redirect: page.url + "?workspace=1" });
     return html({ url: page.url, list: await read("/api/list"), more: await read("/api/more") });
   },
+  "/reads-with-hooks": async (page, read) => {
+    const seen = [];
+    const visitor = await read("/api/visitor", {
+      onRequest: ({ options }) => { options.headers.set("x-hook", "set"); seen.push("request"); },
+      onResponse: ({ response }) => { seen.push(response.status, response.headers.getSetCookie()); },
+    });
+    if (!page.url.includes("?")) return html("", { redirect: page.url + "?workspace=1" });
+    return html({ visitor, seen });
+  },
+  "/saves": async (page, read) => {
+    const item = await read("/api/item");
+    if (page.url === "/saves") return html("", { redirect: "/saves?render=2" });
+    if (page.url === "/saves?render=3") return html(item);
+    await read("/api/item", { method: "PUT" });
+    return html("", { redirect: "/saves?render=3" });
+  },
+  "/saves-late": async (page, read) => {
+    const item = await read("/api/item");
+    if (page.url === "/saves-late?render=3") return html(item);
+    if (page.url === "/saves-late?render=2") {
+      await read("/api/saved");
+      return html("", { redirect: "/saves-late?render=3" });
+    }
+    void read("/api/item", { method: "PUT", onRequest: () => new Promise((settle) => setTimeout(settle, 100)) });
+    return html("", { redirect: "/saves-late?render=2" });
+  },
 };
 
 export function renderDmsPage(page, read, cookies, gone) {
