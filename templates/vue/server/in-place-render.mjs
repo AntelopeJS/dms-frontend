@@ -33,10 +33,22 @@ function reusableReadKey(path, options, headers) {
 }
 
 /**
- * The reads of a request's server renders, with the switch that lets a later
- * render reuse the completed ones.
+ * The reads a request's renders completed, by their key, and whether a render
+ * is given them.
  *
- * @typedef {((path: string, options?: import("ofetch").FetchOptions) => Promise<unknown>) & { reuseCompletedReads: () => void }} ServerReads
+ * @typedef {{ completed: Map<string, unknown>, isReused: boolean }} KeptReads
+ */
+
+/**
+ * The reads of a request's server renders, with the switch that lets a later
+ * render reuse the completed ones. `backendHeaders` and `kept` are all a
+ * render worker needs to make the same reads.
+ *
+ * @typedef {((path: string, options?: import("ofetch").FetchOptions) => Promise<unknown>) & {
+ *   backendHeaders: () => Record<string, string>,
+ *   kept: KeptReads,
+ *   reuseCompletedReads: () => void
+ * }} ServerReads
  */
 
 /**
@@ -85,14 +97,16 @@ function reachesDmsBackend(target) {
  * Once `gone` aborts, its reads are cancelled and never settle: a render told
  * of the failure would go on to its error page, which nobody receives.
  *
- * @param {() => ConstructorParameters<typeof Headers>[0]} backendHeaders
+ * @param {() => Record<string, string>} backendHeaders
  * @param {AbortSignal} [gone]
+ * @param {KeptReads} [kept]
  * @returns {ServerReads}
  */
-export function serverReads(backendHeaders, gone) {
-  /** @type {Map<string, unknown>} */
-  const completed = new Map();
-  let reuse = false;
+export function serverReads(
+  backendHeaders,
+  gone,
+  kept = { completed: new Map(), isReused: false },
+) {
   /**
    * @param {string} path
    * @param {import("ofetch").FetchOptions} [options]
@@ -116,8 +130,8 @@ export function serverReads(backendHeaders, gone) {
       return fetch(target, { ...init, signal, headers: own });
     };
     const key = reusableReadKey(path, options, headers);
-    if (reuse && key && completed.has(key))
-      return Promise.resolve(structuredClone(completed.get(key)));
+    if (kept.isReused && key && kept.completed.has(key))
+      return Promise.resolve(structuredClone(kept.completed.get(key)));
     /** @type {Promise<unknown>} */
     const answer = ofetch.create({}, { fetch: send })(path, {
       ...options,
@@ -133,14 +147,16 @@ export function serverReads(backendHeaders, gone) {
     if (!key) return reading;
     return reading.then((data) => {
       try {
-        completed.set(key, structuredClone(data));
+        kept.completed.set(key, structuredClone(data));
       } catch {}
       return data;
     });
   };
   return Object.assign(read, {
+    backendHeaders,
+    kept,
     reuseCompletedReads: () => {
-      reuse = true;
+      kept.isReused = true;
     },
   });
 }

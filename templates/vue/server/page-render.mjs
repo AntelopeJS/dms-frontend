@@ -38,9 +38,30 @@ export function clientRenderedShell(page) {
 }
 
 /**
- * The page rendered on the server, or the client-rendered shell when the
- * render fails: with the page's own error status when it is an error page,
- * else 500. Rejects once `gone` aborts, before the render starts or during it.
+ * Logs why the server render of a page failed, and gives its client-rendered
+ * shell: with the page's own error status when it is an error page, else 500.
+ *
+ * @param {InertiaPage} page
+ * @param {unknown} error
+ * @returns {DmsSsrResult}
+ */
+export function failedRender(page, error) {
+  console.error(
+    "DMS SSR render failed; falling back to client rendering",
+    error,
+  );
+  const { error: pageError } = page.props;
+  const statusCode =
+    isObjectLike(pageError) && isNumber(pageError.statusCode)
+      ? pageError.statusCode
+      : 500;
+  return { ...clientRenderedShell(page), error: { statusCode } };
+}
+
+/**
+ * The page rendered on the server by the renderer of this thread, or
+ * `failedRender` when the render fails. Rejects once `gone` aborts, before the
+ * render starts or during it.
  *
  * @param {InertiaPage} page
  * @param {import("./in-place-render.mjs").ServerReads} serverFetch
@@ -70,15 +91,6 @@ export async function serverRendered(
     );
   } catch (error) {
     if (gone?.aborted) throw error;
-    console.error(
-      "DMS SSR render failed; falling back to client rendering",
-      error,
-    );
-    const { error: pageError } = page.props;
-    const statusCode =
-      isObjectLike(pageError) && isNumber(pageError.statusCode)
-        ? pageError.statusCode
-        : 500;
-    return { ...clientRenderedShell(page), error: { statusCode } };
+    return failedRender(page, error);
   }
 }

@@ -62,21 +62,21 @@ export async function backendResponseError(response) {
 /**
  * Redirect a page visit the backend refused with a typed 403 (a suspended
  * workspace, say) to the path a frontend module registered for its code
- * through the SDK's `registerAccessRedirect`, looked up in the SSR renderer
- * `loadRenderer` resolves. Only a same-origin path other than the refused one
- * qualifies: a refused destination sent to itself again would loop.
+ * through the SDK's `registerAccessRedirect`, looked up in what `loadRoutes`
+ * resolves. Only a same-origin path other than the refused one qualifies: a
+ * refused destination sent to itself again would loop.
  *
  * @param {unknown} error What the request failed with
  * @param {import("./request-target.mjs").ServerRequest} request
  * @param {import("node:http").ServerResponse} response
- * @param {() => Promise<typeof import("../ssr-renderer.ts")>} loadRenderer
+ * @param {() => Promise<import("../ssr-renderer.ts").DmsFrontendRoutes>} loadRoutes
  * @returns {Promise<boolean>} Whether the visit was redirected
  */
 export async function redirectAccessRefusal(
   error,
   request,
   response,
-  loadRenderer,
+  loadRoutes,
 ) {
   if (
     !isFrontendVisit(request) ||
@@ -88,7 +88,7 @@ export async function redirectAccessRefusal(
   /** @type {string | undefined} */
   let location;
   try {
-    location = (await loadRenderer()).accessRedirect?.(error.code);
+    location = (await loadRoutes()).accessRedirects.get(error.code);
   } catch (rendererError) {
     console.error("DMS access redirect lookup failed", rendererError);
     return false;

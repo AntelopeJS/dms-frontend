@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { serverReads } from "../templates/vue/server/in-place-render.mjs";
 import { DMS_BACKEND_PROXIES } from "./fixtures/dms-backend-proxies.mts";
 import { responseOf } from "./helpers/http-doubles";
 import { jsonAt } from "./helpers/json";
@@ -99,9 +100,7 @@ function registerAssetAndIconTests(): void {
       const page = runtime.createInertiaPage("/articles", {
         path: "/articles",
       });
-      const reads = Object.assign(async () => undefined, {
-        reuseCompletedReads: () => undefined,
-      });
+      const reads = serverReads(() => ({}));
       const { html } = await runtime.renderHtml(
         page,
         "/articles",

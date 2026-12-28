@@ -294,7 +294,6 @@ export async function renderDmsPage() {
   return { body: '<p data-server-rendered="true">server rendered</p>', head: { headTags: "<title>Rendered</title>", htmlAttrs: "", bodyAttrs: "" }, overlays: "" };
 }
 export function registerDmsIconCollections() {}
-export function isDmsFrontendPage() { return false; }
 `;
 
 void describe("Route rules in the production server", () => {

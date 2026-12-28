@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { serverReads } from "../templates/vue/server/in-place-render.mjs";
 import { requestOf, responseOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 
@@ -59,9 +60,7 @@ function registerFailedRenderTests(runtime: () => Runtime): void {
     const page = runtime().createInertiaPage("/articles", {
       path: "/articles",
     });
-    const reads = Object.assign(async () => undefined, {
-      reuseCompletedReads: () => undefined,
-    });
+    const reads = serverReads(() => ({}));
     const { html, status } = await runtime().renderHtml(
       page,
       "/articles",

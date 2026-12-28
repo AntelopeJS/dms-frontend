@@ -107,7 +107,7 @@ Paths are under `templates/vue/`.
 | What the check drives | Code |
 | --- | --- |
 | Refusing a foreign target | `isOriginForm` (server/request-target.mjs), `hasOriginFormTarget` (server/request-target.mjs), `handleRequestSafely` (server.mjs) |
-| Who answers a path | `handleRequest` (server.mjs), `requestOwner`, `reachesBackend` (server/request-routing.mjs), `isRendererFilePath` (server/module-routes.mjs), `isIconRequest` (server/icons.mjs), `ICON_API_PATH` (icon-api.mjs) |
+| Who answers a path | `handleRequest` (server.mjs), `requestOwner`, `reachesBackend` (server/request-routing.mjs), `isRendererFilePath` (server/module-routes.mjs), `hasRendererFile` (server/built-files.mjs), `isIconRequest` (server/icons.mjs), `ICON_API_PATH` (icon-api.mjs) |
 | Reading the declarations | `currentDeclarations`, `serverModules`, `loadServerModules` (server/module-server.mjs), `reconfirmSession` (server/module-server.mjs, no module here), `environmentBackendProxies` (server/public-endpoints.mjs), `allowedPublicEndpoints`, `compilePublicEndpoint` (server/public-endpoints.mjs) |
 | Valid proxies and their order | `proxyRejection`, `resolveBackendProxies`, `matchBackendProxy` (server/backend-proxies.mjs), `compilePathPattern` (server/path-patterns.mjs) |
 | Session, Origin and public endpoints | `BEARER_HEADERS`, `proxyAccess`, `matchPublicEndpoint` (server/public-endpoints.mjs), `isSameOrigin` (server/auth/client-ip.mjs), `readSession` with its 30 days (server/auth/session.mjs) |

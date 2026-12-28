@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RequestBodyError, UpstreamError } from "./server/auth/backend.mjs";
 import {
@@ -20,7 +20,7 @@ import {
   reportRouting,
   reportStartError,
 } from "./server/cli-report.mjs";
-import { publicBuildFile } from "./server/built-files.mjs";
+import { hasRendererFile, publicBuildFile } from "./server/built-files.mjs";
 import { serveStaticFile } from "./server/static-files.mjs";
 import {
   localeCatalogPreloadTag,
@@ -66,9 +66,16 @@ import { isEntryPoint } from "./server/entry-point.mjs";
 import { listenHost } from "./server/listen-host.mjs";
 import * as icons from "./server/icons.mjs";
 import { ssrRenderer } from "./server/ssr-module.mjs";
+import {
+  frontendRoutes,
+  renderedPage,
+  renderWorkerCount,
+  startRenderWorkers,
+} from "./server/render-workers.mjs";
+import { trimSlashes } from "./trim-slashes.mjs";
 import * as requestFailure from "./server/request-failure.mjs";
 import { backendRetryScript } from "./server/backend-retry.mjs";
-import { clientRenderedShell, serverRendered } from "./server/page-render.mjs";
+import { clientRenderedShell } from "./server/page-render.mjs";
 import { proxy } from "./server/proxy-request.mjs";
 import {
   hasOriginFormTarget,
@@ -148,6 +155,10 @@ async function currentAuth() {
   return (await loadServerModules(await developmentServer())).serverAuth;
 }
 
+async function loadRoutes() {
+  return frontendRoutes(await developmentServer());
+}
+
 /**
  * @param {ServerRequest} request
  * @param {AbortSignal} gone
@@ -157,9 +168,7 @@ function pageBackend(request, gone) {
   return {
     fetchJson: (path) => backendJson(path, request, gone),
     isFrontendPage: async (pathname) =>
-      (await ssrRenderer(await developmentServer())).isDmsFrontendPage(
-        pathname,
-      ),
+      (await loadRoutes()).pages.has(trimSlashes(pathname)),
   };
 }
 
@@ -210,7 +219,7 @@ export async function renderHtml(
   const rendered =
     options.ssr === false
       ? clientRenderedShell(page)
-      : await serverRendered(
+      : await renderedPage(
           page,
           serverFetch,
           requestCookies,
@@ -304,9 +313,7 @@ async function writeBackendError(error, request, response) {
     redirectFrontendVisit(request, response, auth.signInLocation(request.url));
     return;
   }
-  const loadRenderer = async () => ssrRenderer(await developmentServer());
-  if (await redirectAccessRefusal(error, request, response, loadRenderer))
-    return;
+  if (await redirectAccessRefusal(error, request, response, loadRoutes)) return;
   if (response.destroyed) return;
   console.error("DMS backend request failed", error);
   if (isFrontendVisit(request)) {
@@ -358,41 +365,6 @@ async function answeredByVite(devServer, request, response) {
 }
 
 /**
- * Whether the renderer has a file at `pathname`: a development source Vite
- * serves (under the workspace or its `public/`), or a built asset the
- * production server serves. Only a path with an extension names one, but for
- * the public files of `/.well-known/` (RFC 8615), which often have none.
- *
- * The path is decoded as Vite and the asset server read it: `%2E` is a dot.
- *
- * @param {ViteDevServer | undefined} devServer
- * @param {string} requested
- * @returns {boolean}
- */
-function hasRendererFile(devServer, requested) {
-  let pathname;
-  try {
-    pathname = decodeURIComponent(requested);
-  } catch {
-    return false;
-  }
-  if (extname(pathname) === "" && !pathname.startsWith("/.well-known/"))
-    return false;
-  if (!devServer) return publicBuildFile(CLIENT_ROOT, requested) !== undefined;
-  const roots = [devServer.config.root, devServer.config.publicDir].filter(
-    Boolean,
-  );
-  return roots.some((root) => {
-    const file = resolve(root, `.${pathname}`);
-    return (
-      file.startsWith(`${resolve(root)}${sep}`) &&
-      existsSync(file) &&
-      statSync(file).isFile()
-    );
-  });
-}
-
-/**
  * Vite's files in development, the build's in production; else a 404.
  *
  * @param {ViteDevServer | undefined} devServer
@@ -428,7 +400,7 @@ export async function handleRequest(request, response) {
   const devServer = await developmentServer();
   const modules = await loadServerModules(devServer);
   /** @param {string} path */
-  const hasFile = (path) => hasRendererFile(devServer, path);
+  const hasFile = (path) => hasRendererFile(devServer, CLIENT_ROOT, path);
   const owner = requestOwner(request.method, pathname, modules, hasFile);
   if (devServer) response.setHeader("x-dms-route-owner", ownerLabel(owner));
   if (owner.kind === "renderer")
@@ -553,6 +525,7 @@ if (isEntryPoint(import.meta.url)) {
   server.once("error", onListenError);
   server.listen(port, host, () => {
     server.off("error", onListenError);
+    startRenderWorkers(renderWorkerCount());
     void announceReady();
   });
 }
@@ -571,8 +544,9 @@ async function reportServerModules() {
  * Report the server ready. In development Vite and what every page loads
  * would otherwise start with the first request, so they are loaded here:
  * "ready" then means the first page is served without that wait. In
- * production the renderer loads right after, so that ready is not delayed. One
- * that fails to load is reported by the first page.
+ * production the renderer loads meanwhile in the render workers, or right after
+ * without any, so that ready is not delayed. One that fails to load is reported
+ * by the first page.
  */
 async function announceReady() {
   try {
@@ -588,5 +562,6 @@ async function announceReady() {
   const { address, port } = listening;
   await reportReady(address, port);
   await reportServerModules();
-  await ssrRenderer(await developmentServer()).catch(() => {});
+  if (renderWorkerCount() === 0)
+    await ssrRenderer(await developmentServer()).catch(() => {});
 }
