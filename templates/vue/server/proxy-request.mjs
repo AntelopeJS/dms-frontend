@@ -1,4 +1,5 @@
 import { Agent } from "undici";
+import { relayedHeaders } from "./auth/backend.mjs";
 import { backendHeaders } from "./backend-request.mjs";
 import { PLAIN_ANSWER_HEADERS, relayAnswer } from "./proxy-compression.mjs";
 import { sendWithinLimit } from "./proxy-transfers.mjs";
@@ -67,6 +68,7 @@ export async function proxy(request, response, backendProxy, isProxiedPath) {
     headers: {
       ...backendHeaders(request, access),
       ...declaredLength(request),
+      ...relayedHeaders(request, ["if-none-match"]),
       ...PLAIN_ANSWER_HEADERS,
     },
     duplex: "half",

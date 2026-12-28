@@ -1,4 +1,4 @@
-import { BEARER_HEADERS, covers, declaredEndpoints, declaredProxies, isCrossOriginVisit, isOwnOrigin, isUiHeader, matchingEndpoints, ownerOf, PAGE_READS, RELAYED_HEADERS, SAFE_METHODS } from "./contract.mjs";
+import { BEARER_HEADERS, covers, declaredEndpoints, declaredProxies, isCrossOriginVisit, isOwnOrigin, isUiHeader, matchingEndpoints, ownerOf, PAGE_READS, PROXIED_HEADERS, RELAYED_HEADERS, SAFE_METHODS } from "./contract.mjs";
 import { SESSION_AUTHORIZATION, visitorValue } from "./drive.mjs";
 import { MARK } from "./inputs.mjs";
 
@@ -189,7 +189,7 @@ const listedHeadersOnly = {
           continue;
         }
         if (FORWARDED.has(name) || CREDENTIALS.has(name) || !String(value).includes(MARK)) continue;
-        if (RELAYED_HEADERS.has(name) || (proxied.includes(received) && declared.has(name))) continue;
+        if (RELAYED_HEADERS.has(name) || (proxied.includes(received) && (PROXIED_HEADERS.has(name) || declared.has(name)))) continue;
         if (BEARER_HEADERS.has(name) && mayRelayBearer(seen, received)) continue;
         return `the backend received ${shown(received)} with the visitor's ${name}`;
       }

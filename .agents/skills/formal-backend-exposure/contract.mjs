@@ -42,6 +42,9 @@ export const BEARER_HEADERS = new Set(["authorization", "mcp-session-id", "mcp-p
 /** The visitor's headers every backend request may carry, as received. */
 export const RELAYED_HEADERS = new Set(["user-agent", "x-content-language", "x-realtime-session", "x-realtime-connection", "accept", "content-type", "if-match", "origin", "referer"]);
 
+/** The visitor's headers a proxied request may carry, as received, and a page read never does. */
+export const PROXIED_HEADERS = new Set(["if-none-match"]);
+
 /**
  * The visit's path and query as the server reads them, or `undefined` for a
  * target that is not a path on this server.

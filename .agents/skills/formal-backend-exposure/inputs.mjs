@@ -60,6 +60,7 @@ const VISITOR_HEADERS = [
   "accept",
   "content-type",
   "if-match",
+  "if-none-match",
   "referer",
   ...DECLARABLE_HEADERS,
   "x-forwarded-for",
