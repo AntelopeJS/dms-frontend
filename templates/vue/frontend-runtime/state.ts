@@ -137,11 +137,11 @@ export function setDmsServerRuntimeResolver(
 }
 
 /**
- * The runtime of the current application. During a server render it is the
- * request's own: Vue's current instance belongs to the whole process, and can
- * be another request's after an `await`.
+ * The runtime of the current application, if any. During a server render it is
+ * the request's own: Vue's current instance belongs to the whole process, and
+ * can be another request's after an `await`.
  */
-export function useDmsRuntime(): DmsFrontendRuntime {
+export function currentDmsRuntime(): DmsFrontendRuntime | undefined {
   const serverRuntime = serverRuntimeResolver?.();
   if (serverRuntime) return serverRuntime;
   const instance = getCurrentInstance();
@@ -154,7 +154,13 @@ export function useDmsRuntime(): DmsFrontendRuntime {
     ? inject(DMS_RUNTIME_KEY, undefined)
     : undefined;
   if (contextual) return contextual;
-  if (typeof window !== "undefined" && browserRuntime) return browserRuntime;
+  return typeof window === "undefined" ? undefined : browserRuntime;
+}
+
+/** {@link currentDmsRuntime}, which throws outside a Vue application. */
+export function useDmsRuntime(): DmsFrontendRuntime {
+  const runtime = currentDmsRuntime();
+  if (runtime) return runtime;
   throw new Error("DMS runtime is unavailable outside a Vue application");
 }
 

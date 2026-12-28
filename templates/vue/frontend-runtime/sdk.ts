@@ -270,8 +270,8 @@ export async function installDmsPlugins(
   runtime.appContext = appContext;
   if (typeof window !== "undefined" && !runtime.hasNavigationListener) {
     runtime.hasNavigationListener = true;
-    const stopNavigationListener = inertiaRouter.on("before", () => {
-      runtime.currentError.value = null;
+    const stopNavigationListener = inertiaRouter.on("before", ({ detail }) => {
+      if (!detail.visit.prefetch) runtime.currentError.value = null;
     });
     app.onUnmount(() => {
       stopNavigationListener();
