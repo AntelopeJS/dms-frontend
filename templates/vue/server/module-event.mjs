@@ -1,4 +1,3 @@
-import { Readable } from "node:stream";
 import { backend, json, RequestBodyError } from "./auth/backend.mjs";
 import {
   clientIp,
@@ -19,7 +18,11 @@ import {
   writeSession,
 } from "./auth/session.mjs";
 import { renderEmailTemplate } from "./email.mjs";
-import { keepSessionPrivate, routerSafeStatus } from "./proxy-headers.mjs";
+import {
+  isolateStoredFile,
+  keepSessionPrivate,
+  routerSafeStatus,
+} from "./proxy-headers.mjs";
 import {
   isBackendUrl,
   relayableCookies,
@@ -60,6 +63,22 @@ const COOKIE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 /** The sealed cookies of the module that owns sign-in: session, accounts, flows. */
 const RESERVED_COOKIE_PREFIX = "dms_";
 const BODY_TOO_LARGE = "Request body too large";
+const BODY_DROPPED =
+  "The request body was dropped: the route answered and stopped reading it";
+/** How long the body a route left unread is dropped before its connection closes, as the proxy does. */
+const LINGER_MS = 5_000;
+
+/**
+ * How far a route is with the body of its request.
+ *
+ * @typedef {object} BodyState
+ * @property {boolean} reading Whether a reader waits for the next chunk
+ * @property {boolean} answered Whether the route answered
+ * @property {boolean} dropped Whether the rest of the body is dropped
+ */
+
+/** @type {WeakMap<IncomingMessage, BodyState>} */
+const bodyStates = new WeakMap();
 
 /** @param {IncomingMessage} request */
 function requestOrigin(request) {
@@ -82,23 +101,55 @@ function requestHeaders(request) {
 }
 
 /**
- * The request body as a Web stream that errors past `limit` bytes.
+ * The request body, which fails past `limit` bytes. Nothing is read before the
+ * first chunk is asked for, and the request stays open when the reader stops.
  *
  * @param {IncomingMessage} request
  * @param {number} limit
+ * @param {BodyState} state
+ * @returns {AsyncGenerator<Buffer>}
  */
-function limitedBody(request, limit) {
+async function* limitedBody(request, limit, state) {
+  if (state.dropped) throw new Error(BODY_DROPPED);
   let size = 0;
-  return Readable.toWeb(request).pipeThrough(
-    new TransformStream({
-      transform(/** @type {Uint8Array} */ chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit)
-          controller.error(new RequestBodyError(413, BODY_TOO_LARGE));
-        else controller.enqueue(chunk);
-      },
-    }),
-  );
+  state.reading = true;
+  try {
+    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+      size += chunk.byteLength;
+      if (size > limit) throw new RequestBodyError(413, BODY_TOO_LARGE);
+      state.reading = false;
+      if (state.answered) dropIdleBody(request, state);
+      yield chunk;
+      if (state.dropped) throw new Error(BODY_DROPPED);
+      state.reading = true;
+    }
+  } finally {
+    state.reading = false;
+    if (state.answered) dropIdleBody(request, state);
+  }
+}
+
+/**
+ * Reads and drops what a route that answered left of the request body: a body
+ * left part-read keeps the connection from its next request. A reader still
+ * waiting for bytes keeps the body. A client still sending after `LINGER_MS`
+ * loses the connection. Never waited for, so that a slow client does not hold
+ * back the answer.
+ *
+ * @param {IncomingMessage} request
+ * @param {BodyState} state
+ */
+function dropIdleBody(request, state) {
+  setImmediate(() => {
+    if (state.reading || state.dropped) return;
+    state.dropped = true;
+    request.removeAllListeners("readable");
+    request.resume();
+    if (request.complete) return;
+    setTimeout(() => {
+      if (!request.complete) request.socket.destroy();
+    }, LINGER_MS).unref();
+  });
 }
 
 /**
@@ -113,10 +164,14 @@ function webRequest(request, route) {
   const declaredLength = Number(request.headers["content-length"] ?? 0);
   if (hasBody && declaredLength > bodyLimit)
     throw new RequestBodyError(413, BODY_TOO_LARGE);
+  const state = { reading: false, answered: false, dropped: false };
+  if (hasBody) bodyStates.set(request, state);
   return new Request(url, {
     method: request.method,
     headers: requestHeaders(request),
-    body: hasBody ? limitedBody(request, bodyLimit) : undefined,
+    body: hasBody
+      ? ReadableStream.from(limitedBody(request, bodyLimit, state))
+      : undefined,
     duplex: "half",
   });
 }
@@ -316,7 +371,9 @@ function asResponse(result) {
  * Node response; those of a returned `Response` are added to them. A backend
  * answer the handler relays goes out as the proxy relays one: its `Location`
  * on the frontend's origin when the frontend proxies its path, no cookie of
- * another site its fetch reached.
+ * another site its fetch reached. Any answer the handler fetched, from the
+ * storage a backend link redirects to as well, has its file kept apart from the
+ * dashboard.
  *
  * @param {ServerRequest} request
  * @param {ServerResponse} response
@@ -329,18 +386,19 @@ async function writeServerResponse(request, response, result, isProxiedPath) {
     .flat()
     .map(String)
     .concat(relayableCookies(answer));
+  /** @type {Record<string, string>} */
+  const headers = {};
   answer.headers.forEach((value, name) => {
     if (name === "set-cookie") return;
-    response.setHeader(
-      name,
+    headers[name] =
       name === "location" && isBackendUrl(answer.url)
         ? relayedLocation(value, answer.url, isProxiedPath)
-        : value,
-    );
+        : value;
   });
+  if (answer.url) isolateStoredFile(headers);
+  for (const [name, value] of Object.entries(headers))
+    response.setHeader(name, value);
   if (cookies.length) response.setHeader("set-cookie", cookies);
-  if (!answer.headers.has("cache-control"))
-    response.setHeader("cache-control", "no-store");
   keepSessionPrivate(response);
   const status = routerSafeStatus(request, response, answer.status);
   response.writeHead(
@@ -358,15 +416,16 @@ async function writeServerResponse(request, response, result, isProxiedPath) {
 /**
  * Answers a request with the module route it reached. The route's defaults
  * apply first: a request with a state-changing method needs the frontend's
- * own `Origin` unless the route says otherwise. An error the handler lets
- * through reaches the server's error handling with the cookies written so
- * far.
+ * own `Origin` unless the route says otherwise, and no cache keeps the answer
+ * unless the handler states a rule. An error the handler lets through reaches
+ * the server's error handling with that rule and the cookies written so far.
  *
  * @param {Omit<EventContext, "route"> & { route: import("./module-route-types.mjs").ServerRoute, isProxiedPath: (path: string) => boolean }} context See `createServerEvent`, plus `isProxiedPath(pathname)`:
  *   whether the frontend sends that path to the backend
  */
 export async function answerModuleRoute(context) {
   const { request, response, route } = context;
+  response.setHeader("cache-control", "no-store");
   if (
     route.sameOrigin &&
     !SAFE_METHODS.has(request.method) &&
@@ -376,6 +435,14 @@ export async function answerModuleRoute(context) {
     return;
   }
   const event = createServerEvent(context);
-  const result = await route.handler(event);
-  await writeServerResponse(request, response, result, context.isProxiedPath);
+  try {
+    const result = await route.handler(event);
+    await writeServerResponse(request, response, result, context.isProxiedPath);
+  } finally {
+    const state = bodyStates.get(request);
+    if (state) {
+      state.answered = true;
+      dropIdleBody(request, state);
+    }
+  }
 }

@@ -10,7 +10,11 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { createServer as createViteServer, normalizePath } from "vite";
+import {
+  createServer as createViteServer,
+  normalizePath,
+  resolveConfig,
+} from "vite";
 import {
   DEV_FS_DENY,
   denyPrivateFiles,
@@ -18,6 +22,16 @@ import {
 import { addressOf } from "./helpers/net";
 
 const SECRET = "dev-server-private-secret";
+/** Files that hold a credential whatever module they are in. */
+const CREDENTIAL_FILES = [
+  "dev.pem",
+  "dev.key",
+  "dev.p12",
+  "dev.pfx",
+  "dev.cer",
+  "dev.der",
+  ".yarnrc.yml",
+];
 
 async function listen(server: Server): Promise<string> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -48,6 +62,10 @@ function writePrivateFixtures(root: string): void {
     JSON.stringify({ manifest: { privateOptions: SECRET } }),
   );
   writeFixture(root, ".session-secret", SECRET);
+  writeFixture(root, ".npmrc", SECRET);
+  writeFixture(root, ".ajs-dms-meta.json", SECRET);
+  for (const name of CREDENTIAL_FILES)
+    writeFixture(root, `frontend-modules/shop/certs/${name}`, SECRET);
   writeFixture(
     root,
     "frontend-modules/shop/dms.server.ts",
@@ -68,6 +86,12 @@ function writePrivateFixtures(root: string): void {
     "frontend-modules/shop/layers/base/app/util.ts",
     "export const util = 1;\n",
   );
+  for (const file of ["server-modules.generated.js", "assets/token.js"])
+    writeFixture(
+      root,
+      `dist/server-modules/${file}`,
+      `export const token = "${SECRET}";\n`,
+    );
 }
 
 const PRIVATE_PATHS = [
@@ -80,9 +104,17 @@ const PRIVATE_PATHS = [
   "/.manifest-cache.json",
   "/.manifest-cache.json?raw",
   "/.manifest-cache.json?import",
+  "/.ajs-dms-meta.json",
+  "/.ajs-dms-meta.json?raw",
+  "/.ajs-dms-meta.json?import",
   "/@id/.session-secret",
   "/@id/.session-secret?raw",
   "/@id/.session-secret?import&raw",
+  ...CREDENTIAL_FILES.flatMap((name) =>
+    ["", "?raw", "?import&raw"].map(
+      (query) => `/frontend-modules/shop/certs/${name}${query}`,
+    ),
+  ),
   "/frontend-modules/shop/dms.server.ts",
   "/frontend-modules/shop/dms.server.ts?raw",
   "/frontend-modules/shop/server/token.ts",
@@ -92,6 +124,10 @@ const PRIVATE_PATHS = [
   "/frontend-modules/shop/layers/base/server/sign.ts?import&raw",
   "/frontend-modules/shop/layers/base/../base/server/sign.ts",
   "/@id/frontend-modules/shop/server/token.ts",
+  "/dist/server-modules/server-modules.generated.js",
+  "/dist/server-modules/server-modules.generated.js?raw",
+  "/dist/server-modules/server-modules.generated.js?import&raw",
+  "/dist/server-modules/assets/token.js",
 ];
 
 void describe("private files the development server refuses", () => {
@@ -140,6 +176,9 @@ void describe("private files the development server refuses", () => {
       "generated-server-options.json",
       ".manifest-cache.json",
       ".session-secret",
+      ".ajs-dms-meta.json",
+      ".npmrc",
+      ...CREDENTIAL_FILES.map((name) => `frontend-modules/shop/certs/${name}`),
       "frontend-modules/shop/layers/base/server/sign.ts",
     ]) {
       const response = await fetch(
@@ -204,5 +243,14 @@ void describe("private files the development server refuses", () => {
     } finally {
       await vite.close();
     }
+  });
+});
+
+void describe("the deny list of the development server", () => {
+  void it("keeps every file Vite refuses by default, which the list replaces", async () => {
+    const { server } = await resolveConfig({ configFile: false }, "serve");
+    assert.ok(server.fs.deny.length > 0);
+    for (const pattern of server.fs.deny)
+      assert.ok(DEV_FS_DENY.includes(pattern), pattern);
   });
 });

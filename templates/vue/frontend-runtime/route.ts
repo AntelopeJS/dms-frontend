@@ -297,6 +297,9 @@ function visitInBrowser(
   });
 }
 
+/** The redirects one navigation follows, as many as browsers do for a request. */
+const MAX_REDIRECTS = 20;
+
 /**
  * Like Vue Router, a navigation that only changes the query or hash keeps the
  * page mounted: without preserveState, Inertia remounts the page component on
@@ -310,6 +313,7 @@ export async function visit(
   runtime: DmsFrontendRuntime,
   to: RouteLocationRaw,
   options: DmsNavigationOptions = {},
+  redirects = 0,
 ): Promise<void> {
   const given = locationToUrl(runtime, to);
   const url = /^[?#]/.test(given) ? parseRoute(runtime, given).fullPath : given;
@@ -324,7 +328,13 @@ export async function visit(
   const target = parseRoute(runtime, url);
   const result = await runMiddleware(runtime, target);
   if (result === false || navigation !== runtime.navigations) return;
-  if (result !== undefined) return visit(runtime, result, options);
+  if (result !== undefined) {
+    if (redirects === MAX_REDIRECTS)
+      throw new Error(
+        `Too many middleware redirects, the last one from ${url}`,
+      );
+    return visit(runtime, result, options, redirects + 1);
+  }
   if (runtime.isServer) {
     runtime.serverRedirect = url;
     return;

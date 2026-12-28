@@ -2,11 +2,14 @@ import { relative, resolve, sep } from "node:path";
 
 const PRIVATE_FILE_NAMES = new Set([
   "generated-server-options.json",
+  ".ajs-dms-meta.json",
   ".manifest-cache.json",
   ".session-secret",
 ]);
 const SERVER_ENTRY = /^dms\.server\./;
 const MODULES_DIRECTORY = "frontend-modules";
+/** Where a build writes the modules' server code, under the workspace root. */
+const SERVER_BUNDLE = ["dist", "server-modules"];
 const FORBIDDEN_STATUS = 403;
 
 /**
@@ -17,7 +20,9 @@ const FORBIDDEN_STATUS = 403;
 export const DEV_FS_DENY = [
   ".env",
   ".env.*",
-  "*.{crt,pem}",
+  "*.{crt,pem,key,p12,pfx,cer,der}",
+  ".npmrc",
+  ".yarnrc.yml",
   "**/.git/**",
   ...PRIVATE_FILE_NAMES,
   "dms.server.*",
@@ -26,9 +31,10 @@ export const DEV_FS_DENY = [
 
 /**
  * Whether `file`, an absolute path, is private: a generated secret-bearing
- * file, a module's server entry, or a file under a `server/` directory of a
- * module materialized under `root`. Compared without case, as a
- * case-insensitive file system would serve them.
+ * file, a module's server entry, a file under a `server/` directory of a
+ * module materialized under `root`, or the server code a former build left
+ * there. Compared without case, as a case-insensitive file system would serve
+ * them.
  *
  * @param {string} file
  * @param {string} root
@@ -38,6 +44,8 @@ export function isPrivateFile(file, root) {
   const name = (resolve(file).split(/[\\/]/).at(-1) ?? "").toLowerCase();
   if (PRIVATE_FILE_NAMES.has(name) || SERVER_ENTRY.test(name)) return true;
   const segments = relative(root, file).toLowerCase().split(/[\\/]/);
+  if (SERVER_BUNDLE.every((name, index) => segments[index] === name))
+    return true;
   return (
     segments[0] === MODULES_DIRECTORY &&
     segments.slice(1, -1).includes("server")

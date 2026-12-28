@@ -112,6 +112,7 @@ export function setDmsAsyncDataScope(scope: string | undefined): void {
   const runtime = useDmsRuntime();
   if (runtime.asyncDataScope === scope) return;
   runtime.asyncDataScope = scope;
+  for (const drop of runtime.carriedAsyncData) drop();
   const shown = [...runtime.boundAsyncData].map((entry) => ({
     entry,
     loaded: entry.result.status.value !== "idle",

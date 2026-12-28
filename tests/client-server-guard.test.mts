@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -101,6 +107,44 @@ void describe("server code in the client bundle", () => {
     await assert.rejects(
       buildClient(root, moduleRoot, join(root, "main.ts")),
       /Server code in the client bundle: .*dms\.server\.ts/,
+    );
+  });
+
+  void it("rejects a web worker that imports a module's server/ file", async () => {
+    const { root, moduleRoot } = workspace();
+    writeFixture(
+      moduleRoot,
+      "app/work.ts",
+      `import { secret } from "../server/secret";\npostMessage(secret);\n`,
+    );
+    writeFixture(
+      root,
+      "main.ts",
+      `new Worker(new URL("./frontend-modules/shop/app/work.ts", import.meta.url), { type: "module" });\n`,
+    );
+    await assert.rejects(
+      buildClient(root, moduleRoot, join(root, "main.ts")),
+      /Server code in the client bundle: .*server\/secret\.ts/,
+    );
+  });
+
+  void it("rejects server code when the workspace is reached through a symlink", async () => {
+    const { root } = workspace();
+    const link = `${root}-link`;
+    symlinkSync(root, link, "junction");
+    workspaces.push(link);
+    writeFixture(
+      root,
+      "main.ts",
+      `import { secret } from "#shop/server/secret";\nconsole.log(secret);\n`,
+    );
+    await assert.rejects(
+      buildClient(
+        link,
+        join(link, "frontend-modules", "shop"),
+        join(link, "main.ts"),
+      ),
+      /Server code in the client bundle: .*server\/secret\.ts/,
     );
   });
 

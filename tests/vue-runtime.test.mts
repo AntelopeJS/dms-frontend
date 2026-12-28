@@ -357,6 +357,31 @@ function registerServerNavigationTests(): void {
     );
     assert.deepEqual(seen, ["success /data?tab=b", "finish"]);
   });
+
+  void it("fails a navigation whose middlewares never stop redirecting", async (context) => {
+    context.after(() => registerGlobalMiddleware());
+    const { app } = application("server", {}, true);
+    let runs = 0;
+    await registerGlobalMiddleware((to) => {
+      if (++runs > 1_000) return undefined;
+      return to.path === "/login" ? "/orders" : "/login";
+    });
+    await assert.rejects(
+      app.runWithContext(() => navigateDms("/orders")),
+      /Too many middleware redirects/,
+    );
+  });
+
+  void it("follows a long but finite chain of redirects", async (context) => {
+    context.after(() => registerGlobalMiddleware());
+    const { app, runtime } = application("server", {}, true);
+    await registerGlobalMiddleware((to) => {
+      const step = Number(to.path.slice("/step-".length));
+      return step < 20 ? `/step-${step + 1}` : undefined;
+    });
+    await app.runWithContext(() => navigateDms("/step-0"));
+    assert.equal(runtime.serverRedirect, "/step-20");
+  });
 }
 
 void describe("Vue request runtime", () => {

@@ -58,7 +58,8 @@ export interface DmsPublicSession {
 export interface DmsServerEvent {
   /**
    * The request, Web-standard. Its body stream stops at the route's body
-   * limit (64 KiB by default) with a 413.
+   * limit (64 KiB by default) with a 413. Start reading the body before the
+   * handler answers: what it left unread is dropped, and a later read fails.
    */
   request: Request;
   url: URL;

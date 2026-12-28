@@ -8,6 +8,7 @@ import {
   requireBackendUrl,
   resolveBootstrapSecret,
   type SetupWorkspaceResult,
+  writtenUrl,
 } from "../common";
 import {
   cachedAge,
@@ -77,7 +78,7 @@ export async function runPrepare(options: PrepareOptions): Promise<void> {
       options.bootstrapSecret,
       options.backendUrl,
     );
-    writeHeader("prepare", [backendUrl]);
+    writeHeader("prepare", [writtenUrl(backendUrl)]);
     result = await setUpWorkspace({
       backendUrl,
       force: !!options.force,

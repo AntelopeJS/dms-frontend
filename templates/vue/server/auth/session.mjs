@@ -188,7 +188,9 @@ function cookieIdentity(line) {
 /**
  * Adds a `Set-Cookie` line, in place of any line the response already holds
  * for the same cookie: the last write of a cookie in a request is the one the
- * browser keeps, whatever order it reads the lines in.
+ * browser keeps, whatever order it reads the lines in. An answer that states
+ * no cache rule of its own then goes out private, a refusal or a redirect
+ * included: a shared cache would hand the cookie to the next visitor.
  *
  * @param {import("node:http").ServerResponse} response
  * @param {string} name
@@ -206,6 +208,8 @@ function appendCookie(response, name, value, cookieAttributes) {
     "set-cookie",
     current.length ? [cookie, ...current] : cookie,
   );
+  if (!response.hasHeader("cache-control"))
+    response.setHeader("cache-control", "private, no-cache");
 }
 
 /**

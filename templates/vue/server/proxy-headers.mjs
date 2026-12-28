@@ -95,7 +95,7 @@ const UNSANDBOXED_TYPE =
  *
  * @param {Record<string, string>} headers The backend's headers, by lower-case name
  */
-function isolateStoredFile(headers) {
+export function isolateStoredFile(headers) {
   headers["x-content-type-options"] ??= "nosniff";
   const type = headers["content-type"] ?? "";
   const isFile = "content-disposition" in headers || /xml/i.test(type);
