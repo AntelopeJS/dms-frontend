@@ -75,8 +75,13 @@ async function prepareTypes(): Promise<PreparationResult> {
   );
   await tasks.run(
     "Declaring the .vue files",
-    async () => emitVueDeclarations(context, layers, writeTsconfig),
-    { done: "Declared the .vue files" },
+    async () => emitVueDeclarations(context, layers, writeTsconfig, out),
+    {
+      done: (isReused) =>
+        isReused
+          ? "Kept the declarations of the .vue files, unchanged"
+          : "Declared the .vue files",
+    },
   );
   await publishStaging(staging, out);
   return {

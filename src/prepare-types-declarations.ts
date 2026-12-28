@@ -6,10 +6,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { CliError, pluralize } from "@antelopejs/core/cli";
 import { describeChildFailure } from "./child-output";
 import { runFramedCommand, toPosixPath } from "./common";
+import {
+  declarationsRun,
+  PRELOAD_OPTIONS,
+  recordVueDeclarations,
+  reuseVueDeclarations,
+} from "./prepare-types-record";
 import { readTsconfig } from "./tsconfig-files";
 import type { ResolvedLayer } from "./common";
 import {
@@ -109,12 +115,20 @@ function keepVueDeclarations(directory: string): void {
  * may write nothing outside `context.workspace`: the declaration of a `.ts`
  * file a component imports from another drive than the sources is refused, not
  * written beside that file.
+ *
+ * `vue-tsc` does not run when it would write the declarations of the previous
+ * run at `out` again: they are taken over. A verbose run shows what `vue-tsc`
+ * prints, so it always runs it.
+ *
+ * @param out The directory `--out` names, which `context.workspace` takes the place of
+ * @returns Whether the declarations are those of the previous run
  */
 export async function emitVueDeclarations(
   context: VerificationContext,
   layers: ResolvedLayer[],
   writeTsconfig: (rootDir: string) => void,
-): Promise<void> {
+  out: string,
+): Promise<boolean> {
   const workspace = realpathSync.native(context.workspace);
   const table = layerTable(workspace, layers);
   const config = join(workspace, DECLARATIONS_CONFIG);
@@ -129,11 +143,15 @@ export async function emitVueDeclarations(
       2,
     )}\n`,
   );
+  const run = declarationsRun(workspace, out, table);
+  const reused = context.isVerbose ? undefined : reuseVueDeclarations(run);
+  if (reused !== undefined) {
+    rmSync(config, { force: true });
+    writeTsconfig(reused);
+    return true;
+  }
   const typecheckArguments = [
-    "--import",
-    "./workspace-writes.mjs",
-    "--import",
-    "./typecheck-loader.mjs",
+    ...PRELOAD_OPTIONS,
     "./node_modules/vue-tsc/bin/vue-tsc.js",
     "--project",
     DECLARATIONS_CONFIG,
@@ -187,7 +205,16 @@ export async function emitVueDeclarations(
     (component) => !existsSync(declarationOf(emitted, rootDir, component)),
   );
   if (missing.length === 0) {
-    if (listing.length > 0 || components.length === 0) return;
+    if (listing.length > 0 || components.length === 0) {
+      recordVueDeclarations(
+        run,
+        rootDir,
+        listing
+          .filter((line) => /^\S/.test(line))
+          .map((line) => resolve(workspace, line)),
+      );
+      return false;
+    }
     throw new CliError({
       title:
         "The files the .vue files of the sources import could not be listed",
