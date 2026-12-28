@@ -1,5 +1,64 @@
 # Changelog
 
+## v0.16.0
+
+[compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.15.0...v0.16.0)
+
+### 🔥 Performance
+
+- **ci:** Run the prepare-types CLI journeys in a job of their own ([#521](https://github.com/AntelopeJS/dms-frontend/pull/521))
+- **ci:** Run the journeys on twelve shards and split the two longest ([#522](https://github.com/AntelopeJS/dms-frontend/pull/522))
+- **ci:** Drop the ubuntu gate the verdict job repeats ([#523](https://github.com/AntelopeJS/dms-frontend/pull/523))
+- **ci:** Install Chromium's packages only when missing and save the e2e cache nightly ([#524](https://github.com/AntelopeJS/dms-frontend/pull/524))
+- **build:** Compress as many client assets at once as there are CPUs ([#525](https://github.com/AntelopeJS/dms-frontend/pull/525))
+- **build:** Build the bundles at once and add --no-compress ([#526](https://github.com/AntelopeJS/dms-frontend/pull/526))
+- **server:** Stop the work for a client that left its page ([#530](https://github.com/AntelopeJS/dms-frontend/pull/530))
+- **server:** Render pages in worker threads when DMS_RENDER_WORKERS is set ([#531](https://github.com/AntelopeJS/dms-frontend/pull/531))
+- **proxy:** Relay If-None-Match so an unchanged answer is not sent again ([#536](https://github.com/AntelopeJS/dms-frontend/pull/536))
+- **server:** Reuse page reads that have hooks when a page renders again ([#537](https://github.com/AntelopeJS/dms-frontend/pull/537))
+- **prepare-types:** Run vue-tsc once, and not at all when nothing it reads changed ([#546](https://github.com/AntelopeJS/dms-frontend/pull/546))
+- **ci:** Start one stack for the smoke journeys ([0d37802](https://github.com/AntelopeJS/dms-frontend/commit/0d37802130f8bdc400711daad9b9c8db262f1e0c))
+
+### 🩹 Fixes
+
+- **auth:** Keep sessions and guards working on writes, links and redirects (W682491ed-29) ([#527](https://github.com/AntelopeJS/dms-frontend/pull/527))
+- Patch defects found in a full-repo review (W682491ed-29) ([#520](https://github.com/AntelopeJS/dms-frontend/pull/520))
+- **runtime:** Keep refreshDmsPageData from starving under frequent events ([#528](https://github.com/AntelopeJS/dms-frontend/pull/528))
+- **deps:** Update oxc-parser to ^0.164.0 ([#535](https://github.com/AntelopeJS/dms-frontend/pull/535))
+- **cli:** Rebuild on new sign-in endpoints, advise locale messages that compile, and read dotted module ids ([#543](https://github.com/AntelopeJS/dms-frontend/pull/543))
+- **server:** Warn once without server modules, relay redirects past built files, and keep Vite plugin classes whole ([#544](https://github.com/AntelopeJS/dms-frontend/pull/544))
+- **runtime:** Keep the error page on hover, follow links with a bare %, and read paths with $fetch.raw ([#542](https://github.com/AntelopeJS/dms-frontend/pull/542))
+- Correct session, module route and dev server handling ([#548](https://github.com/AntelopeJS/dms-frontend/pull/548))
+
+### 💅 Refactors
+
+- **verify-source:** Require the bundle loader ([db8d8fa](https://github.com/AntelopeJS/dms-frontend/commit/db8d8fa0dcd6333d797053d8c3ca2500c8874275))
+
+### 📦 Build
+
+- **deps:** Move dms to ~0.33.0 and interface-dms to ~0.23.0 ([#518](https://github.com/AntelopeJS/dms-frontend/pull/518))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @types/node to ^24.19.5 ([#532](https://github.com/AntelopeJS/dms-frontend/pull/532))
+- **deps:** Update pnpm to v10.34.10 ([#533](https://github.com/AntelopeJS/dms-frontend/pull/533))
+- **deps:** Update dependency @antelopejs/core to v1.27.1 ([#519](https://github.com/AntelopeJS/dms-frontend/pull/519))
+
+### ✅ Tests
+
+- **run-lock:** Let the racing processes sleep between trials ([#538](https://github.com/AntelopeJS/dms-frontend/pull/538))
+- **typecheck:** Check two declaration files instead of every package's ([#539](https://github.com/AntelopeJS/dms-frontend/pull/539))
+- **linger-limit:** Run the fixtures under a 2 s limit ([#541](https://github.com/AntelopeJS/dms-frontend/pull/541))
+- **e2e:** Decode split symbols, print a fake backend's failure, and correct four statements in the docs ([#545](https://github.com/AntelopeJS/dms-frontend/pull/545))
+- Drop the waits and builds the assertions do not need ([513ae43](https://github.com/AntelopeJS/dms-frontend/commit/513ae43b110d2ad157d2a9e23bc253c1044b991f))
+- Remove tests that cannot fail or repeat another test ([0456171](https://github.com/AntelopeJS/dms-frontend/commit/0456171a3253747b50c60d6d62c7b647a6e9b75a))
+- **e2e:** Stop two journeys failing by chance ([f7aef41](https://github.com/AntelopeJS/dms-frontend/commit/f7aef415e9dbabf4596a1c90faf4e61ec9bbe218))
+- Check the cases two tests only named ([3c40f4f](https://github.com/AntelopeJS/dms-frontend/commit/3c40f4fee64b68f183c3fb06c03a0111eef3b9e0))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.15.0
 
 [compare changes](https://github.com/AntelopeJS/dms-frontend/compare/v0.14.0...v0.15.0)
