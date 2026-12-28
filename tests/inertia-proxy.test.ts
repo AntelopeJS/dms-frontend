@@ -1,8 +1,10 @@
 import * as assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage } from "node:http";
 import { describe, it } from "node:test";
 import { addressOf } from "./helpers/net";
 import { isText } from "./helpers/guards";
+import { isJsonValue, jsonAt, type JsonValue } from "./helpers/json";
 import {
   FRESH_SHARED,
   accountCookie,
@@ -218,6 +220,110 @@ void describe("public endpoints through the proxy", () => {
       delete process.env.DMS_PUBLIC_ENDPOINTS;
       frontend.close();
       backend.close();
+    }
+  });
+});
+
+const REVALIDATED = {
+  vary: "Origin, Accept-Encoding",
+  "cache-control": "private, no-cache",
+};
+
+async function frontendWithTags(
+  bodyOf: (request: IncomingMessage) => JsonValue,
+) {
+  const backend = createServer((request, response) => {
+    const body = JSON.stringify(bodyOf(request));
+    const digest = createHash("sha1").update(body).digest("base64url");
+    const headers = { ...REVALIDATED, etag: `W/"${digest}"` };
+    if (request.headers["if-none-match"] === headers.etag) {
+      response.writeHead(304, headers).end();
+      return;
+    }
+    response
+      .writeHead(200, { ...headers, "content-type": "application/json" })
+      .end(body);
+  });
+  await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+  process.env.DMS_API_BASE_URL = `http://127.0.0.1:${addressOf(backend).port}`;
+  const runtime = await server;
+  const frontend = createServer(runtime.handleRequestSafely);
+  await new Promise<void>((resolve) =>
+    frontend.listen(0, "127.0.0.1", resolve),
+  );
+  const base = `http://127.0.0.1:${addressOf(frontend).port}`;
+  const get = async (path: string, headers: Record<string, string> = {}) => {
+    const answer = await fetch(`${base}${path}`, { headers });
+    return {
+      status: answer.status,
+      etag: answer.headers.get("etag") ?? "",
+      vary: answer.headers.get("vary"),
+      cacheControl: answer.headers.get("cache-control"),
+      body: await answer.text(),
+    };
+  };
+  const close = () => {
+    frontend.close();
+    backend.close();
+  };
+  return { get, close };
+}
+
+void describe("an answer the client already holds", () => {
+  void it("relays the client's tag, and the backend's 304 as it came", async () => {
+    const { get, close } = await frontendWithTags(() => ["row"]);
+    try {
+      const { etag } = await get("/api/items");
+      assert.deepEqual(await get("/api/items", { "if-none-match": etag }), {
+        status: 304,
+        etag,
+        vary: REVALIDATED.vary,
+        cacheControl: REVALIDATED["cache-control"],
+        body: "",
+      });
+    } finally {
+      close();
+    }
+  });
+
+  void it("never takes one user's tag for another user's answer", async () => {
+    const { get, close } = await frontendWithTags((request) => [
+      `rows of ${request.headers.authorization}`,
+    ]);
+    const cookieOf = (accessToken: string) =>
+      sessionCookie({ accessToken, persistent: false, user: { id: "user" } });
+    try {
+      const alice = { cookie: await cookieOf("alice") };
+      const bob = { cookie: await cookieOf("bob") };
+      const { etag } = await get("/api/items", alice);
+      const held = { "if-none-match": etag };
+      const other = await get("/api/items", { ...bob, ...held });
+      assert.equal(other.status, 200);
+      assert.equal(other.body, '["rows of Bearer bob"]');
+      const own = await get("/api/items", { ...alice, ...held });
+      assert.equal(own.status, 304);
+    } finally {
+      close();
+    }
+  });
+
+  void it("renders a page in full for a visit that carries the tag of its page read", async () => {
+    const { get, close } = await frontendWithTags(() => ({
+      ...PAGE,
+      shared: SHARED,
+    }));
+    try {
+      const { etag } = await get("/dms/page?path=%2Farticles");
+      const visit = await get("/articles", {
+        "x-inertia": "true",
+        "if-none-match": etag,
+      });
+      assert.equal(visit.status, 200);
+      const page: unknown = JSON.parse(visit.body);
+      assert.ok(isJsonValue(page));
+      assert.deepEqual(jsonAt(page, "props", "page"), PAGE);
+    } finally {
+      close();
     }
   });
 });

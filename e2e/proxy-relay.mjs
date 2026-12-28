@@ -13,6 +13,7 @@ const CLIENT_HEADERS = {
   accept: "application/x-test",
   "content-type": "application/x-test",
   "if-match": '"v1"',
+  "if-none-match": '"v2"',
   origin: "https://origin.example",
   referer: "https://origin.example/page",
 };
@@ -54,7 +55,7 @@ async function relayRequest(server, extra = {}, drop = []) {
   return server.backend.to("/hook/relay")[before];
 }
 
-const RELAYED = ["user-agent", "x-content-language", "x-realtime-session", "x-realtime-connection", "accept", "content-type", "if-match", "origin", "referer"];
+const RELAYED = ["user-agent", "x-content-language", "x-realtime-session", "x-realtime-connection", "accept", "content-type", "if-match", "if-none-match", "origin", "referer"];
 const NEVER = ["cookie", "authorization", "x-other", "x-dms-bootstrap"];
 
 export const journeys = [
