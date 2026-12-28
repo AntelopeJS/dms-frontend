@@ -182,7 +182,7 @@ export const journeys = [
         await server.stop();
         observe(ctx, "a port another process holds", { code, log }, [
           ctx.holds("the server stops with a failure instead of moving on", code === 1, code),
-          ctx.holds("the output names the port and the cause", log.includes(`cannot listen on 0.0.0.0:${taken}`) || log.includes(String(taken)), log.slice(-400)),
+          ctx.holds("the output names the port and the cause", log.includes(`Port ${taken} is already in use`), log.slice(-400)),
         ]);
       } finally {
         holder.close();
