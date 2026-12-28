@@ -111,6 +111,21 @@ void describe("Route of the page", () => {
     });
   });
 
+  void it("gives a parameter that is not valid percent-encoding as the URL writes it", () => {
+    const app = createSSRApp({ render: () => null });
+    provideDmsFrontendRuntime(
+      app,
+      createDmsFrontendRuntime(undefined, {}, true),
+    );
+    app.runWithContext(() => {
+      hydrateDmsPageProps(pageProps("/rates/100%"), "/rates/100%/a%20b");
+      assert.deepEqual(useDmsRoute("/rates/:rate/:name").params, {
+        rate: "100%",
+        name: "a b",
+      });
+    });
+  });
+
   void it("gives a plugin its own request's URL during a server render", async () => {
     const Page: DefineComponent = defineComponent({
       setup: () => () => h("p", "page"),

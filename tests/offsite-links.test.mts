@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { type App, type Component, createRenderer, h } from "vue";
+import { createI18n } from "vue-i18n";
 import { isFunction, isText } from "./helpers/guards";
 import { inertiaPage } from "./helpers/inertia-page";
 
@@ -63,6 +64,7 @@ const { router } = await import("@inertiajs/vue3");
 const {
   DmsLink,
   createDmsFrontendRuntime,
+  installDmsPlugins,
   keepDmsRouterOnSite,
   provideDmsFrontendRuntime,
   setupFrontendModules,
@@ -99,7 +101,11 @@ interface Element {
   children: Element[];
 }
 
-function mount(root: Component): Element {
+function mount(
+  root: Component,
+  runtime = createDmsFrontendRuntime(),
+  install: (app: App) => void = () => {},
+): Element {
   const element = (tag: string): Element => ({
     tag,
     listeners: new Map(),
@@ -124,7 +130,8 @@ function mount(root: Component): Element {
   });
   const container = element("#root");
   const app: App = renderer.createApp(root);
-  provideDmsFrontendRuntime(app, createDmsFrontendRuntime());
+  provideDmsFrontendRuntime(app, runtime);
+  install(app);
   app.mount(container);
   const [first] = container.children;
   assert.ok(first, "the component drew an element");
@@ -284,6 +291,19 @@ void describe("A click on a DmsLink of this site", () => {
     assert.deepEqual(requests, []);
   });
 
+  void it("visits a page whose parameter holds a bare percent sign", async () => {
+    await guardNavigations(false);
+    const runtime = createDmsFrontendRuntime();
+    runtime.currentRoutePattern = "/rates/:rate";
+    await press(
+      mount(
+        { render: () => h(DmsLink, { to: "/rates/100%", prefetch: false }) },
+        runtime,
+      ),
+    );
+    assert.deepEqual(requests, [`GET ${SITE.origin}/rates/100%`]);
+  });
+
   void it("sends the method and options written as attributes", async () => {
     await guardNavigations(false);
     const button = link({
@@ -298,6 +318,34 @@ void describe("A click on a DmsLink of this site", () => {
     await settle();
     await press(button);
     assert.deepEqual(requests, [`POST ${SITE.origin}/orders/2`]);
+  });
+});
+
+void describe("An error page shown in place of the page", () => {
+  void it("stays while a hovered link is prefetched, and goes once the link is clicked", async () => {
+    await setupFrontendModules([]);
+    const runtime = createDmsFrontendRuntime();
+    const link = mount(
+      { render: () => h(DmsLink, { to: "/legal" }, () => "link") },
+      runtime,
+      (app) =>
+        void installDmsPlugins(
+          app,
+          createI18n({ legacy: false, locale: "en", messages: {} }).global,
+          runtime,
+          async () => ({}),
+          [],
+        ),
+    );
+    const failure = new Error("The page failed");
+    runtime.currentError.value = failure;
+    for (const listener of link.listeners.get("onMouseenter") ?? [])
+      listener(pointerEvent(link));
+    await settle();
+    assert.deepEqual(requests, [`GET ${SITE.origin}/legal`]);
+    assert.equal(runtime.currentError.value, failure);
+    await press(link);
+    assert.equal(runtime.currentError.value, null);
   });
 });
 

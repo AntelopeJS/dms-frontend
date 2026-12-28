@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { describe, it } from "node:test";
 import { router } from "@inertiajs/vue3";
+import { ofetch } from "ofetch";
 import { createI18n } from "vue-i18n";
 import {
   $fetch,
@@ -22,6 +24,7 @@ import {
   application,
   registerGlobalMiddleware,
 } from "./fixtures/vue-runtime.mts";
+import { addressOf } from "./helpers/net";
 
 type PopstateListener = (event: Pick<PopStateEvent, "state">) => void;
 
@@ -343,6 +346,35 @@ void describe("the helpers of a DMS runtime", () => {
         ],
       ],
     );
+  });
+
+  void it("reads a path through the server's fetch for raw requests, with the created defaults and hooks", async (context) => {
+    const server = createServer((request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.setHeader("x-total", "2");
+      response.statusCode = 201;
+      response.end(JSON.stringify([request.url, request.headers["x-tenant"]]));
+    });
+    context.after(() => server.close());
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const seen: number[] = [];
+    const { app, runtime } = application("raw");
+    runtime.serverFetch = ofetch.create({
+      baseURL: `http://127.0.0.1:${addressOf(server).port}`,
+    });
+    const fetcher = $fetch.create({
+      headers: { "x-tenant": "a" },
+      onResponse({ response }) {
+        seen.push(response.status);
+      },
+    });
+    const response = await app.runWithContext(() => fetcher.raw("/api/items"));
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get("x-total"), "2");
+    assert.deepEqual(response._data, ["/api/items", "a"]);
+    assert.deepEqual(seen, [201]);
   });
 
   void it("keeps the language chosen last when an earlier one loads slower", async () => {
