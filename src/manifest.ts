@@ -123,12 +123,14 @@ function errorCode(err: ErrorProperties): string | undefined {
  * The URL of an endpoint of the backend. The command line rejects a URL fetch
  * cannot use, but a discovered backend never went through that check. A
  * trailing slash of the backend URL is dropped, so `http://host/` and
- * `http://host` reach the same endpoint.
+ * `http://host` reach the same endpoint, and so are its query and fragment.
  */
 export function backendEndpoint(backendUrl: string, path: string): URL {
   try {
-    const base = parseBackendUrl(backendUrl).replace(/\/+$/, "");
-    return new URL(`${base}${path}`);
+    const base = new URL(parseBackendUrl(backendUrl));
+    base.search = "";
+    base.hash = "";
+    return new URL(`${base.href.replace(/\/+$/, "")}${path}`);
   } catch (err) {
     if (!(err instanceof UsageError)) throw err;
     throw new CliError(
