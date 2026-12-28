@@ -18,8 +18,9 @@ import type {
 export const FRONTEND_DECLARATION_FIELD = "dmsFrontend";
 const FRONTEND_SOURCE_DIR = "frontend-vue";
 const RENDERER = { name: "vue", version: "3" };
-const CONFIG_VAR_PATTERN = /\$\{@([^.}]+)\.([^}]+)\}/g;
-const PURE_CONFIG_VAR = /^\$\{@([^.}]+)\.([^}]+)\}$/;
+/** A reference as AntelopeJS reads it: a module id may hold dots. */
+const CONFIG_VAR_PATTERN = /\$\{@([^{}]+)\.([A-Za-z_][A-Za-z0-9_]*)\}/g;
+const PURE_CONFIG_VAR = /^\$\{@([^{}]+)\.([A-Za-z_][A-Za-z0-9_]*)\}$/;
 /** AntelopeJS's file that replaces the `antelopeJs` block of package.json. */
 const MODULE_MANIFEST_FILE = "antelope.module.json";
 
