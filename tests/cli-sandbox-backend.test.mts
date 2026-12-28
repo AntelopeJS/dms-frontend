@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 import { createServer as createHttpServer } from "node:http";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { addressOf } from "./helpers/net";
 import {
@@ -7,6 +8,7 @@ import {
   BACKEND_URL,
   SESSION_SECRET,
   builtWorkspace,
+  workspaceDir,
   listenOnFreePort,
   closeServer,
 } from "./fixtures/cli-sandbox.mts";
@@ -146,6 +148,30 @@ void describe("telling the backend where the dashboard is", () => {
       }
       assert.deepEqual([...new Set(hosts)], [expected]);
     });
+});
+
+void describe("a backend URL that holds credentials", () => {
+  void it("keeps them out of what prepare and workspaces print", async () => {
+    const url = "http://admin:hunter2@127.0.0.1:9/?token=query-token";
+    const prepared = await runCli(["prepare", "-b", url]);
+    assert.match(
+      prepared.stderr,
+      /ajs dms prepare {2}http:\/\/127\.0\.0\.1:9\n/,
+    );
+    assert.doesNotMatch(
+      prepared.stderr + prepared.stdout,
+      /hunter2|query-token/,
+    );
+
+    const directory = join(workspaceDir(url), ".ajs-dms-meta.json");
+    const listed = await runCli(["workspaces", "--json"], {
+      files: {
+        [directory]: JSON.stringify({ backendUrl: url, workspaceKey: url }),
+      },
+    });
+    assert.match(listed.stdout, /"backendUrl": "http:\/\/127\.0\.0\.1:9"/);
+    assert.doesNotMatch(listed.stderr + listed.stdout, /hunter2|query-token/);
+  });
 });
 
 void describe("telling a skipped prepare from a failed one", () => {

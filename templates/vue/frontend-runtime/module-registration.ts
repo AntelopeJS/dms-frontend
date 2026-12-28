@@ -262,6 +262,8 @@ export interface DmsFrontendRuntime {
    * `setDmsAsyncDataScope` read again.
    */
   boundAsyncData: Set<AsyncDataEntry<unknown>>;
+  /** Each drops the previous key's data a reactive key still shows. */
+  carriedAsyncData: Set<() => void>;
   /** Counts the navigations asked for: a newer one stops the one before. */
   navigations: number;
   /** Orders the data no caller shows, the least recently shown first. */

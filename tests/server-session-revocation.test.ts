@@ -34,6 +34,9 @@ export default defineDmsServer((server) => {
   const read = (event) => ({ read: event.session.read()?.refreshToken ?? null });
   server.registerRoute("GET", "/api/_fixture/session", read);
   server.registerRoute("POST", "/api/_fixture/note", read);
+  server.registerRoute("GET", "/api/_fixture/missing", () => {
+    throw Object.assign(new Error("no such item"), { status: 404 });
+  });
   server.registerRoute("POST", "/api/_fixture/echo", async (event) => ({
     token: event.session.read()?.accessToken ?? null,
     body: await event.readJson(),
@@ -304,6 +307,64 @@ function registerRefusalTests(
   });
 }
 
+/** Answers the server writes itself, which hold the cookie of the renewal that ran first. */
+function registerSharedCacheTests(send: Send): void {
+  const foreign = {
+    method: "POST",
+    headers: { origin: "https://other.example" },
+  };
+
+  void it("keeps a renewed session out of shared caches when the request is refused or fails", async (t) => {
+    const cookie = aged(
+      t,
+      { accessToken: "stale", refreshToken: "live", persistent: false },
+      STALE,
+    );
+    const stale = {
+      headers: { "x-inertia": "true", "x-inertia-version": "old" },
+    };
+    const answers: [string, RequestInit, number, string][] = [
+      ["/api/_fixture/missing", {}, 404, "no-store"],
+      ["/api/_fixture/note", foreign, 403, "no-store"],
+      ["/api/items", foreign, 403, "private, no-cache"],
+      ["/private/%E0%A4%A", {}, 400, "private, no-cache"],
+      ["/private", stale, 409, "private, no-cache"],
+    ];
+    for (const [path, init, status, rule] of answers) {
+      const response = await send(path, cookie, init);
+      assert.equal(response.status, status, path);
+      assert.ok(
+        response.headers
+          .getSetCookie()
+          .some((line) => line.startsWith(`${sessionName()}=`)),
+        path,
+      );
+      assert.equal(response.headers.get("cache-control"), rule, path);
+    }
+  });
+
+  void it("keeps a cleared session out of shared caches when the visit goes to the sign-in page", async (t) => {
+    const revoked = aged(
+      t,
+      { accessToken: "stale", refreshToken: "revoked", persistent: false },
+      STALE,
+    );
+    const page = await send("/private", revoked);
+    assert.equal(page.status, 302);
+    assert.ok(clears(page, sessionName()));
+    assert.equal(page.headers.get("cache-control"), "private, no-cache");
+  });
+
+  void it("lets no cache keep a module route's error, whoever asked", async () => {
+    const missing = await send("/api/_fixture/missing", "");
+    const refused = await send("/api/_fixture/note", "", foreign);
+    for (const response of [missing, refused]) {
+      assert.deepEqual(response.headers.getSetCookie(), []);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+    }
+  });
+}
+
 void describe("Revoking a session on the production server", () => {
   const calls: BackendCall[] = [];
   const renewals: Renewals = { answer: (response) => response.end("{}") };
@@ -428,6 +489,8 @@ void describe("Revoking a session on the production server", () => {
   });
 
   registerLateRenewalTest(send);
+
+  registerSharedCacheTests(send);
 
   registerWriteTests(send, () => server?.url ?? "");
 

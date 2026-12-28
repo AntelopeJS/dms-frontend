@@ -374,6 +374,12 @@ function followAsyncDataKey<T>(
   };
   const current = () => consumer.value.entry.result;
   const carried = shallowRef<{ value: T | null } | undefined>();
+  const dropCarried = () => {
+    carried.value = undefined;
+  };
+  runtime.carriedAsyncData.add(dropCarried);
+  if (getCurrentScope())
+    onScopeDispose(() => runtime.carriedAsyncData.delete(dropCarried));
   const settled = (result: DmsAsyncData<T>) =>
     result.status.value === "success" || result.status.value === "error";
   const shownData = (): T | null => {

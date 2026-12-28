@@ -457,4 +457,21 @@ void describe("Session hydration", () => {
     app.runWithContext(() => hydrateDmsPageProps({ path: "/auth", page: {} }));
     assert.equal(currentLanguage(app), undefined);
   });
+
+  void it("stays signed out on a signed-in page that Back restores", () => {
+    const { app, runtime } = application("first");
+    hydrate(app, "fr", { updatedAt: 2 });
+    app.runWithContext(() => hydrateDmsPageProps({ path: "/auth", page: {} }));
+    runtime.restoringHistory = true;
+    hydrate(app, "fr", { updatedAt: 2 });
+    assert.equal(currentLanguage(app), undefined);
+  });
+
+  void it("stays signed in on a signed-out page that Back restores", () => {
+    const { app, runtime } = application("first");
+    hydrate(app, "fr", { updatedAt: 2 });
+    runtime.restoringHistory = true;
+    app.runWithContext(() => hydrateDmsPageProps({ path: "/auth", page: {} }));
+    assert.equal(currentLanguage(app), "fr");
+  });
 });

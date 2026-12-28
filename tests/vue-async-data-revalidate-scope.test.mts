@@ -153,6 +153,32 @@ void describe("Async data on a scope move", () => {
   });
 });
 
+void describe("Data shown for a previous key on a scope move", () => {
+  for (const { label, next, watch } of [
+    { label: "a null key", next: null, watch: undefined },
+    { label: "a key with watch: false", next: "second", watch: false as const },
+  ]) {
+    void it(`drops the previous key's data ${label} still shows`, async () => {
+      const { app } = clientApp();
+      const key = ref<string | null>("first");
+      app.runWithContext(() => runtimeModule.setDmsAsyncDataScope("account-a"));
+      const plan = await app.runWithContext(() =>
+        useDmsAsyncData(
+          () => key.value,
+          async () => "plan of a",
+          { watch },
+        ),
+      );
+      key.value = next;
+      assert.equal(plan.data.value, "plan of a");
+
+      app.runWithContext(() => runtimeModule.setDmsAsyncDataScope("account-b"));
+      assert.equal(plan.data.value, null, "the other account's data is gone");
+      assert.equal(plan.placeholder.value, false);
+    });
+  }
+});
+
 void describe("Async data on a sign-out", () => {
   void it("drops the data on screen without reading it again on a sign-out", async () => {
     let calls = 0;

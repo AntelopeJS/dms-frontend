@@ -368,7 +368,10 @@ export function hydrateDmsPageProps(props: DmsPageProps, url?: string): void {
   dropUnusedAsyncData(runtime);
   runtime.currentError.value = null;
   const session = useDmsState<DmsSession | null>("dms-session", () => null);
-  if (!isStaleSession(props.session, session.value)) {
+  if (
+    !runtime.restoringHistory &&
+    !isStaleSession(props.session, session.value)
+  ) {
     useDmsState<DmsUser | null>("dms-user", () => null).value =
       props.user ?? null;
     session.value = props.session ?? null;

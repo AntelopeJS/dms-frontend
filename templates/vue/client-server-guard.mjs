@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 const SERVER_ENTRY = /(?:^|[\\/])dms\.server\.[cm]?[jt]sx?$/;
@@ -44,9 +45,9 @@ export function isServerSource(id, moduleRoots) {
 }
 
 /**
- * Fail a client build, and a client request in development, that loads server
- * code. Server-side rendering and the server modules build load it through
- * SSR, which the guard leaves alone.
+ * Fail a client build, a worker build, and a client request in development,
+ * that loads server code. Server-side rendering and the server modules build
+ * load it through SSR, which the guard leaves alone.
  *
  * Keeps server code out of the browser. A module's `dms.server.ts` and the
  * files under its `server/` directories run in the generated server only: they
@@ -58,10 +59,28 @@ export function isServerSource(id, moduleRoots) {
  * passes. Kept beside vite.config.ts rather than inside it so the plugin can be
  * exercised on its own, the way head-order.mjs is.
  *
+ * Vite resolves modules to their real paths, so the roots are compared as real
+ * paths too: a workspace can be reached through a symlink. It builds workers
+ * with their own plugin list, so the plugin adds the guard there.
+ *
  * @param {readonly string[]} moduleRoots
  * @returns {import("vite").Plugin}
  */
 export function rejectServerSourcesInClient(moduleRoots) {
+  const roots = [
+    ...new Set(moduleRoots.flatMap((root) => [root, realpathSync(root)])),
+  ];
+  return {
+    ...serverSourceGuard(roots),
+    config: () => ({ worker: { plugins: () => [serverSourceGuard(roots)] } }),
+  };
+}
+
+/**
+ * @param {readonly string[]} moduleRoots
+ * @returns {import("vite").Plugin}
+ */
+function serverSourceGuard(moduleRoots) {
   let ssrBuild = false;
   return {
     name: "dms-reject-server-sources-in-client",
