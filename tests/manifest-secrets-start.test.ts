@@ -220,7 +220,7 @@ function registerReportTests(): void {
       assert.match(
         taken.log,
         new RegExp(
-          `\\[DMS\\] Reported 1 modules to the backend \\(dms-frontend ${OWN_PACKAGE.version.replace(/\\./g, "\\\\.")}\\)\\n`,
+          `\\[DMS\\] Reported 1 module to the backend \\(dms-frontend ${OWN_PACKAGE.version.replace(/\\./g, "\\\\.")}\\)\\n`,
         ),
       );
       const refused = await start(

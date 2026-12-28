@@ -69,6 +69,20 @@ void describe("locale messages vue-i18n cannot compile", () => {
     assert.deepEqual(rest, []);
   });
 
+  for (const [message, advised] of [
+    ["Use {a b}, {name}", "Use {'{'}a b{'}'}, {name}"],
+    ['{"a": 1}', `{'{'}"a": 1{'}'}`],
+    ["{{name}}", "{'{'}{name}{'}'}"],
+    ["{'@'}home or a@b.c", "{'@'}home or a{'@'}b.c"],
+  ])
+    void it(`advises a message that compiles for ${message}`, () => {
+      const error = materializeWith({ message });
+      assert.ok(error instanceof InvalidLocaleFileError, String(error));
+      const [detail] = error.details;
+      assert.ok(detail.endsWith(`: ${JSON.stringify(advised)}.`), detail);
+      assert.equal(materializeWith({ message: advised }), undefined);
+    });
+
   void it("prints the key and the message to write without --verbose", () => {
     const error = materializeWith({
       auth: { email: { placeholder: "first.last@example.com" } },
