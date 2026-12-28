@@ -56,19 +56,32 @@ interface MessageProblem {
   error: CompileError;
 }
 
+/** A placeholder or an escape that compiles, or a reserved character. */
+const RESERVED_TOKENS = /\{\s*(?:'[^'\n]*'|[A-Za-z_][\w$-]*|\d+)\s*\}|[@{}|]/g;
+
 /**
  * The reserved character the compiler stopped on: the nearest one at or
- * before where it reports the error.
+ * before where it reports the error, outside what compiles already.
  */
 function reservedCharacterAt(
   message: string,
   offset: number,
-): ReservedCharacter | null {
-  for (let index = Math.min(offset, message.length - 1); index >= 0; index--) {
-    const character = message[index];
-    if (isReservedCharacter(character)) return character;
-  }
-  return null;
+): ReservedCharacter | undefined {
+  return [...message.matchAll(RESERVED_TOKENS)]
+    .filter(({ index }) => index <= offset)
+    .map(([token]) => token)
+    .filter(isReservedCharacter)
+    .pop();
+}
+
+/** The message with each literal `character` escaped, both braces together. */
+function escapeLiterals(message: string, character: ReservedCharacter): string {
+  const literals = "{}".includes(character) ? "{}" : character;
+  return message.replace(RESERVED_TOKENS, (token) =>
+    isReservedCharacter(token) && literals.includes(token)
+      ? LITERAL_ESCAPES[token]
+      : token,
+  );
 }
 
 function describeProblem({ key, message, error }: MessageProblem): string {
@@ -80,7 +93,7 @@ function describeProblem({ key, message, error }: MessageProblem): string {
   if (!character) {
     return `${where}. Write ${Object.values(LITERAL_ESCAPES).join(", ")} for a literal ${Object.keys(LITERAL_ESCAPES).join(", ")}.`;
   }
-  const fixed = message.replaceAll(character, LITERAL_ESCAPES[character]);
+  const fixed = escapeLiterals(message, character);
   return `${where}. Write a literal ${character} as ${LITERAL_ESCAPES[character]}: ${JSON.stringify(fixed)}.`;
 }
 
