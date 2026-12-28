@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { join, resolve } from "node:path";
-import { after, before, beforeEach, describe, it } from "node:test";
+import {
+  after,
+  before,
+  beforeEach,
+  describe,
+  it,
+  type TestContext,
+} from "node:test";
+import type { FetchOptions } from "ofetch";
 import { writeSession } from "../templates/vue/server/auth/session.mjs";
 import {
   serverReads,
@@ -33,6 +41,20 @@ function recorder() {
     response.end("{}");
   });
   return { server, received };
+}
+
+/** The address of a backend that answers how many requests it got: 401 at `/refused`, a redirect at `/moved`, and late at `/slow`. */
+async function countingBackend(context: TestContext): Promise<string> {
+  let call = 0;
+  const server = createServer(({ url }, response) => {
+    const body = JSON.stringify({ call: ++call });
+    response.setHeader("content-type", "application/json");
+    if (url === "/refused") response.statusCode = 401;
+    if (url === "/moved") response.writeHead(302, { location: "/item" });
+    setTimeout(() => response.end(body), url === "/slow" ? 100 : 0);
+  });
+  context.after(() => server.close());
+  return `http://127.0.0.1:${await listen(server)}`;
 }
 
 function registerTimeoutTest(read: () => ServerReads): void {
@@ -182,6 +204,100 @@ void describe("the reads a second render in place reuses", () => {
     read.reuseCompletedReads();
     assert.equal(await read(address, { parseResponse }), "parsed {}");
     assert.deepEqual(await read(address), {});
-    assert.equal(received.length, 2);
+    assert.equal(received.length, 1);
+  });
+
+  void it("ask the backend once for a read with hooks, which run in both renders", async (t) => {
+    const address = await countingBackend(t);
+    const read = serverReads(() => ({}));
+    const seen: unknown[] = [];
+    const hooks: FetchOptions = {
+      onRequest: ({ options }) => options.headers.set("x-hook", "set"),
+      onResponse: ({ response }) => {
+        seen.push([response.status, response.url, response._data]);
+      },
+    };
+    await read(`${address}/item`, hooks);
+    read.reuseCompletedReads();
+    assert.deepEqual(await read(`${address}/item`, hooks), { call: 1 });
+    const answer = [200, `${address}/item`, { call: 1 }];
+    assert.deepEqual(seen, [answer, answer]);
+  });
+
+  void it("ask again once the session's token or a header a hook sets changed", async (t) => {
+    const address = await countingBackend(t);
+    process.env.DMS_API_BASE_URL = address;
+    t.after(() => delete process.env.DMS_API_BASE_URL);
+    let token = "old";
+    let language = "en";
+    const read = serverReads(() => ({ authorization: `Bearer ${token}` }));
+    const onRequest: FetchOptions["onRequest"] = ({ options }) =>
+      options.headers.set("x-content-language", language);
+    await read("/item", { onRequest });
+    read.reuseCompletedReads();
+    token = "new";
+    assert.deepEqual(await read("/item", { onRequest }), { call: 2 });
+    language = "fr";
+    assert.deepEqual(await read("/item", { onRequest }), { call: 3 });
+  });
+
+  void it("ask again for a refused read, whose hook runs in both renders", async (t) => {
+    const address = await countingBackend(t);
+    const read = serverReads(() => ({}));
+    const refusals: unknown[] = [];
+    const onResponseError: FetchOptions["onResponseError"] = ({ response }) => {
+      refusals.push(response._data);
+    };
+    await assert.rejects(read(`${address}/refused`, { onResponseError }));
+    read.reuseCompletedReads();
+    await assert.rejects(read(`${address}/refused`, { onResponseError }));
+    assert.deepEqual(refusals, [{ call: 1 }, { call: 2 }]);
+  });
+
+  void it("ask again for a read without a cache, a redirected one and a stream", async (t) => {
+    const address = await countingBackend(t);
+    const text = async (path: string, options?: FetchOptions) => {
+      const answer = await read(`${address}${path}`, options);
+      return answer instanceof ReadableStream
+        ? await new Response(answer).text()
+        : JSON.stringify(answer);
+    };
+    const read = serverReads(() => ({}));
+    const reads: [string, FetchOptions?][] = [
+      ["/item", { cache: "no-store" }],
+      ["/moved"],
+      ["/item?stream", { responseType: "stream" }],
+    ];
+    const first = [];
+    for (const [path, options] of reads) first.push(await text(path, options));
+    read.reuseCompletedReads();
+    for (const [index, [path, options]] of reads.entries())
+      assert.notEqual(await text(path, options), first[index], path);
+  });
+
+  void it("ask again after a write, even for a read that left before it and ended after", async (t) => {
+    const address = await countingBackend(t);
+    const read = serverReads(() => ({}));
+    await read(`${address}/item`);
+    const overlapping = read(`${address}/slow`);
+    await read(`${address}/item`, {
+      onRequest: ({ options }) => {
+        options.method = "PUT";
+      },
+    });
+    assert.deepEqual(await overlapping, { call: 2 });
+    read.reuseCompletedReads();
+    assert.deepEqual(await read(`${address}/item`), { call: 4 });
+    assert.deepEqual(await read(`${address}/slow`), { call: 5 });
+  });
+
+  void it("ask again each time for a read that no earlier render made, as a poll needs", async (t) => {
+    const address = await countingBackend(t);
+    const read = serverReads(() => ({}));
+    read.reuseCompletedReads();
+    assert.deepEqual(await read(`${address}/job`), { call: 1 });
+    assert.deepEqual(await read(`${address}/job`), { call: 2 });
+    read.reuseCompletedReads();
+    assert.deepEqual(await read(`${address}/job`), { call: 2 });
   });
 });
