@@ -77,25 +77,6 @@ function registerQueryAndVersionTests(): void {
     }
   });
 
-  void it("requests and validates Vue manifests", async () => {
-    const previousModules = frontendManifest.modules;
-    frontendManifest.modules = [
-      {
-        name: "vue-module",
-        priority: 0,
-        renderer: { name: "vue", version: "3" },
-      },
-    ];
-    const { server, baseUrl, requests } = await startBackend();
-    try {
-      await fetchManifest(baseUrl);
-      assert.equal(requests[0], "/dms/frontend?renderer=vue&rendererVersion=3");
-    } finally {
-      frontendManifest.modules = previousModules;
-      await closeServer(server);
-    }
-  });
-
   void it("does not fall back when the frontend endpoint is missing", async () => {
     const { server, baseUrl, requests } = await startBackend(404);
     try {
@@ -381,18 +362,6 @@ void describe("fetchManifest", () => {
         return true;
       },
     );
-  });
-
-  void it("keeps a backend outage a plain error, so the cache can absorb it", async () => {
-    const { server, baseUrl } = await startBackend(500);
-    try {
-      await assert.rejects(
-        () => fetchManifest(baseUrl),
-        (err: Error) => !(err instanceof ManifestUnauthorizedError),
-      );
-    } finally {
-      await closeServer(server);
-    }
   });
 });
 

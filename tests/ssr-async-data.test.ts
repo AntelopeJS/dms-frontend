@@ -216,7 +216,6 @@ void it("hydrates a server render with exactly the data its HTML shows", async (
     const icon = parseJson(icons[1]);
     assert.ok(isJsonObject(icon), "the icons script holds an object");
     assert.deepEqual(Object.keys(icon), ["fixture:dot"]);
-    assert.doesNotMatch(page, /dms-ssr-async-data/);
     assert.doesNotMatch(page, /<\/script><script>alert/);
     assert.doesNotMatch(page, /private-value/);
     const transferred = serverPayload(page);

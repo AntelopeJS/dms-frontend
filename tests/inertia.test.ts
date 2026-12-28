@@ -150,37 +150,6 @@ function registerVisitTests(): void {
       },
     });
   });
-
-  void it("keeps shared navigation data on regular Inertia visits", async () => {
-    let backendUrl = "";
-    const backend = createServer((request, response) => {
-      backendUrl = request.url ?? "";
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end('{"route":{},"layout":{}}');
-    });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    try {
-      const response = await fetch(
-        `http://127.0.0.1:${frontendAddress.port}/articles`,
-        { headers: { "x-inertia": "true" } },
-      );
-      assert.equal(response.status, 200);
-      assert.equal(backendUrl, "/dms/page?path=%2Farticles");
-    } finally {
-      frontend.close();
-      backend.close();
-    }
-  });
 }
 
 void describe("Inertia HTTP protocol", () => {

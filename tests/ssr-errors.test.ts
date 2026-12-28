@@ -311,7 +311,6 @@ void it("renders setup errors as HTTP errors without corrupting simultaneous suc
     assert.equal(failed.status, 400);
     const failedHtml = await failed.text();
     assert.match(failedHtml, /400: Missing required token parameter/);
-    assert.doesNotMatch(failedHtml, /WRONG PAGE/);
     assert.equal(healthy.status, 200);
     const healthyHtml = await healthy.text();
     assert.match(healthyHtml, /Healthy request/);

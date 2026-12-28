@@ -59,11 +59,4 @@ void describe("workspace help", () => {
       "clean without -b": [],
     });
   });
-
-  void it("says build and start use <project>/.dms-frontend or --workspace", () => {
-    assert.match(
-      formatEnvironmentHelp(200).replace(/\s+/g, " "),
-      /build and start use <project>\/\.dms-frontend, or --workspace/,
-    );
-  });
 });

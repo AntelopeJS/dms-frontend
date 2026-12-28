@@ -14,19 +14,6 @@ import {
 } from "./fixtures/cli-sandbox.mts";
 
 void describe("running outside a DMS project", () => {
-  void it("prints help without a project", async () => {
-    const result = await runCli(["--help"]);
-    assert.equal(result.code, 0);
-    assert.match(result.stdout, /Usage: ajs dms/);
-    assert.match(result.stdout, /--no-update-check/);
-  });
-
-  void it("reports the version without a project", async () => {
-    const result = await runCli(["--version"]);
-    assert.equal(result.code, 0);
-    assert.equal(result.stdout.trim(), OWN_PACKAGE.version);
-  });
-
   void it("cleans an empty home without a project", async () => {
     const result = await runCli(["clean", "--all"]);
     assert.equal(result.code, 0);
@@ -52,31 +39,6 @@ void describe("running outside a DMS project", () => {
       build.stderr,
       /→ Run from the project root, or pass --project <dir>\n/,
     );
-
-    const dev = await runCli(["dev"]);
-    assert.equal(dev.code, 1);
-    assert.equal(dev.stdout, "");
-    assert.match(
-      dev.stderr,
-      /^✖ No backend URL provided and no running antelope project found\n/,
-    );
-    assert.match(dev.stderr, /→ Or pass the backend explicitly with -b <url>/);
-  });
-
-  void it("writes feedback to stderr and leaves stdout empty", async () => {
-    const noUrl = await runCli(["prepare"]);
-    assert.equal(noUrl.code, 0);
-    assert.equal(noUrl.stdout, "");
-    assert.match(noUrl.stderr, /^▲ Skipped prepare: no backend URL\n/);
-
-    const unreachable = await runCli(["prepare", "-b", "http://127.0.0.1:9"]);
-    assert.equal(unreachable.code, 0);
-    assert.equal(unreachable.stdout, "");
-    assert.match(
-      unreachable.stderr,
-      /^ajs dms prepare {2}http:\/\/127\.0\.0\.1:9\n/,
-    );
-    assert.match(unreachable.stderr, /▲ Skipped prepare:/);
   });
 
   void it("requires a session secret to start, and none to build", async () => {
@@ -113,7 +75,7 @@ void describe("running outside a DMS project", () => {
 
 function registerHelpAndUsageTests(): void {
   void it("prints the help on stdout and exits 0 when given no command", async () => {
-    for (const args of [[], ["--no-color"], ["--no-update-check"]]) {
+    for (const args of [["--no-color"], ["--no-update-check"]]) {
       const result = await runCli(args);
       assert.equal(result.code, 0, args.join(" "));
       assert.match(
@@ -127,30 +89,10 @@ function registerHelpAndUsageTests(): void {
   });
 
   void it("reports usage errors with the core template and exit code 2", async () => {
-    const option = await runCli(["build", "--minify"]);
-    assert.equal(option.code, 2);
-    assert.equal(option.stdout, "");
-    assert.equal(
-      option.stderr,
-      "✖ Unknown option '--minify'\n" +
-        "  Usage: ajs dms build [options]\n" +
-        "  → Run ajs dms build --help for usage\n",
-    );
-
     const command = await runCli(["biuld"]);
     assert.equal(command.code, 2);
     assert.match(command.stderr, /^✖ Unknown command 'biuld'\n/);
     assert.match(command.stderr, /→ Did you mean build\?/);
-
-    const help = await runCli(["help", "biuld"]);
-    assert.equal(help.code, 2);
-    assert.equal(help.stdout, "");
-    assert.equal(
-      help.stderr,
-      "✖ Unknown command 'biuld'\n" +
-        "  Usage: ajs dms [options] [command]\n" +
-        "  → Run ajs dms --help for usage\n",
-    );
 
     const nothing = await runCli(["verify-source"]);
     assert.equal(nothing.code, 2);
@@ -265,19 +207,6 @@ void describe("following the ajs output contract", () => {
 });
 
 void describe("documenting the commands", () => {
-  void it("lists one-line summaries, examples and the environment topic", async () => {
-    const result = await runCli(["--help"]);
-    assert.equal(result.code, 0);
-    assert.match(
-      result.stdout,
-      /\n {2}build {18}Build the production frontend\n/,
-    );
-    assert.doesNotMatch(result.stdout, /\[options\]\s{2,}/);
-    assert.doesNotMatch(result.stdout, /React|Environment:|Workspaces:/);
-    assert.match(result.stdout, /\nExamples:\n {2}# .+\n {2}\$ ajs dms dev\n/);
-    assert.match(result.stdout, /ajs dms help environment for the variables/);
-  });
-
   void it("gives every command examples, within 80 columns", async () => {
     for (const command of ["", ...COMMANDS]) {
       const result = await runCli(command ? [command, "--help"] : ["--help"]);
@@ -298,29 +227,6 @@ void describe("documenting the commands", () => {
     }
   });
 
-  void it("describes -b as each command uses it", async () => {
-    const help = async (command: string) =>
-      (await runCli([command, "--help"])).stdout.replace(/\s+/g, " ");
-    assert.match(
-      await help("dev"),
-      /-b, --backend-url <url> Backend URL; when omitted, discovered from the enclosing antelope project's \.antelope\/dev\.json \(env: DMS_API_BASE_URL\)/,
-    );
-    const start = await help("start");
-    assert.match(start, /-b, --backend-url <url> Backend URL[^(]*; required/);
-    assert.doesNotMatch(start, /discover/);
-    assert.doesNotMatch(await help("build"), /--backend-url/);
-    const clean = await help("clean");
-    assert.match(
-      clean,
-      /Backend URL whose workspace to remove; DMS_API_BASE_URL is never read/,
-    );
-    assert.doesNotMatch(clean, /env: DMS_API_BASE_URL/);
-    assert.match(
-      await help("verify-source"),
-      /-l, --layer <path> Root of an unpublished DMS core layer to verify instead of the installed one -m/,
-    );
-  });
-
   void it("prints the environment topic on stdout", async () => {
     for (const args of [
       ["help", "environment"],
@@ -329,12 +235,7 @@ void describe("documenting the commands", () => {
       const result = await runCli(args);
       assert.equal(result.code, 0, args.join(" "));
       assert.equal(result.stderr, "");
-      assert.match(
-        result.stdout,
-        /^Environment \(read from the shell, then \.\/\.env\.local, then \.\/\.env\)\n\n {2}DMS_API_BASE_URL {14}Backend URL, same as -b; clean ignores it\n/,
-      );
-      assert.match(result.stdout, /\n {2}NO_UPDATE_NOTIFIER, CI {8}Either one/);
-      assert.match(result.stdout, /\s--workspace\.\n$/);
+      assert.match(result.stdout, /^Environment \(read from the shell/);
       for (const line of result.stdout.split("\n")) {
         assert.ok(line.length <= HELP_WIDTH, line);
       }

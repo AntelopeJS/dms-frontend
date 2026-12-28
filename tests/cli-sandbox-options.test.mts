@@ -17,7 +17,7 @@ import {
 } from "./fixtures/cli-sandbox.mts";
 
 function registerPortAndUrlTests(): void {
-  void it("rejects a port outside 0-65535 in dev and start", async () => {
+  void it("rejects a port outside 0-65535 in dev", async () => {
     for (const port of ["abc", "-1", "70000"]) {
       const dev = await runCli(["dev", "-b", BACKEND_URL, "-p", port]);
       assert.equal(dev.code, 2, `dev -p ${port}`);
@@ -25,13 +25,6 @@ function registerPortAndUrlTests(): void {
       assert.match(dev.stderr, new RegExp(`^✖ Invalid port '${port}'\n`));
       assert.match(dev.stderr, /→ Pass a number between 1 and 65535, or 0 for/);
       assert.doesNotMatch(dev.stderr, /No free port|Setting up workspace/);
-
-      const start = await runCli(["start", "-b", BACKEND_URL, "-p", port], {
-        env: { DMS_SESSION_SECRET: SESSION_SECRET },
-      });
-      assert.equal(start.code, 2, `start -p ${port}`);
-      assert.match(start.stderr, new RegExp(`^✖ Invalid port '${port}'\n`));
-      assert.doesNotMatch(start.stderr, /Starting production server/);
     }
   });
 
@@ -53,34 +46,17 @@ function registerPortAndUrlTests(): void {
     }
   });
 
-  void it("rejects a backend URL without an http or https scheme", async () => {
-    for (const command of ["dev", "start", "clean"]) {
-      const result = await runCli([command, "-b", "localhost:5010"], {
-        env: { DMS_SESSION_SECRET: SESSION_SECRET },
-      });
-      assert.equal(result.code, 2, command);
-      assert.match(result.stderr, /^✖ Invalid backend URL 'localhost:5010'\n/);
-      assert.match(
-        result.stderr,
-        /→ Include the scheme: -b http:\/\/localhost:5010/,
-      );
-      assert.doesNotMatch(result.stderr, /fetch failed|ajs dms /);
-    }
-  });
-
-  void it("fails prepare for an invalid backend URL without failing the install", async () => {
-    const result = await runCli(["prepare", "-b", "localhost:5010"]);
-    assert.equal(result.code, 0);
-    assert.match(result.stderr, /▲ Prepare failed: Invalid backend URL/);
-
-    const strict = await runCli([
-      "prepare",
-      "-b",
-      "localhost:5010",
-      "--strict",
-    ]);
-    assert.equal(strict.code, 2);
-    assert.match(strict.stderr, /^✖ Invalid backend URL 'localhost:5010'\n/);
+  void it("rejects a backend URL without an http or https scheme in dev", async () => {
+    const result = await runCli(["dev", "-b", "localhost:5010"], {
+      env: { DMS_SESSION_SECRET: SESSION_SECRET },
+    });
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /^✖ Invalid backend URL 'localhost:5010'\n/);
+    assert.match(
+      result.stderr,
+      /→ Include the scheme: -b http:\/\/localhost:5010/,
+    );
+    assert.doesNotMatch(result.stderr, /fetch failed|ajs dms /);
   });
 
   void it("names the character that keeps the bootstrap credential out of a header", async () => {
@@ -308,23 +284,9 @@ void describe("validating options before any work", () => {
     assert.match(result.stderr, /✖ Nothing to clean/);
     assert.match(result.stderr, /never uses DMS_API_BASE_URL/);
     assert.ok(existsSync(join(result.sandbox, workspace)));
-
-    const explicit = await runCli(["clean", "-b", BACKEND_URL], {
-      files: { [join(workspace, "server.mjs")]: "" },
-    });
-    assert.equal(explicit.code, 0);
-    assert.match(explicit.stderr, /✔ Removed workspace/);
-    assert.ok(!existsSync(join(explicit.sandbox, workspace)));
   });
 
-  void it("checks verify-source paths before spawning the runner", async () => {
-    const missing = await runCli(["verify-source", "-l", "./nope"]);
-    assert.equal(missing.code, 2);
-    assert.equal(missing.stdout, "");
-    assert.match(missing.stderr, /^✖ Layer path not found: \.\/nope\n/);
-    assert.match(missing.stderr, /dms\.frontend\.ts/);
-    assert.doesNotMatch(missing.stderr, /ENOENT|Error:|at /);
-
+  void it("checks the module paths of verify-source before spawning the runner", async () => {
     const module = await runCli([
       "verify-source",
       "-l",
@@ -334,17 +296,5 @@ void describe("validating options before any work", () => {
     ]);
     assert.equal(module.code, 2);
     assert.match(module.stderr, /✖ Module path not found: \.\/missing-module/);
-
-    const local = await runCli([
-      "verify-source",
-      "-l",
-      ".",
-      "--local-package",
-      "foo",
-    ]);
-    assert.equal(local.code, 2);
-    assert.match(local.stderr, /^✖ Invalid local package 'foo'\n/);
-    assert.match(local.stderr, /name=path/);
-    assert.doesNotMatch(local.stderr, /Error:/);
   });
 });

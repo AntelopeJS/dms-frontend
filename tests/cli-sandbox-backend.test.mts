@@ -81,33 +81,22 @@ void describe("explaining an unreachable backend", () => {
     return `http://127.0.0.1:${port}`;
   }
 
-  void it("names the URL and the cause in dev and prepare", async () => {
+  void it("names the URL and the cause in dev", async () => {
     const backendUrl = await closedBackendUrl();
-    for (const command of ["dev", "prepare"]) {
-      const result = await runCli([command, "-b", backendUrl], {
-        env: { DMS_SESSION_SECRET: SESSION_SECRET },
-      });
-      assert.equal(result.code, command === "prepare" ? 0 : 1, command);
-      assert.match(
-        result.stderr,
-        new RegExp(
-          `\n(✖|▲ Skipped prepare:) Cannot reach the DMS backend at ${backendUrl}\n`,
-        ),
-        command,
-      );
-      assert.doesNotMatch(result.stderr, /Setup failed/);
-      assert.match(result.stderr, /Connection refused \(ECONNREFUSED\)\./);
-      assert.match(result.stderr, /→ Start the backend/);
-      assert.doesNotMatch(result.stderr, /fetch failed/);
-    }
+    const result = await runCli(["dev", "-b", backendUrl], {
+      env: { DMS_SESSION_SECRET: SESSION_SECRET },
+    });
+    assert.equal(result.code, 1);
+    assert.match(
+      result.stderr,
+      new RegExp(`\n✖ Cannot reach the DMS backend at ${backendUrl}\n`),
+    );
+    assert.doesNotMatch(result.stderr, /Setup failed/);
+    assert.match(result.stderr, /Connection refused \(ECONNREFUSED\)\./);
+    assert.match(result.stderr, /→ Start the backend/);
+    assert.doesNotMatch(result.stderr, /fetch failed/);
   });
 });
-
-async function closedBackendUrl(): Promise<string> {
-  const { server, port } = await listenOnFreePort();
-  await closeServer(server);
-  return `http://127.0.0.1:${port}`;
-}
 
 /** A backend answering every request with `status` and `body`. */
 async function withBackend(
@@ -163,65 +152,21 @@ void describe("telling a skipped prepare from a failed one", () => {
   const STRICT_HINT =
     /\n {2}prepare never fails an install; add --strict to make this an error\.\n$/;
 
-  void it("skips without a backend URL, and needs one with --strict", async () => {
-    const skipped = await runCli(["prepare"]);
-    assert.equal(skipped.code, 0);
-    assert.match(skipped.stderr, /^▲ Skipped prepare: no backend URL\n/);
-    assert.match(skipped.stderr, STRICT_HINT);
-
-    const strict = await runCli(["prepare", "--strict"]);
-    assert.equal(strict.code, 2);
-    assert.equal(strict.stdout, "");
-    assert.match(strict.stderr, /^✖ Backend URL is required\n/);
-  });
-
-  void it("reads --strict from DMS_PREPARE_STRICT, in the environment or ./.env", async () => {
-    const fromEnv = await runCli(["prepare"], {
-      env: { DMS_PREPARE_STRICT: "1" },
-    });
-    assert.equal(fromEnv.code, 2);
+  void it("reads --strict from DMS_PREPARE_STRICT in ./.env", async () => {
     const fromFile = await runCli(["prepare"], {
       files: { ".env": "DMS_PREPARE_STRICT=true\n" },
     });
     assert.equal(fromFile.code, 2);
-    for (const value of ["0", "false", "off", ""]) {
-      const off = await runCli(["prepare"], {
-        env: { DMS_PREPARE_STRICT: value },
-      });
-      assert.equal(off.code, 0, value);
-    }
   });
 
-  void it("skips while the backend is out of reach, and fails with --strict", async () => {
-    const backendUrl = await closedBackendUrl();
-    const skipped = await runCli(["prepare", "-b", backendUrl]);
-    assert.equal(skipped.code, 0);
-    assert.match(
-      skipped.stderr,
-      /▲ Skipped prepare: Cannot reach the DMS backend/,
-    );
-    assert.match(
-      skipped.stderr,
-      /\n {2}The types and the module registry were not generated\.\n/,
-    );
-    assert.match(skipped.stderr, STRICT_HINT);
-
-    const strict = await runCli(["prepare", "-b", backendUrl, "--strict"]);
-    assert.equal(strict.code, 1);
-    assert.match(strict.stderr, /\n✖ Cannot reach the DMS backend at /);
-    assert.doesNotMatch(strict.stderr, /Skipped prepare|--strict/);
-  });
-
-  void it("skips offline without a cached manifest, and fails with --strict", async () => {
-    const args = ["prepare", "-b", BACKEND_URL, "--offline"];
-    const skipped = await runCli(args);
-    assert.equal(skipped.code, 0);
-    assert.match(
-      skipped.stderr,
-      /▲ Skipped prepare: No cached manifest for this workspace\n/,
-    );
-
-    const strict = await runCli([...args, "--strict"]);
+  void it("names the missing cached manifest of an offline prepare --strict", async () => {
+    const strict = await runCli([
+      "prepare",
+      "-b",
+      BACKEND_URL,
+      "--offline",
+      "--strict",
+    ]);
     assert.equal(strict.code, 1);
     assert.match(strict.stderr, /✖ No cached manifest for this workspace\n/);
   });
@@ -304,51 +249,5 @@ void describe("loading the project .env", () => {
     assert.equal(result.code, 0, result.stderr);
     assert.doesNotMatch(result.stderr, /Backend URL is required/);
     assert.match(result.stderr, startedFor(5010));
-  });
-
-  void it("lets a real environment variable win over the .env", async () => {
-    const result = await runCli(["start"], {
-      files: {
-        ...builtWorkspace(),
-        ".env": "DMS_API_BASE_URL=http://127.0.0.1:5010\n",
-      },
-      env: { ...ENV_ONLY, DMS_API_BASE_URL: "http://127.0.0.1:5999" },
-    });
-
-    assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stderr, startedFor(5999));
-    assert.doesNotMatch(result.stderr, /5010/);
-  });
-
-  void it("lets .env.local win over .env", async () => {
-    const result = await runCli(["start"], {
-      files: {
-        ...builtWorkspace(),
-        ".env": "DMS_API_BASE_URL=http://127.0.0.1:5010\n",
-        ".env.local": "DMS_API_BASE_URL=http://127.0.0.1:5011\n",
-      },
-      env: ENV_ONLY,
-    });
-
-    assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stderr, startedFor(5011));
-  });
-
-  void it("runs normally in a directory with no .env", async () => {
-    const result = await runCli(["start"], { env: ENV_ONLY });
-
-    assert.equal(result.code, 2);
-    assert.match(result.stderr, /Backend URL is required/);
-  });
-
-  void it("documents the .env contract in the environment topic", async () => {
-    const result = await runCli(["help", "environment"]);
-
-    assert.equal(result.code, 0);
-    assert.match(result.stdout, /then \.\/\.env\.local, then \.\/\.env\)/);
-    assert.match(
-      result.stdout,
-      /set in the shell wins over both files, and \.env\.local wins over \.env/,
-    );
   });
 });

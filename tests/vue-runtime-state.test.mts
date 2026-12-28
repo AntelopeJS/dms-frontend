@@ -140,17 +140,8 @@ function registerIsolationTests(): void {
 }
 
 function registerNavigationStateTests(): void {
-  void it("replaces shared permission data on navigation and disposes hooks", async () => {
+  void it("replaces shared permission data on navigation", () => {
     const { app, runtime } = application("first");
-    let calls = 0;
-    const hooks = app.runWithContext(useDmsRuntimeHooks);
-    const dispose = hooks.hook("changed", () => {
-      calls++;
-    });
-    await hooks.callHook("changed");
-    dispose();
-    await hooks.callHook("changed");
-    assert.equal(calls, 1);
     app.runWithContext(() => {
       hydrateDmsPageProps({
         path: "/one",

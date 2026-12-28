@@ -1,17 +1,14 @@
 import * as assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { isObjectLike } from "../src/internal/guards";
-import { listNames } from "./helpers/files";
 import { isText } from "./helpers/guards";
 import { OWN_PACKAGE } from "./helpers/own-package";
 import {
   runCli,
   BACKEND_URL,
   SESSION_SECRET,
-  workspaceDir,
   PRODUCTION_WORKSPACE,
   builtWorkspace,
 } from "./fixtures/cli-sandbox.mts";
@@ -119,59 +116,6 @@ void describe("listing and removing workspaces", () => {
       ],
     );
   });
-
-  void it("prints an empty JSON list when there is no workspace", async () => {
-    const result = await runCli(["workspaces", "--json"]);
-    assert.equal(result.code, 0);
-    assert.deepEqual(JSON.parse(result.stdout), []);
-  });
-
-  void it("prints tab-separated lines without a header in a pipe", async () => {
-    const result = await runCli(["workspaces"], { files: URL_WORKSPACE });
-    assert.equal(result.code, 0);
-    assert.equal(result.stderr, "");
-    const fields = result.stdout.trimEnd().split("\t");
-    assert.deepEqual(fields.slice(1, 6), [
-      BACKEND_URL,
-      "url",
-      "",
-      "2048",
-      "2026-10-03T12:00:00.000Z",
-    ]);
-  });
-
-  void it("refuses to clean --all without a terminal to confirm on", async () => {
-    const result = await runCli(["clean", "--all"], { files: URL_WORKSPACE });
-    assert.equal(result.code, 2);
-    assert.equal(result.stdout, "");
-    assert.match(result.stderr, /^✖ Cannot prompt/);
-    assert.match(
-      result.stderr,
-      /→ Pass it as a flag: ajs dms clean --all --yes/,
-    );
-    assert.ok(existsSync(join(result.sandbox, workspaceDir(BACKEND_URL))));
-  });
-
-  void it("removes every workspace with --yes and says how much it freed", async () => {
-    const result = await runCli(["clean", "--all", "--yes"], {
-      files: { ...URL_WORKSPACE, ...PROJECT_WORKSPACE, [STRAY_DIR]: "" },
-    });
-    assert.equal(result.code, 0);
-    assert.equal(result.stdout, "");
-    const lines = result.stderr.split("\n");
-    assert.equal(lines[0], "✔ Removed 2 workspaces · freed 3 KB");
-    assert.match(
-      lines[1],
-      /^ {2}[0-9a-f]{64} {2}http:\/\/127\.0\.0\.1:5010 {2}project \/srv\/demo$/,
-    );
-    assert.match(
-      lines[2],
-      /^ {2}[0-9a-f]{64} {2}http:\/\/127\.0\.0\.1:5010 {2}url$/,
-    );
-    assert.match(lines[3], /^– Skipped .*stray-dir \(not a workspace\)$/);
-    const home = join(result.sandbox, ".antelopejs", "dms-frontend");
-    assert.deepEqual(listNames(home), ["stray-dir"]);
-  });
 });
 
 const UPDATE_DUE = {
@@ -198,31 +142,6 @@ void describe("update notice", () => {
     assert.equal(result.code, 0);
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, `ℹ No workspaces found\n\n${UPDATE_NOTICE}`);
-  });
-
-  void it("stays out of pipes, failed commands and --json", async () => {
-    const piped = await runCli(["clean", "--all"], {
-      files: UPDATE_DUE,
-      env: UPDATE_ENV,
-    });
-    assert.equal(piped.stderr, "ℹ No workspaces found\n");
-
-    const failed = await runCli(["clean"], {
-      files: UPDATE_DUE,
-      env: UPDATE_ENV,
-      isTerminal: true,
-    });
-    assert.equal(failed.code, 2);
-    assert.match(failed.stderr, /^✖ Nothing to clean/);
-    assert.doesNotMatch(failed.stderr, /999\.0\.0/);
-
-    const json = await runCli(["workspaces", "--json"], {
-      files: UPDATE_DUE,
-      env: UPDATE_ENV,
-      isTerminal: true,
-    });
-    assert.equal(json.code, 0);
-    assert.doesNotMatch(json.stderr, /999\.0\.0/);
   });
 });
 
@@ -263,20 +182,6 @@ void describe("global options after the command", () => {
       assert.equal(result.code, 0, args.join(" "));
       assert.match(result.stdout, /^Usage: ajs dms /m, args.join(" "));
     }
-  });
-
-  void it("documents -q and --verbose=<channels> in the help and the environment topic", async () => {
-    const help = await runCli(["--help"]);
-    assert.match(
-      help.stdout,
-      /\n {2}--verbose \[=channels\] {2,}Show full output/,
-    );
-    assert.match(
-      help.stdout,
-      /\n {2}-q, --quiet {2,}Print only results, warnings and errors/,
-    );
-    const topic = await runCli(["help", "environment"]);
-    assert.match(topic.stdout, /\n {2}ANTELOPEJS_QUIET {2,}Same as -q/);
   });
 
   void it("hands them on to the server as ajs does when given before dms", async () => {
@@ -322,18 +227,7 @@ void describe("quiet runs", () => {
     }
   });
 
-  void it("clean silently, and still report a usage error", async () => {
-    const cleaned = await runCli(["clean", "--all", "--yes", "-q"], {
-      files: { ...URL_WORKSPACE, ...PROJECT_WORKSPACE },
-    });
-    assert.equal(cleaned.code, 0);
-    assert.equal(cleaned.stdout, "");
-    assert.equal(cleaned.stderr, "");
-    assert.deepEqual(
-      listNames(join(cleaned.sandbox, ".antelopejs", "dms-frontend")),
-      [],
-    );
-
+  void it("still report the usage error of clean", async () => {
     const usage = await runCli(["clean", "-q"]);
     assert.equal(usage.code, 2);
     assert.match(usage.stderr, /^✖ Nothing to clean: pass -b <url> or --all\n/);

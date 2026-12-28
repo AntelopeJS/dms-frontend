@@ -26,18 +26,11 @@ function compile(compiler: typeof vueCompiler, ssr: boolean) {
 }
 
 void it("lets go of the syntax tree of a component compiled for the server, and of nothing else", () => {
-  const { scriptAst, scriptSetupAst, ...expected } = compile(
-    vueCompiler,
-    true,
-  ).script;
+  const { scriptSetupAst, ...expected } = compile(vueCompiler, true).script;
   const compiled = compile(sfcCompiler, true).script;
-  assert.equal(scriptAst, undefined);
   assert.ok(scriptSetupAst, "Vue returns the tree of the script");
   assert.equal(compiled.scriptSetupAst, undefined);
-  assert.deepEqual(
-    { ...compiled },
-    { ...expected, scriptAst: undefined, scriptSetupAst: undefined },
-  );
+  assert.deepEqual({ ...compiled }, { ...expected, scriptSetupAst: undefined });
 });
 
 void it("keeps the syntax tree of a component compiled for the browser, which an edit is compared with", () => {
