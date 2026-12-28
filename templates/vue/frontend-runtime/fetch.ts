@@ -1,10 +1,11 @@
-import { type FetchOptions, ofetch } from "ofetch";
+import { type FetchOptions, type FetchResponse, ofetch } from "ofetch";
 import { isRef, type MaybeRefOrGetter, type Ref, toValue } from "vue";
 import { type DmsFrontendRuntime } from "./module-registration";
-import { useDmsRuntime } from "./state";
+import { currentDmsRuntime, useDmsRuntime } from "./state";
 import {
   type DmsAsyncDataHandler,
   type DmsAsyncDataResult,
+  type DmsServerFetch,
   type UseAsyncDataOptions,
   type UseFetchOptions,
 } from "./types";
@@ -82,6 +83,33 @@ function mergeFetchOptions(
   return merged;
 }
 
+/**
+ * The response of a read a server render makes. The server's fetch answers
+ * the data alone, so a hook of the request, run after the caller's, keeps it.
+ */
+async function serverRawFetch(
+  runtime: DmsFrontendRuntime,
+  serverFetch: DmsServerFetch,
+  request: string,
+  options: FetchOptions,
+): Promise<FetchResponse<unknown> | undefined> {
+  warnUntransferredRead(runtime, request);
+  let received: FetchResponse<unknown> | undefined;
+  await serverFetch(
+    request,
+    runtimeFetchOptions(runtime, {
+      ...options,
+      onResponse: [
+        ...[options.onResponse ?? []].flat(),
+        ({ response }) => {
+          received = response;
+        },
+      ],
+    }),
+  );
+  return received;
+}
+
 function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
   const configuredFetch = ofetch.create(defaults);
   const execute = (request: string, options?: FetchOptions) => {
@@ -92,12 +120,23 @@ function createDmsFetch(defaults: FetchOptions = {}): typeof ofetch {
       runtimeFetchOptions(runtime, mergeFetchOptions(defaults, options)),
     );
   };
-  // SAFETY: `execute` takes the request and the options as ofetch does and forwards them to a fetch function, and the `create`, `native` and `raw` members are ofetch's own, so the assembled function has the shape of typeof ofetch.
+  const raw = (request: string, options?: FetchOptions) => {
+    const runtime = currentDmsRuntime();
+    return runtime?.serverFetch
+      ? serverRawFetch(
+          runtime,
+          runtime.serverFetch,
+          request,
+          mergeFetchOptions(defaults, options),
+        )
+      : configuredFetch.raw(request, options);
+  };
+  // SAFETY: `execute` takes the request and the options as ofetch does and forwards them to a fetch function, `create` and `raw` take what ofetch's own do, and `native` is ofetch's, so the assembled function has the shape of typeof ofetch.
   return Object.assign(execute, {
     create: (options: FetchOptions) =>
       createDmsFetch(mergeFetchOptions(defaults, options)),
     native: configuredFetch.native,
-    raw: configuredFetch.raw.bind(configuredFetch),
+    raw,
   }) as typeof ofetch;
 }
 
