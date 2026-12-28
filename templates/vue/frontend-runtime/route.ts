@@ -14,6 +14,15 @@ import {
 } from "./types";
 import { registry, runtimeContexts, useDmsRuntime } from "./state";
 
+/** A path segment decoded, or as the URL writes it when it cannot be: `100%`. */
+function decodedSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 function extractRouteParams(
   pattern: string | undefined,
   path: string,
@@ -26,7 +35,7 @@ function extractRouteParams(
   const matches = patternSegments.every((segment, index) => {
     if (!segment.startsWith(":"))
       return [segment, encodeURI(segment)].includes(pathSegments[index]);
-    params[segment.slice(1)] = decodeURIComponent(pathSegments[index] ?? "");
+    params[segment.slice(1)] = decodedSegment(pathSegments[index] ?? "");
     return true;
   });
   return matches ? params : {};
