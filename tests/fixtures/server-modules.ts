@@ -102,6 +102,10 @@ export async function raw(event) {
   return { status: response.status, url: event.backendUrl("/api/raw?x=1").href };
 }
 
+export function relayed(event) {
+  return fetch(event.backendUrl("/api/redirect"), { redirect: "manual" });
+}
+
 export async function refused(event) {
   return event.backend("/api/refuse");
 }
@@ -126,6 +130,7 @@ export default defineDmsServer((server) => {
   server.registerRoute("POST", "/api/_fixture/backend", handlers.viaBackend);
   server.registerRoute("GET", "/api/_fixture/refused", handlers.refused);
   server.registerRoute("GET", "/api/_fixture/raw", handlers.raw);
+  server.registerRoute("GET", "/api/_fixture/relayed", handlers.relayed);
   server.registerRoute("GET", "/api/_fixture/empty", handlers.empty);
   server.registerRoute("GET", "/api/_auth/session", handlers.session);
   server.registerRoute("GET", "/assets/taken.js", handlers.empty);

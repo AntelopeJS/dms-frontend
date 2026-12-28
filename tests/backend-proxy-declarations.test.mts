@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, mock } from "node:test";
 import { resolveBackendProxies } from "../templates/vue/server/backend-proxies.mjs";
+import { loadServerModules } from "../templates/vue/server/module-server.mjs";
 import {
   allowedPublicEndpoints,
   environmentBackendProxies,
@@ -82,6 +83,28 @@ void describe("backend proxy declarations of DMS_BACKEND_PROXIES", () => {
         "Ignoring DMS_BACKEND_PROXIES: not a JSON array",
       ]);
     }
+  });
+});
+
+void describe("a workspace without built server modules", () => {
+  void it("warns about a declaration once, not on every request, until the environment changes", async (context) => {
+    const previous = process.env.DMS_BACKEND_PROXIES;
+    context.after(() => {
+      if (previous === undefined) delete process.env.DMS_BACKEND_PROXIES;
+      else process.env.DMS_BACKEND_PROXIES = previous;
+    });
+    const warn = context.mock.method(console, "warn", () => undefined);
+    const proxiesOf = async (declaration: string) => {
+      process.env.DMS_BACKEND_PROXIES = declaration;
+      const { proxies } = await loadServerModules(undefined);
+      return proxies.map(({ path }) => path);
+    };
+    assert.deepEqual(await proxiesOf(ENTRIES), ["/d", "/media/**"]);
+    assert.equal(warn.mock.callCount(), 1);
+    assert.deepEqual(await proxiesOf(ENTRIES), ["/d", "/media/**"]);
+    assert.equal(warn.mock.callCount(), 1);
+    assert.deepEqual(await proxiesOf('["/x",{"path":"/x"}]'), ["/x"]);
+    assert.equal(warn.mock.callCount(), 2);
   });
 });
 

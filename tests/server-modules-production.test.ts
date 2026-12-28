@@ -127,6 +127,7 @@ function registerBackendTests(
   backendUrl: () => string,
   backendCalls: BackendCall[],
   warnings: string[],
+  redirect: { to: string },
 ): void {
   void it("calls the backend with the client's address, which a module cannot replace", async () => {
     backendCalls.length = 0;
@@ -166,6 +167,21 @@ function registerBackendTests(
     assert.deepEqual(await response.json(), {
       message: "error.fixture.refused",
     });
+  });
+
+  void it("relays a backend redirect as the proxy does, past a built file of the same path", async () => {
+    const locationOf = async (path: string) => {
+      const response = await fetch(`${frontendUrl()}${path}`, {
+        redirect: "manual",
+      });
+      return response.headers.get("location");
+    };
+    redirect.to = "/api/reports/7";
+    assert.equal(await locationOf("/api/_fixture/relayed"), "/api/reports/7");
+    redirect.to = "/api/logo.svg";
+    const direct = `${backendUrl()}/api/logo.svg`;
+    assert.equal(await locationOf("/api/redirect"), direct);
+    assert.equal(await locationOf("/api/_fixture/relayed"), direct);
   });
 
   void it("answers 204 for a handler that returns nothing", async () => {
@@ -235,6 +251,7 @@ void describe("Module server routes in the production server", () => {
   const source = mkdtempSync(join(tmpdir(), "dms-server-fixture-"));
   const backendCalls: BackendCall[] = [];
   const warnings: string[] = [];
+  const redirect = { to: "/" };
   let backend: Server | undefined;
   let frontend: Server | undefined;
   let frontendUrl = "";
@@ -257,6 +274,10 @@ void describe("Module server routes in the production server", () => {
       if (request.url === "/api/refuse") {
         response.writeHead(403, { "content-type": "application/json" });
         response.end('{"message":"error.fixture.refused"}');
+        return;
+      }
+      if (request.url === "/api/redirect") {
+        response.writeHead(302, { location: redirect.to }).end();
         return;
       }
       response.writeHead(200, { "content-type": "application/json" });
@@ -290,6 +311,8 @@ void describe("Module server routes in the production server", () => {
       logLevel: "silent",
     });
 
+    writeFixture(workspace, "dist/client/api/logo.svg", "<svg/>");
+
     console.warn = (message: string) => warnings.push(message);
     frontend = createServer(await requestHandlerOf(workspace));
     frontendUrl = await listen(frontend);
@@ -313,5 +336,6 @@ void describe("Module server routes in the production server", () => {
     () => backendUrl,
     backendCalls,
     warnings,
+    redirect,
   );
 });

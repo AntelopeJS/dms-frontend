@@ -117,7 +117,6 @@ export function autoImportDirectories(
 const PLUGIN_PROPERTIES = new Set([
   "name",
   "enforce",
-  "apply",
   "sharedDuringBuild",
   "perEnvironmentState",
   "api",
@@ -127,6 +126,9 @@ const PLUGIN_PROPERTIES = new Set([
 const SERVER_HOOKS = new Set(["configureServer", "configurePreviewServer"]);
 
 const attributedErrors = new WeakSet<object>();
+
+/** The module's own plugin behind each copy, which alone holds its class's private members. */
+const copiedPlugins = new WeakMap<WeakKey, Plugin>();
 
 /** The fields of a Rollup or Vite error that diagnostics and the overlay read. */
 const ERROR_FIELDS = [
@@ -160,8 +162,9 @@ function attribute(label: string, cause: unknown): Error {
   for (const field of ERROR_FIELDS) {
     if (field in original) Reflect.set(attributed, field, original[field]);
   }
-  const frames = cause.stack?.split(cause.message).slice(1).join(cause.message);
-  if (frames !== undefined && cause.stack?.includes(cause.message)) {
+  const header = cause.message ? `: ${cause.message}` : cause.name;
+  const frames = cause.stack?.split(header).slice(1).join(header);
+  if (frames !== undefined && cause.stack?.includes(header)) {
     attributed.stack = `${cause.name}: ${attributed.message}${frames}`;
   }
   return attributed;
@@ -184,7 +187,10 @@ function hasHandler<Hook>(hook: Hook): hook is Hook & { handler: unknown } {
   return typeof hook === "object" && hook !== null && "handler" in hook;
 }
 
-/** `hook`, whose errors, thrown or rejected with, name the module. */
+/**
+ * `hook`, whose errors, thrown or rejected with, name the module. Called on a
+ * copy of a plugin, as Vite calls `apply`, it runs on the plugin.
+ */
 function attributedFunction(
   label: string,
   hook: Function,
@@ -192,9 +198,9 @@ function attributedFunction(
 ): Function {
   const attributedResult = <Result>(result: Result) =>
     returnsHook ? attributedHook(label, result, false) : result;
-  return function (this: unknown, ...args: unknown[]) {
+  return function (this: WeakKey, ...args: unknown[]) {
     try {
-      const result: unknown = hook.apply(this, args);
+      const result: unknown = hook.apply(copiedPlugins.get(this) ?? this, args);
       if (isThenable(result)) {
         return Promise.resolve(result).then(
           attributedResult,
@@ -270,6 +276,7 @@ function attributedPlugin(label: string, plugin: Plugin): Plugin {
     ]),
   );
   if (!isPlugin(copy)) throw invalidPlugins(label);
+  copiedPlugins.set(copy, plugin);
   return copy;
 }
 
