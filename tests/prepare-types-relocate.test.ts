@@ -248,8 +248,7 @@ void describe("relativelyReached", () => {
       "  Imported via `../../../lazy/thing` from file '../shop/app/Cart.vue'",
       "../../lazy/g.d.ts",
       "  Referenced via 'g.d.ts' from file '../../lazy/thing.d.ts'",
-      "",
-    ].join("\n");
+    ];
     assert.deepEqual(
       relativelyReached(explanation, cwd, {
         sources: [resolve("/work/project/shop")],

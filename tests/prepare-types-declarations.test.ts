@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -38,6 +39,8 @@ const PRELOADS = [
   "typecheck-loader.mjs",
   "app-config-stub.mjs",
   "workspace-writes.mjs",
+  "file-lookups.mjs",
+  join("server", "type-guards.mjs"),
   "tsconfig-files.mjs",
 ];
 
@@ -67,7 +70,7 @@ function otherDrive(): string | undefined {
 
 /** A workspace that runs the repository's `vue-tsc` with the shipped preloads. */
 function workspace(exclude: string[] = [], out = directory()): string {
-  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, "server"), { recursive: true });
   for (const file of PRELOADS)
     copyFileSync(join(TEMPLATE, file), join(out, file));
   symlinkSync(resolve("node_modules"), join(out, "node_modules"), "junction");
@@ -119,14 +122,16 @@ function moduleImporting(shared: string): string {
   return source;
 }
 
+/** Declares the components of `source` in `staging`, which takes the place of `out`. */
 async function emit(
-  out: string,
+  staging: string,
   source: string,
   writeTsconfig: (rootDir: string) => void = () => undefined,
-): Promise<void> {
-  await emitVueDeclarations(
+  out = staging,
+): Promise<boolean> {
+  return emitVueDeclarations(
     {
-      workspace: out,
+      workspace: staging,
       isVerbose: false,
       mapLine: (line) => line,
       warnings: new ViteWarnings(),
@@ -134,7 +139,27 @@ async function emit(
     },
     [{ path: source, packageName: "@test/shop" }],
     writeTsconfig,
+    out,
   );
+}
+
+/**
+ * One run after another on the output `types` of `top`, each in a workspace of
+ * its own.
+ *
+ * @returns A run, which tells whether it kept the declarations of the previous one
+ */
+function runsOn(top: string, source: string): () => Promise<boolean> {
+  const out = join(top, "types");
+  let run = 0;
+  return async () => {
+    run += 1;
+    const staging = workspace([], `${out}.next.${run}`);
+    const isKept = await emit(staging, source, undefined, out);
+    rmSync(out, { recursive: true, force: true });
+    renameSync(staging, out);
+    return isKept;
+  };
 }
 
 /** The diagnostics `tsc` reports for the tsconfig in `out`, empty when it type-checks. */
@@ -180,6 +205,7 @@ void describe("a component left without a declaration", () => {
         },
         [{ path: source, packageName: "@test/shop" }],
         () => undefined,
+        out,
       ),
       (error: Error) =>
         error instanceof CliError &&
@@ -276,6 +302,11 @@ void describe("emitVueDeclarations", () => {
             `${join(source, "app", "nested", "Grid.vue")}: error TS4025: Exported variable '__VLS_export' has or is using private name 'Props'.`,
           ],
         );
+        assert.doesNotMatch(
+          error.problem.details?.join("\n") ?? "",
+          /include pattern/,
+          "the listing of the files stays out of the output shown",
+        );
         return true;
       },
     );
@@ -296,6 +327,48 @@ void describe("emitVueDeclarations", () => {
       assert.deepEqual(files(shared), ["util.ts"]);
     },
   );
+});
+
+void describe("the declarations of the previous run", () => {
+  void it("are kept until something they are made from changes", async () => {
+    const top = directory();
+    const shared = directory();
+    const source = moduleImporting(shared);
+    const component = join(source, "app", "Cart.vue");
+    const declaration = join(top, "types/vue-declarations/app/Cart.vue.d.ts");
+    writeFileSync(
+      component,
+      `${readText(component)}<script lang="ts">\nexport const shown = label;\n</script>\n`,
+    );
+    mkdirSync(join(shared, "util"));
+    renameSync(join(shared, "util.ts"), join(shared, "util", "index.ts"));
+    const run = runsOn(top, source);
+
+    assert.equal(await run(), false, "the first run has nothing to keep");
+    const first = readText(declaration);
+    assert.equal(await run(), true, "nothing changed");
+    assert.equal(await run(), true, "nothing changed since it kept them");
+    assert.equal(readText(declaration), first);
+
+    writeFileSync(
+      join(shared, "util.ts"),
+      "export const label = (): number => 1;\n",
+    );
+    assert.equal(await run(), false, "a new file wins the import");
+    assert.match(readText(declaration), /shown: \(\) => number/);
+
+    writeFileSync(
+      component,
+      readText(component).replace("id: string", "id: number"),
+    );
+    assert.equal(await run(), false, "the component changed");
+    const last = readText(declaration);
+    assert.match(last, /id: number/);
+
+    writeFileSync(declaration, "export {};\n");
+    assert.equal(await run(), false, "a declaration was edited");
+    assert.equal(readText(declaration), last);
+  });
 });
 
 /**
