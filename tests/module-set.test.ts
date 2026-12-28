@@ -29,6 +29,7 @@ const langModule = {
 };
 
 type ServedModule = typeof dmsModule & {
+  authEstablishEndpoints?: string[];
   publicEndpoints?: unknown[];
   backendProxies?: unknown[];
 };
@@ -50,33 +51,40 @@ function manifestOf(modules: ServedModule[]) {
   };
 }
 
+const DECLARATIONS: [string, Partial<ServedModule>][] = [
+  ["public endpoints", { publicEndpoints: [{ path: "/api/tracker/beacon" }] }],
+  [
+    "session-opening endpoints",
+    { authEstablishEndpoints: ["/api/tracker/sign-in"] },
+  ],
+];
+
 function registerCallbackTests(state: ModuleSetFixture): void {
-  void it(
-    "calls back once a module declares other public endpoints",
-    { timeout: 2000 },
-    async () => {
-      state.served = [dmsModule];
-      let changes = 0;
-      const changed = new Promise<void>((resolve) => {
-        const stop = followModuleSet({
-          backendUrl: state.backendUrl,
-          fingerprint: moduleSetFingerprint([dmsModule]),
-          intervalMs: 20,
-          onChange: () => {
-            changes += 1;
-            stop();
-            resolve();
-          },
+  for (const [declared, declaration] of DECLARATIONS)
+    void it(
+      `calls back once a module declares other ${declared}`,
+      { timeout: 2000 },
+      async () => {
+        state.served = [dmsModule];
+        let changes = 0;
+        const changed = new Promise<void>((resolve) => {
+          const stop = followModuleSet({
+            backendUrl: state.backendUrl,
+            fingerprint: moduleSetFingerprint([dmsModule]),
+            intervalMs: 20,
+            onChange: () => {
+              changes += 1;
+              stop();
+              resolve();
+            },
+          });
         });
-      });
-      state.served = [
-        { ...dmsModule, publicEndpoints: [{ path: "/api/tracker/beacon" }] },
-      ];
-      await changed;
-      assert.equal(changes, 1);
-      state.served = [dmsModule];
-    },
-  );
+        state.served = [{ ...dmsModule, ...declaration }];
+        await changed;
+        assert.equal(changes, 1);
+        state.served = [dmsModule];
+      },
+    );
 
   void it("calls back once the backend serves another set", async () => {
     state.served = [dmsModule];

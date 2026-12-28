@@ -59,12 +59,16 @@ function registerQueryAndVersionTests(): void {
     }
   });
 
-  void it("drops a trailing slash of the backend url, keeping its path", async () => {
+  void it("drops the trailing slash, the query and the fragment of the backend url, keeping its path", async () => {
     const { server, baseUrl, requests } = await startBackend();
     try {
       await fetchManifest(`${baseUrl}/`);
       await fetchManifest(`${baseUrl}/api//`);
+      await fetchManifest(`${baseUrl}?x=1`);
+      await fetchManifest(`${baseUrl}/api/?x=/1#top`);
       assert.deepEqual(requests, [
+        "/dms/frontend?renderer=vue&rendererVersion=3",
+        "/api/dms/frontend?renderer=vue&rendererVersion=3",
         "/dms/frontend?renderer=vue&rendererVersion=3",
         "/api/dms/frontend?renderer=vue&rendererVersion=3",
       ]);

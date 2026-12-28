@@ -1,6 +1,11 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CliError, formatDuration, getProcessUi } from "@antelopejs/core/cli";
+import {
+  CliError,
+  formatDuration,
+  getProcessUi,
+  pluralize,
+} from "@antelopejs/core/cli";
 import {
   describeSecretSources,
   getLayerSafeName,
@@ -185,7 +190,7 @@ async function reportServedModules(
   if (isTaken) {
     ui.message(
       "info",
-      `[DMS] Reported ${modules.length} modules to the backend (dms-frontend ${OWN_RELEASE.version})`,
+      `[DMS] Reported ${pluralize(modules.length, "module")} to the backend (dms-frontend ${OWN_RELEASE.version})`,
     );
     return;
   }
