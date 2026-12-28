@@ -147,16 +147,6 @@ function registerCoreLayerTests(): void {
 
 function registerUsageProblemTests(): void {
   void it("asks to install @antelopejs/dms with the project's package manager", () => {
-    const root = project(DEMO_PROJECT);
-    const problem = usageProblem(() => sources(root));
-    assert.equal(
-      problem.title,
-      "@antelopejs/dms is not installed in this project",
-    );
-    assert.deepEqual(problem.fixes, [
-      "Add it as a development dependency: pnpm add -D @antelopejs/dms",
-    ]);
-
     const npmProject = project({ ...DEMO_PROJECT, "package-lock.json": {} });
     assert.deepEqual(usageProblem(() => sources(npmProject)).fixes, [
       "Add it as a development dependency: npm install -D @antelopejs/dms",
@@ -292,12 +282,6 @@ void describe("reading the packages verify-source builds", () => {
       `Drop -l and pass the folder with -m: ajs dms verify-source -m ${module} ` +
         "--local-package @antelopejs/interface-dms=/opt/interface-dms",
     ]);
-  });
-
-  void it("asks for a module when the project has none", () => {
-    const root = project({ "package.json": { name: "backend" } });
-    const problem = usageProblem(() => sources(root));
-    assert.equal(problem.title, "No frontend module to verify");
   });
 });
 

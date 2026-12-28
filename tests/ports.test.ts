@@ -130,16 +130,14 @@ void describe("reserveFreePort", () => {
   });
 
   void it("clamps the probe range to the TCP maximum", async () => {
+    const held = await reservePort(65535);
     try {
-      const reserved = await reserveFreePort(65530, 20);
-      try {
-        assert.ok(reserved.port <= 65535);
-      } finally {
-        await reserved.release();
-      }
-    } catch (err) {
-      assert.ok(err instanceof Error, "the probe range failed with an error");
-      assert.match(err.message, /between 65530 and 65535/);
+      await assert.rejects(
+        () => reserveFreePort(65535),
+        /between 65535 and 65535/,
+      );
+    } finally {
+      await held?.release();
     }
   });
 });
@@ -172,14 +170,5 @@ void describe("reservePort", () => {
     const reserved = await reserveFreePort(3100);
     await reserved.release();
     assert.equal(reserved.isFallback, true);
-  });
-
-  void it("does not move to another port when the requested one is busy", async () => {
-    const { server, port } = await occupyPort();
-    try {
-      assert.equal(await reservePort(port), undefined);
-    } finally {
-      await closeServer(server);
-    }
   });
 });

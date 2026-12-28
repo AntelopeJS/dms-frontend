@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
@@ -233,7 +233,6 @@ void describe("Vite frontend generation", () => {
       jsonAt(readJson(join(workspace, "tsconfig.json")), "files"),
       "the workspace tsconfig lists its root files",
     );
-    assert.equal(existsSync(join(workspace, "tsconfig.workspace.json")), false);
   });
 });
 

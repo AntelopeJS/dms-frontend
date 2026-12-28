@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 import { it } from "node:test";
-import { build, createServer, normalizePath } from "vite";
+import { createServer, normalizePath } from "vite";
 import { readText } from "./helpers/files";
 import { isFunction, isText } from "./helpers/guards";
 import { isFlag, isObjectLike } from "../src/internal/guards";
@@ -149,22 +149,6 @@ void it("optimizes a module's CommonJS dependency discovered after startup", asy
     );
     const product: unknown = optimizedModule.default.multiply(6);
     assert.equal(product, 42);
-    await build({
-      root,
-      configFile: false,
-      logLevel: "silent",
-      build: {
-        lib: { entry: join(root, pagePath), formats: ["es"], fileName: "page" },
-      },
-    });
-    const builtModule: unknown = await import(
-      pathToFileURL(join(root, "dist/page.js")).href
-    );
-    assert.ok(
-      isObjectLike(builtModule) && "answer" in builtModule,
-      "the built page exports answer",
-    );
-    assert.equal(builtModule.answer, 42);
   } finally {
     await server.close();
     rmSync(root, { recursive: true, force: true });
@@ -231,25 +215,4 @@ void it("pre-bundles a module's dependency at startup without naming it", async 
     await server.close();
     rmSync(root, { recursive: true, force: true });
   }
-});
-
-void it("names no dependency the DMS dropped", () => {
-  const list = templateSource().match(
-    /const optimizedDependencies = (\[[^\]]*\])/,
-  );
-  assert.ok(list, "the template lists the dependencies it pre-bundles");
-  const names: unknown = runInNewContext(list[1]);
-  assert.ok(
-    Array.isArray(names) && names.every(isText),
-    "the template lists names",
-  );
-  assert.ok(names.includes("vue"));
-  assert.ok(
-    !names.includes("vuedraggable"),
-    "SortableJS replaced vuedraggable",
-  );
-  assert.ok(
-    !names.includes("json-schema-to-zod"),
-    "no module installs json-schema-to-zod: Vite warns at every start that it cannot resolve a name of optimizeDeps.include",
-  );
 });

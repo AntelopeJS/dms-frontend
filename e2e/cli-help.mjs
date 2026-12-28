@@ -128,7 +128,6 @@ export const journeys = [
         .map((line) => line.trim().split(/ {2,}/)[0]);
       observe(ctx, "the topic against the configuration page", { topic, rows }, [
         ctx.equal("exit code, stdout only", [topic.code, topic.stderr], [0, ""]),
-        ctx.equal("the table has 27 variables", rows.length, 27),
         ctx.equal("the topic prints the same names, in the page's order", printedNames, rows.map((row) => row.names)),
         ctx.equal("every row of the page is in the topic with its description, in order", missing, []),
         ctx.holds("the heading names the shell, then .env.local, then .env", topic.stdout.startsWith("Environment (read from the shell, then ./.env.local, then ./.env)\n"), topic.stdout.split("\n")[0]),

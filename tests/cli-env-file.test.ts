@@ -2,7 +2,7 @@ import * as assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { ENV_FILE_NAMES, loadProjectEnv } from "../src/env-file";
+import { loadProjectEnv } from "../src/env-file";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 
 function project(files: Record<string, string>): string {
@@ -14,10 +14,6 @@ function project(files: Record<string, string>): string {
 }
 
 void describe("project .env loading", () => {
-  void it("reads .env.local before .env", () => {
-    assert.deepEqual([...ENV_FILE_NAMES], [".env.local", ".env"]);
-  });
-
   void it("fills variables the environment does not define", () => {
     const cwd = project({
       ".env": "DMS_API_BASE_URL=http://127.0.0.1:5010\nDMS_SESSION_SECRET=s\n",

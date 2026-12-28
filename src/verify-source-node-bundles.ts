@@ -24,7 +24,7 @@ function isFunction(value: unknown): value is Function {
 async function importBundle(workspace: string, file: string): Promise<object> {
   const loader = join(workspace, "import-bundle.mjs");
   writeFileSync(loader, "export const load = (url) => import(url);\n");
-  const loaded: unknown = await import(loader);
+  const loaded: unknown = require(loader);
   ensure(
     isObjectLike(loaded) && "load" in loaded && isFunction(loaded.load),
     `${loader} exports no load function`,

@@ -475,6 +475,7 @@ void describe("The e-mail bundle", () => {
         modulesWithEmail(t, count, `import "${UNRESOLVED}";`),
       );
       assert.match(error ?? "built", /nothing-resolves/);
+      assert.notEqual(asked.length, 0);
       return asked.length / count;
     };
     assert.equal(await askedPerModule(5), await askedPerModule(1));

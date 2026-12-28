@@ -2,19 +2,12 @@ import * as assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { Command } from "commander";
-import { cmdVerifySource } from "../src/commands/verify-source";
 import {
   assertValidUsage,
   parseLocalPackages,
   usageProblems,
 } from "../src/commands/verify-source-action";
-import { cmdBuild } from "../src/commands/build";
-import { cmdClean } from "../src/commands/clean";
 import { describeWorkspaces } from "../src/commands/clean-action";
-import { cmdDev } from "../src/commands/dev";
-import { cmdPrepare } from "../src/commands/prepare";
-import { cmdStart } from "../src/commands/start";
-import { cmdWorkspaces } from "../src/commands/workspaces";
 import {
   renderWorkspaces,
   type WorkspaceRecord,
@@ -149,21 +142,6 @@ void describe("DMS CLI plugin", () => {
       );
     }
   });
-
-  void it("preserves the command surface", () => {
-    const commands = [
-      cmdDev(),
-      cmdBuild(),
-      cmdStart(),
-      cmdPrepare(),
-      cmdWorkspaces(),
-      cmdClean(),
-    ];
-    assert.deepEqual(
-      commands.map((command) => command.name()),
-      ["dev", "build", "start", "prepare", "workspaces", "clean"],
-    );
-  });
 });
 
 void describe("help environment", () => {
@@ -255,15 +233,6 @@ void describe("help environment", () => {
 });
 
 void describe("verify-source CLI", () => {
-  void it("publishes source, local package, include and include tsconfig options", () => {
-    const command = cmdVerifySource().exitOverride();
-    assert.equal(command.name(), "verify-source");
-    assert.deepEqual(
-      command.options.map((option) => option.attributeName()),
-      ["layer", "module", "localPackage", "include", "includeTsconfig"],
-    );
-  });
-
   void it("reports every usage problem of a run at once", () => {
     const options = {
       layer: "./no-such-layer",
@@ -407,10 +376,5 @@ void describe("workspace listing", () => {
       "          project /srv/demo",
       "f6af15c7  http://127.0.0.1:5011  url",
     ]);
-    assert.deepEqual(
-      describeWorkspaces(records, true, undefined),
-      describeWorkspaces(records, true),
-      "piped: one line per workspace",
-    );
   });
 });

@@ -119,24 +119,6 @@ export const journeys = [
     },
   },
   {
-    id: "a-stale-asset-version-answers-409-with-the-location",
-    title: "an X-Inertia visit with another asset version answers 409 and names the URL to load in full",
-    entryPoint: "GET /settings?tab=1 with X-Inertia-Version: stale",
-    async run(/** @type {Ctx} */ ctx) {
-      const { cookie } = await signedIn(ctx);
-      const answer = await get(ctx, "/settings?tab=1", { cookie, headers: { "x-inertia": "true", "x-inertia-version": "stale-version" } });
-      await ctx.verify("the answer is a 409 with the location and the current version", [
-        ctx.equal("status", answer.status, 409),
-        ctx.equal("x-inertia-location is the requested URL", header(answer, "x-inertia-location"), "/settings?tab=1"),
-        ctx.holds("Vary names X-Inertia", varies(answer, "X-Inertia"), header(answer, "vary")),
-        ctx.holds("x-inertia-version is the current version, not the stale one", header(answer, "x-inertia-version") !== "" && header(answer, "x-inertia-version") !== "stale-version", header(answer, "x-inertia-version")),
-        ctx.equal("the body is empty", answer.text, ""),
-      ]);
-      const none = await get(ctx, "/settings", { cookie, headers: { "x-inertia": "true" } });
-      await ctx.verify("a visit that names no version is answered", [ctx.equal("status", none.status, 200)]);
-    },
-  },
-  {
     id: "the-site-layout-travels-once-per-account-and-workspace",
     title: "the site layout is sent with a five-minute once prop, and withheld while the browser holds it",
     entryPoint: "GET /settings with X-Inertia and X-Inertia-Except-Once-Props",

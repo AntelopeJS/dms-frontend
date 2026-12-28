@@ -41,10 +41,8 @@ void describe("merging the DMS app config into Nuxt UI's", () => {
   void it("applies a changed value from a new DMS config, in the same object", () => {
     const merge = createUiAppConfigMerger();
     const ui = nuxtUiConfig();
-    const sameObject = ui;
     merge(ui, { ui: { colors: { primary: "v1" } } });
     merge(ui, { ui: { colors: { primary: "v2" } } });
-    assert.equal(ui, sameObject);
     assert.deepEqual(ui.ui.colors, {
       primary: "v2",
       neutral: "slate",

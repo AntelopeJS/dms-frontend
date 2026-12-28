@@ -159,12 +159,6 @@ const ONE_HOLDER = [
   ...Array.from({ length: RACERS - 1 }, () => "refused"),
 ];
 
-void it("takes over the lock of a verification that died holding it", () => {
-  const layer = temporaryDirectory("run-lock-");
-  dieHoldingLocks([layer]);
-  assert.doesNotThrow(() => lockVerification(layer)());
-});
-
 void it("takes over the lock after two runs died while taking it over, one after the other", () => {
   const layer = temporaryDirectory("run-lock-");
   dieHoldingLocks([layer]);

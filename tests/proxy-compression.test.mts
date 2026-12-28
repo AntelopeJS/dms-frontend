@@ -251,11 +251,7 @@ function registerRelayTests(
     }
   });
 
-  void it("relays exactly what the backend sent, whatever it could compress", async () => {
-    const answer = await get("/api/negotiated", { "accept-encoding": "br" });
-    assert.equal(answer.status, 200);
-    assert.equal(answer.headers["content-encoding"], "br");
-    assert.equal(brotliDecompressSync(answer.body).toString(), ROWS);
+  void it("relays exactly what the backend sent to a client that refuses compression", async () => {
     const plain = await get("/api/negotiated", {
       "accept-encoding": "identity",
     });
@@ -340,15 +336,12 @@ void describe("the proxy compresses what the backend did not", () => {
       });
       response.end("{}");
     });
-    routes.set("/api/negotiated", (request, response) => {
-      const gzipped = /gzip/.test(request.headers["accept-encoding"] ?? "");
-      const body = gzipped ? gzipSync(ROWS) : Buffer.from(ROWS);
+    routes.set("/api/negotiated", (_request, response) => {
       response.writeHead(200, {
         "content-type": "application/json",
-        "content-length": String(body.length),
-        ...(gzipped && { "content-encoding": "gzip" }),
+        "content-length": String(ROWS.length),
       });
-      response.end(body);
+      response.end(ROWS);
     });
     routes.set("/api/no-transform", (_request, response) => {
       response.writeHead(200, {

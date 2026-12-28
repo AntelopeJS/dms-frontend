@@ -240,6 +240,8 @@ jobs:
           fi
       - if: matrix.part == 'browser' && env.SUITE == 'smoke'
         run: pnpm e2e --grep @smoke
+        env:
+          DMS_E2E_WORKERS: "1"
       - if: matrix.part == 'browser' && env.SUITE == 'full'
         run: pnpm e2e --shard "$SHARD"
         env:

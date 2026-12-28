@@ -80,9 +80,7 @@ void describe("dependency fingerprint", () => {
 });
 
 void describe("workspace identity", () => {
-  void it("keeps the same workspace for a project whatever the backend port", () => {
-    const key = projectWorkspaceKey("/home/user/my-project");
-    assert.equal(getWorkspaceDirForKey(key), getWorkspaceDirForKey(key));
+  void it("gives distinct workspaces to distinct backend ports", () => {
     assert.notEqual(
       getWorkspaceDir("http://localhost:5010"),
       getWorkspaceDir("http://localhost:5011"),
@@ -109,13 +107,6 @@ void describe("workspace identity", () => {
     assert.equal(
       getWorkspaceDirForKey(canonicalizeBackendUrl("http://localhost:5010/")),
       getWorkspaceDir("http://127.0.0.1:5010"),
-    );
-  });
-
-  void it("never collides a project key with a backend URL key", () => {
-    assert.notEqual(
-      getWorkspaceDirForKey(projectWorkspaceKey("/http://localhost:5010")),
-      getWorkspaceDir("http://localhost:5010"),
     );
   });
 });

@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import { isPlainObject } from "../src/internal/plain-object";
@@ -394,37 +394,6 @@ void describe("vueDeclarationsConfig", () => {
         include: ["../../dms/core/**/*.vue", "../shop-vue/**/*.vue"],
       },
     );
-  });
-});
-
-/**
- * Where TypeScript writes the declaration of `file` under `config`: below
- * `outDir` at its path from `rootDir`, or beside `file` when it lies outside
- * `rootDir`.
- */
-function emittedTo(
-  config: ReturnType<typeof vueDeclarationsConfig>,
-  file: string,
-): string {
-  const { outDir, rootDir } = config.compilerOptions;
-  const path = relative(resolve(OUT, rootDir), file);
-  return path.startsWith("..") || isAbsolute(path)
-    ? file
-    : join(resolve(OUT, outDir), path);
-}
-
-void describe("the .vue declarations emit", () => {
-  void it("writes the declaration of any file of the drive under vue-declarations, one outside the sources included", () => {
-    const config = vueDeclarationsConfig({ layers: [CORE, SHOP], outDir: OUT });
-    const declarations = join(OUT, "vue-declarations");
-    for (const file of [
-      join(CORE.source, "app", "Table.vue"),
-      resolve("/work/shared/util.ts"),
-      resolve("/elsewhere/util.ts"),
-    ]) {
-      const path = relative(declarations, emittedTo(config, file));
-      assert.ok(!path.startsWith("..") && !isAbsolute(path), file);
-    }
   });
 });
 

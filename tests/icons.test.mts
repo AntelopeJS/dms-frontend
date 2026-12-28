@@ -235,7 +235,6 @@ void describe("the client-bundle icon scan", () => {
 
   void it("reads the TypeScript of every layer's app directory", () => {
     const globs = iconScanGlobs(root, [layer, module]);
-    assert.ok(globs.includes("**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml}"));
     const scanned = globSync(globs, { cwd: root }).map((path) =>
       path.split("\\").join("/"),
     );

@@ -7,6 +7,7 @@ import {
   matchPublicEndpoint,
   proxyAccess,
 } from "../templates/vue/server/public-endpoints.mjs";
+import { backendUrl } from "../templates/vue/server/request-target.mjs";
 import { serverRequestOf } from "./helpers/http-doubles";
 
 const WEBHOOK = {
@@ -74,20 +75,20 @@ function registerRejectionTests(): void {
         proxyWith("session"),
       );
     try {
-      for (const url of [
-        "/api/hooks/x/../../items",
-        "/api/hooks/%2e%2e/items",
-        "/api/hooks/%2E%2E/%2e%2e/auth/login",
-        "/api/hooks/x\\..\\..\\items",
-        "/api/hooks\\..\\items/x",
-        "/api/hooks/./x/..",
+      for (const [url, received] of [
+        ["/api/hooks/x/../../items", "/api/items"],
+        ["/api/hooks/%2e%2e/items", "/api/items"],
+        ["/api/hooks/%2E%2E/%2e%2e/auth/login", "/auth/login"],
+        ["/api/hooks/x\\..\\..\\items", "/api/items"],
+        ["/api/hooks\\..\\items/x", "/api/items/x"],
+        ["/api/hooks/./x/..", "/api/hooks/"],
       ]) {
         const { anonymous, isRefused } = access(url);
         assert.equal(anonymous, false, url);
         assert.equal(isRefused, true, url);
         assert.equal(
-          new URL(url, "http://backend.local").pathname,
-          new URL(url, "http://frontend.local").pathname,
+          backendUrl(url, "http://backend.local").pathname,
+          received,
           url,
         );
       }
