@@ -65,7 +65,7 @@
     "build": "rimraf dist && antelopejs-tsc",
     "prepack": "pnpm run build",
     "release": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test && pnpm run test:cli && release-it",
-    "test": "node --import tsx --import ./tests/helpers/linger-limit.ts --test 'tests/!(cli|cli-*|*.journeys).test.{ts,mts}'",
+    "test": "node --import tsx --import ./tests/helpers/linger-limit.ts --test --test-concurrency=4 'tests/!(cli|cli-*|*.journeys).test.{ts,mts}'",
     "test:cli": "pnpm run test:cli:files tests/cli.test.ts 'tests/cli-*.test.{ts,mts}'",
     "test:cli:files": "pnpm run build && DMS_PREBUILT=1 node --import tsx --import ./tests/helpers/linger-limit.ts --test",
     "test:journeys": "node --import tsx --import ./tests/helpers/linger-limit.ts --test 'tests/*.journeys.test.mts'",
