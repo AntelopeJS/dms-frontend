@@ -10,6 +10,7 @@ import {
   it,
   type TestContext,
 } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import type { FetchOptions } from "ofetch";
 import { writeSession } from "../templates/vue/server/auth/session.mjs";
 import {
@@ -60,7 +61,7 @@ async function countingBackend(context: TestContext): Promise<string> {
 function registerTimeoutTest(read: () => ServerReads): void {
   void it("end at their own timeout while the client waits", async () => {
     const held = read()("/held", { timeout: 50, retry: 0 });
-    const late = new Promise((settle) => setTimeout(settle, 2_000, "late"));
+    const late = delay(2_000, "late", { ref: false });
     await assert.rejects(Promise.race([held, late]), /timeout/i);
   });
 }

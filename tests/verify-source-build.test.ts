@@ -24,14 +24,18 @@ const VITE_BIN = join(
   "vite.js",
 );
 
-function workspaceBuildingWithVite84(vueTsc = ""): string {
+const NO_BUILD = "node -e 0";
+
+function verifiedWorkspace(
+  vueTsc: string,
+  [client, ssr] = [NO_BUILD, NO_BUILD],
+): string {
   const workspace = temporaryDirectory("dms-verify-build-");
-  const vite = JSON.stringify(VITE_BIN);
   const scripts = {
-    "build:client": `node ${vite} build`,
-    "build:ssr": `node ${vite} build --ssr ssr-renderer.ts --outDir dist/ssr`,
-    "build:email": "node -e 0",
-    "build:server": "node -e 0",
+    "build:client": client,
+    "build:ssr": ssr,
+    "build:email": NO_BUILD,
+    "build:server": NO_BUILD,
   };
   const files = {
     "package.json": JSON.stringify({ private: true, type: "module", scripts }),
@@ -64,7 +68,7 @@ function verify(workspace: string, nodeOptions?: string): Promise<void> {
 
 /** The `NODE_OPTIONS` `vue-tsc` runs with when the runner has `nodeOptions`. */
 async function vueTscNodeOptions(nodeOptions?: string): Promise<string> {
-  const workspace = workspaceBuildingWithVite84(
+  const workspace = verifiedWorkspace(
     'require("node:fs").writeFileSync("seen", process.env.NODE_OPTIONS ?? "")',
   );
   await verify(workspace, nodeOptions);
@@ -83,24 +87,32 @@ void describe("The source verification's type check", () => {
     );
   });
 
-  void it("says it ran out of memory when the kernel kills it", async () => {
-    const workspace = workspaceBuildingWithVite84(
-      'process.kill(process.pid, "SIGKILL")',
-    );
-    await assert.rejects(verify(workspace), (error) => {
-      assert.ok(error instanceof CliError);
-      assert.match(error.problem.reason ?? "", /ran out of memory/);
-      return true;
-    });
-  });
+  void it(
+    "says it ran out of memory when the kernel kills it",
+    { skip: process.platform === "win32" },
+    async () => {
+      const workspace = verifiedWorkspace(
+        'process.kill(process.pid, "SIGKILL")',
+      );
+      await assert.rejects(verify(workspace), (error) => {
+        assert.ok(error instanceof CliError);
+        assert.match(error.problem.reason ?? "", /ran out of memory/);
+        return true;
+      });
+    },
+  );
 });
 
 void describe("The source verification's build steps", () => {
   void it("build the client and the SSR bundle of one project without Vite's command lock refusing the second", async () => {
+    const vite = JSON.stringify(VITE_BIN);
     await assert.doesNotReject(
       buildAndTypeCheck(
         {
-          workspace: workspaceBuildingWithVite84(),
+          workspace: verifiedWorkspace("", [
+            `node ${vite} build`,
+            `node ${vite} build --ssr ssr-renderer.ts --outDir dist/ssr`,
+          ]),
           env: process.env,
           mapLine: (line) => line,
           warnings: new ViteWarnings(),

@@ -19,7 +19,7 @@ const SESSION_SECRET = "html-render-secret-test-session-secret";
 
 const BACKEND_URL = "http://127.0.0.1:5010";
 const PUBLIC_KEY_VARIABLE = "FIXTURE_PUBLIC_KEY";
-const SERVER_LIFETIME_MS = 3000;
+const REPORTING_SERVER_LIFETIME_MS = 3000;
 
 interface StartReport {
   secret?: string;
@@ -111,6 +111,7 @@ async function start(
   env: Record<string, string>,
   serverOptions?: FrontendModuleOptions,
   backendUrl = BACKEND_URL,
+  serverLifetimeMs = 0,
 ): Promise<{ report: StartReport; log: string }> {
   const project = mkdtempSync(join(tmpdir(), "dms-manifest-secrets-"));
   try {
@@ -140,7 +141,7 @@ async function start(
       'process.send({ type: "dms:ready", address: "127.0.0.1", port: 3321 });\n' +
         "console.log(JSON.stringify({ secret: process.env.DMS_HTML_RENDER_SECRET, " +
         "relay: process.env.DMS_OAUTH_RELAY_SECRET, publicOptions: process.env.DMS_PUBLIC_OPTIONS }));\n" +
-        `setTimeout(() => {}, ${SERVER_LIFETIME_MS});\n`,
+        `setTimeout(() => {}, ${serverLifetimeMs});\n`,
     );
 
     const environment: NodeJS.ProcessEnv = {
@@ -212,21 +213,21 @@ function registerReportTests(): void {
     const { port } = addressOf(backend);
     const backendUrl = `http://127.0.0.1:${port}`;
     try {
-      const taken = await start(
-        { DMS_BOOTSTRAP_SECRET: "right" },
-        undefined,
-        backendUrl,
+      const [taken, refused] = await Promise.all(
+        ["right", "wrong"].map((DMS_BOOTSTRAP_SECRET) =>
+          start(
+            { DMS_BOOTSTRAP_SECRET },
+            undefined,
+            backendUrl,
+            REPORTING_SERVER_LIFETIME_MS,
+          ),
+        ),
       );
       assert.match(
         taken.log,
         new RegExp(
           `\\[DMS\\] Reported 1 module to the backend \\(dms-frontend ${OWN_PACKAGE.version.replace(/\\./g, "\\\\.")}\\)\\n`,
         ),
-      );
-      const refused = await start(
-        { DMS_BOOTSTRAP_SECRET: "wrong" },
-        undefined,
-        backendUrl,
       );
       assert.match(
         refused.log,
