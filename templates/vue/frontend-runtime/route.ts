@@ -111,6 +111,11 @@ function normalizeUrl(url: string, base: string): string {
   return `${parsed.origin}${parsed.pathname}${search ? `?${search}` : ""}${parsed.hash}`;
 }
 
+function isUrlShown(runtime: DmsFrontendRuntime, url: string): boolean {
+  const current = currentUrl(runtime);
+  return normalizeUrl(url, current) === normalizeUrl(current, current);
+}
+
 /**
  * Where a link leads: this site's router, the browser (a page, mail or call
  * address of another site), or nowhere (a scheme that runs code, a URL the
@@ -307,7 +312,8 @@ const MAX_REDIRECTS = 20;
  * Another site ({@link linkDestination}) is loaded by the browser, or by the
  * server's redirect, without running the middlewares; a URL that leads
  * nowhere is not followed. One asked for while the middlewares of another run
- * takes its place.
+ * takes its place. The URL on screen is asked of the server again, so its
+ * props follow a session another tab changed; with a hash, it only scrolls.
  */
 export async function visit(
   runtime: DmsFrontendRuntime,
@@ -340,7 +346,8 @@ export async function visit(
     return;
   }
   const samePath = target.path === runtime.route.path;
-  if (samePath && staysOnPage(runtime, options)) {
+  const reloads = isUrlShown(runtime, url) && !target.fullPath.includes("#");
+  if (samePath && !reloads && staysOnPage(runtime, options)) {
     await visitInBrowser(url, options);
     return;
   }
@@ -401,13 +408,10 @@ export function useDmsInertiaPage(): DmsInertiaPage {
 
 export function useDmsRouter(): DmsRouter {
   const runtime = useDmsRuntime();
-  const navigate = (to: RouteLocationRaw, options?: DmsNavigationOptions) => {
-    const current = currentUrl(runtime);
-    return normalizeUrl(locationToUrl(runtime, to), current) ===
-      normalizeUrl(current, current)
+  const navigate = (to: RouteLocationRaw, options?: DmsNavigationOptions) =>
+    isUrlShown(runtime, locationToUrl(runtime, to))
       ? Promise.resolve()
       : visit(runtime, to, options);
-  };
   return {
     currentRoute: computed(() => runtime.route),
     push: navigate,

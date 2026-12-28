@@ -304,6 +304,23 @@ void describe("A click on a DmsLink of this site", () => {
     assert.deepEqual(requests, [`GET ${SITE.origin}/rates/100%`]);
   });
 
+  void it("asks the server again for the page on screen, and not for another query or hash of it", async () => {
+    await guardNavigations(false);
+    const runtime = createDmsFrontendRuntime();
+    const shown = SITE.pathname;
+    Object.assign(runtime.route, { path: shown, fullPath: shown });
+    const linkTo = (to: string) =>
+      mount(
+        { render: () => h(DmsLink, { to, prefetch: false }, () => "link") },
+        runtime,
+      );
+    await press(linkTo(`${shown}?tab=b`));
+    await press(linkTo(`${shown}#rows`));
+    assert.deepEqual(requests, []);
+    await press(linkTo(shown));
+    assert.deepEqual(requests, [`GET ${SITE.origin}${shown}`]);
+  });
+
   void it("sends the method and options written as attributes", async () => {
     await guardNavigations(false);
     const button = link({
