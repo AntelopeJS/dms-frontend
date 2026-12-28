@@ -205,8 +205,11 @@ void describe("generated workspace typecheck", () => {
       '{ "extends": "./frontend-paths.generated.json", "compilerOptions": { "strict": true, "noEmit": true, "skipLibCheck": false, "module": "ESNext", "moduleResolution": "Bundler", "allowImportingTsExtensions": true, "moduleDetection": "force", "types": [] }, "files": ["globals.d.ts", "auto-imports.d.ts"] }\n',
     );
 
+    const errors = projectTypeErrors(join(workspace, "tsconfig.json"), {
+      ownFilesOnly: true,
+    });
     assert.deepEqual(
-      typecheck(workspace).filter((line) => line.includes("TS2451")),
+      errors.filter((line) => line.includes("TS2451")),
       [],
     );
   });

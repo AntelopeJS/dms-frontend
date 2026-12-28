@@ -73,8 +73,15 @@ export function typeErrors(source: string): string[] {
  * error TS<code>: <message>` line per error, with the project's own files
  * parsed fresh. An empty list means the project type-checks; a broken config
  * or a syntax error may list other errors than tsc prints, never none.
+ *
+ * With `ownFilesOnly`, only the files the config names are checked, not those
+ * they import: a project without `skipLibCheck` then leaves the declarations
+ * of its packages and of TypeScript itself unchecked.
  */
-export function projectTypeErrors(configFile: string): string[] {
+export function projectTypeErrors(
+  configFile: string,
+  { ownFilesOnly = false }: { ownFilesOnly?: boolean } = {},
+): string[] {
   const project = dirname(configFile).replaceAll("\\", "/");
   const config = ts.getParsedCommandLineOfConfigFile(configFile, undefined, {
     ...ts.sys,
@@ -97,7 +104,10 @@ export function projectTypeErrors(configFile: string): string[] {
     getCurrentDirectory: () => project,
     getNewLine: () => "\n",
   };
-  return ts
-    .getPreEmitDiagnostics(program)
+  const checked = ownFilesOnly
+    ? config.fileNames.map((file) => program.getSourceFile(file))
+    : [undefined];
+  return checked
+    .flatMap((file) => ts.getPreEmitDiagnostics(program, file))
     .map((diagnostic) => ts.formatDiagnostic(diagnostic, formatHost).trimEnd());
 }
