@@ -208,13 +208,33 @@ function readPrivateOptions(env = process.env) {
 }
 
 /**
+ * One list per value of the environment variables that declare proxies and
+ * endpoints, so a workspace without server modules is resolved, and its
+ * problems reported, once rather than on every request.
+ *
+ * @type {{ environment: string, declarations: ServerModuleDeclaration[] } | undefined}
+ */
+let unbuilt;
+
+function noDeclarations() {
+  const { DMS_BACKEND_PROXIES, DMS_PUBLIC_ENDPOINTS } = process.env;
+  const environment = JSON.stringify([
+    DMS_BACKEND_PROXIES,
+    DMS_PUBLIC_ENDPOINTS,
+  ]);
+  if (unbuilt?.environment !== environment)
+    unbuilt = { environment, declarations: [] };
+  return unbuilt.declarations;
+}
+
+/**
  * @param {import("vite").ViteDevServer | undefined} devServer
  * @returns {Promise<ServerModuleDeclaration[]>}
  */
 async function loadDeclarations(devServer) {
   if (devServer)
     return declarationsOf(await devServer.ssrLoadModule(SOURCE_LOADER));
-  if (!existsSync(fileURLToPath(BUILT_LOADER))) return [];
+  if (!existsSync(fileURLToPath(BUILT_LOADER))) return noDeclarations();
   builtDeclarations ??= import(BUILT_LOADER.href).then(declarationsOf);
   return builtDeclarations;
 }
