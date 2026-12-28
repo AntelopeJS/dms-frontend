@@ -84,7 +84,7 @@ export const journeys = [
           ["/hook/**", "none", OPERATOR],
         ]);
         observe(ctx, "the startup report lists each prefix, its auth and its declarer, most specific first", { header: report[start], reported }, [
-          ctx.equal("the header line counts the module routes", report[start], "Routing: renderer files, then 36 module routes, then the backend proxies below, then the pages"),
+          ctx.equal("the header line counts the module routes", report[start], "Routing: renderer files, then 38 module routes, then the backend proxies below, then the pages"),
           ctx.equal("the proxies, most specific first, ties in declaration order", reported, order),
         ]);
 
