@@ -198,7 +198,7 @@ function registerPrivateOptionsTests(): void {
           added: "new",
         },
         missing: { apiKey: "ignored" },
-        __proto__: { polluted: "yes" },
+        ["__proto__"]: { polluted: "yes" },
         constructor: { polluted: "yes" },
       }),
       (message: string) => warnings.push(message),
