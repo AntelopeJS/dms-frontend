@@ -17,7 +17,12 @@ export const OWN_RELEASE: { version: string } = ownRelease;
 /** What a module set is compared on. */
 export type ModuleSetMember = Pick<
   ManifestModule,
-  "name" | "path" | "priority" | "publicEndpoints" | "backendProxies"
+  | "name"
+  | "path"
+  | "priority"
+  | "authEstablishEndpoints"
+  | "publicEndpoints"
+  | "backendProxies"
 >;
 
 /**
@@ -46,9 +51,10 @@ export interface ModuleSetFollowOptions {
 /**
  * A stable identity of a module set: which modules, from which sources, in
  * which order, and the backend routes each one has the server let through
- * (`publicEndpoints`, `backendProxies`), which the generated server reads
- * once, when it starts. Option values are left out on purpose: they change
- * with the client origin on every dev run and are applied without a rebuild.
+ * (`authEstablishEndpoints`, `publicEndpoints`, `backendProxies`), which the
+ * generated server reads once, when it starts. Option values are left out on
+ * purpose: they change with the client origin on every dev run and are applied
+ * without a rebuild.
  */
 export function moduleSetFingerprint(
   modules: readonly ModuleSetMember[],
@@ -60,6 +66,7 @@ export function moduleSetFingerprint(
         module.name,
         module.path ?? "",
         module.priority,
+        module.authEstablishEndpoints ?? [],
         module.publicEndpoints ?? [],
         module.backendProxies ?? [],
       ]),
