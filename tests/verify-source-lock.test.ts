@@ -75,6 +75,8 @@ const RACERS = 8;
 const TRIALS = 120;
 const RACE_DELAY_MS = 3000;
 const TRIAL_MS = 20;
+/** How long before a trial a racer wakes up to wait for its instant in a loop, which a sleep alone would miss. */
+const WAKE_MS = 2;
 
 function parseOutcomes(output: string): string[] {
   const outcomes: unknown = JSON.parse(output);
@@ -84,9 +86,9 @@ function parseOutcomes(output: string): string[] {
 
 /**
  * `RACERS` processes lock each target in turn, all of them at the same
- * instant. Each keeps what it took until every one of them has reported, so
- * a process that lags behind the others never takes a lock another one let
- * go of. Resolves with what each process got, per target.
+ * instant, and sleep in between. Each keeps what it took until every one of
+ * them has reported, so a process that lags behind the others never takes a
+ * lock another one let go of. Resolves with what each process got, per target.
  */
 async function race(targets: string[]): Promise<string[][]> {
   const startAt = Date.now() + RACE_DELAY_MS;
@@ -94,9 +96,12 @@ async function race(targets: string[]): Promise<string[][]> {
     const { lockVerification } = require(${JSON.stringify(LOCK)});
     const outcomes = [];
     const releases = [];
+    const never = new Int32Array(new SharedArrayBuffer(4));
     setTimeout(() => {
       ${JSON.stringify(targets)}.forEach((target, trial) => {
-        while (Date.now() < ${startAt} + trial * ${TRIAL_MS});
+        const at = ${startAt} + trial * ${TRIAL_MS};
+        Atomics.wait(never, 0, 0, Math.max(0, at - ${WAKE_MS} - Date.now()));
+        while (Date.now() < at);
         try {
           releases.push(lockVerification(target));
           outcomes.push("held");
