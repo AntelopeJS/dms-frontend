@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { it } from "node:test";
+import { listen, writeFixture as write } from "./fixtures/server-modules";
+import {
+  buildSsrRendererFixture,
+  runViteBuild,
+  writeSsrBaseWorkspace,
+} from "./fixtures/ssr-errors-workspace";
 import { readText } from "./helpers/files";
 import { isFlag, isObjectLike, isText } from "../src/internal/guards";
-import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
 interface ManifestEntry {
@@ -47,10 +51,6 @@ export const frontendModules = [{ options: { public: {} }, module: { setup(sdk) 
   "client-fixture.ts": `globalThis.fixtureLoaders = import.meta.glob("./${COMPONENTS}/*.vue");\nglobalThis.fixtureCatalog = () => import("./locales.generated/en.ts");\n`,
   "locales.generated/en.ts": "export default {};\n",
   "ui-stub.ts": `import {h} from 'vue'; const appConfig={}; export const useAppConfig=()=>appConfig;export const useToast=()=>({add(){}});export const en={code:"en"};export const fr={code:"fr"};export default {install(){},setup(_,{slots}){return()=>h('div',null,slots.default?.())}};`,
-  "package.json": '{"type":"module"}',
-  "frontend-paths.generated.json": "{}",
-  "generated-frontend-modules.json": '{"modules":[]}',
-  "app-configs.generated.ts": "export const appConfigs = [];\n",
   "locales.generated.ts":
     'export const localeMessages={en:{}};export const supportedLocales=["en"];export const catalogLocale=(locale)=>locale.slice(0,2);export const loadLocaleMessages=async()=>({});export const syncLocaleMessages=()=>{};',
 } satisfies Record<string, string>;
@@ -77,27 +77,6 @@ function parseManifest(text: string): Record<string, ManifestEntry> {
   const parsed: unknown = JSON.parse(text);
   assert.ok(isManifest(parsed), "the client manifest maps files to entries");
   return parsed;
-}
-
-function write(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
-
-function viteBuild(workspace: string, config: string): void {
-  execFileSync(
-    process.execPath,
-    [
-      resolve("node_modules/vite/bin/vite.js"),
-      "build",
-      "--config",
-      config,
-      "--logLevel",
-      "error",
-    ],
-    { cwd: workspace, stdio: "pipe" },
-  );
 }
 
 /** The built stylesheet of a component, from the client manifest. */
@@ -131,24 +110,17 @@ void it("links the stylesheet of every component the server rendered, and only t
   });
   const frontends: ReturnType<typeof createServer>[] = [];
   try {
-    cpSync("templates/vue", workspace, { recursive: true });
+    writeSsrBaseWorkspace(workspace);
     for (const [path, content] of Object.entries(FILES))
       write(workspace, path, content);
-    const uiStub = JSON.stringify(join(workspace, "ui-stub.ts"));
     write(
       workspace,
       "vite.fixture-client.config.mjs",
       `import vue from '@vitejs/plugin-vue';
 export default {plugins:[vue()],build:{manifest:true,outDir:'dist/client',rollupOptions:{input:'client-fixture.ts'}}};`,
     );
-    write(
-      workspace,
-      "vite.fixture-ssr.config.mjs",
-      `import vue from '@vitejs/plugin-vue';
-export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nuxt/ui/'))return ${uiStub}}},vue()],build:{ssr:'ssr-renderer.ts',outDir:'dist/ssr'}};`,
-    );
-    viteBuild(workspace, "vite.fixture-client.config.mjs");
-    viteBuild(workspace, "vite.fixture-ssr.config.mjs");
+    runViteBuild(workspace, "vite.fixture-client.config.mjs");
+    buildSsrRendererFixture(workspace);
     write(
       workspace,
       "dist/client/index.html",
@@ -161,15 +133,10 @@ export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nux
     const child = componentStylesheet(manifest, "Child");
     const unused = componentStylesheet(manifest, "Unused");
 
-    await new Promise<void>((settle) => backend.listen(0, "127.0.0.1", settle));
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
+    process.env.DMS_API_BASE_URL = await listen(backend);
     frontends.push(createServer(await requestHandlerOf(workspace)));
-    await new Promise<void>((settle) =>
-      frontends[0].listen(0, "127.0.0.1", settle),
-    );
-    const address = addressOf(frontends[0]);
-    const response = await fetch(`http://127.0.0.1:${address.port}/page`, {
+    const base = await listen(frontends[0]);
+    const response = await fetch(`${base}/page`, {
       headers: { accept: "text/html" },
     });
     assert.equal(response.status, 200);

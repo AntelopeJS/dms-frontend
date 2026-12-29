@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { it } from "node:test";
 import { parse } from "devalue";
+import { close, listen } from "./fixtures/server-modules";
+import {
+  buildSsrFixtureWorkspace,
+  writeSsrBaseWorkspace,
+} from "./fixtures/ssr-errors-workspace";
 import { isObjectLike } from "./helpers/guards";
 import {
   isJsonObject,
@@ -12,7 +16,6 @@ import {
   type JsonValue,
   parseJson,
 } from "./helpers/json";
-import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
 /**
@@ -93,53 +96,12 @@ function payload(html: string): Record<string, Revived> {
 }
 
 function writeAsyncDataWorkspace(workspace: string): void {
-  cpSync("templates/vue", workspace, { recursive: true });
-  writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
-  writeFileSync(join(workspace, "frontend-paths.generated.json"), "{}");
-  writeFileSync(
-    join(workspace, "generated-frontend-modules.json"),
-    '{"modules":[]}',
-  );
-  writeFileSync(
-    join(workspace, "app-configs.generated.ts"),
-    "export const appConfigs = [];\n",
-  );
-  writeFileSync(
-    join(workspace, "locales.generated.ts"),
-    'export const localeMessages={en:{},fr:{}};export const supportedLocales=["en","fr"];export const catalogLocale=(locale)=>locale.slice(0,2);export const loadLocaleMessages=async()=>({});export const syncLocaleMessages=()=>{};',
-  );
-  writeFileSync(
-    join(workspace, "ui-stub.ts"),
-    `import {h} from 'vue'; export const useAppConfig=()=>({});export const useToast=()=>({add(){}});export const en={code:"en"};export const fr={code:"fr"};export default {install(){},setup(_,{slots}){return()=>h('div',null,slots.default?.())}};`,
-  );
+  writeSsrBaseWorkspace(workspace);
   writeFileSync(
     join(workspace, "frontend-modules.generated.ts"),
     FIXTURE_MODULES,
   );
-  writeFileSync(
-    join(workspace, "vite.fixture.config.mjs"),
-    `
-import vue from '@vitejs/plugin-vue';
-export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nuxt/ui/'))return ${JSON.stringify(join(workspace, "ui-stub.ts"))}}},vue()],build:{ssr:'ssr-renderer.ts',outDir:'dist/ssr'}};`,
-  );
-  execFileSync(
-    process.execPath,
-    [
-      resolve("node_modules/vite/bin/vite.js"),
-      "build",
-      "--config",
-      "vite.fixture.config.mjs",
-      "--logLevel",
-      "error",
-    ],
-    { cwd: workspace, stdio: "pipe" },
-  );
-  mkdirSync(join(workspace, "dist/client/.vite"), { recursive: true });
-  writeFileSync(
-    join(workspace, "dist/client/index.html"),
-    "<html><head><title>Antelope DMS</title></head><body>__DMS_APP__</body></html>",
-  );
-  writeFileSync(join(workspace, "dist/client/.vite/manifest.json"), "{}");
+  buildSsrFixtureWorkspace(workspace);
 }
 
 void it("hydrates a server render with exactly the data its HTML shows", async (context) => {
@@ -160,14 +122,10 @@ void it("hydrates a server render with exactly the data its HTML shows", async (
   let frontend: ReturnType<typeof createServer> | undefined;
   try {
     writeAsyncDataWorkspace(workspace);
-    await new Promise<void>((done) => backend.listen(0, "127.0.0.1", done));
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
+    process.env.DMS_API_BASE_URL = await listen(backend);
     const site = createServer(await requestHandlerOf(workspace));
     frontend = site;
-    await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
-    const address = addressOf(site);
-    const base = `http://127.0.0.1:${address.port}`;
+    const base = await listen(site);
     const render = async (path: string) => {
       const response = await fetch(`${base}${path}`, {
         headers: { accept: "text/html" },
@@ -241,8 +199,7 @@ void it("hydrates a server render with exactly the data its HTML shows", async (
       ),
     );
   } finally {
-    frontend?.close();
-    backend.close();
+    await Promise.all([close(frontend), close(backend)]);
     if (previousBackend === undefined) delete process.env.DMS_API_BASE_URL;
     else process.env.DMS_API_BASE_URL = previousBackend;
     rmSync(workspace, { recursive: true, force: true });

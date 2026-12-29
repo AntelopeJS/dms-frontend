@@ -4,8 +4,6 @@ export interface MemoryUi {
   ui: Ui;
   stdout(): string;
   stderr(): string;
-  /** Forgets everything written so far. */
-  clear(): void;
 }
 
 export interface MemoryUiOptions {
@@ -36,10 +34,6 @@ export function memoryUi(options: MemoryUiOptions = {}): MemoryUi {
     ui,
     stdout: () => written.result,
     stderr: () => written.feedback,
-    clear: () => {
-      written.result = "";
-      written.feedback = "";
-    },
   };
 }
 

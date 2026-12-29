@@ -3,13 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
 import { requestOf, responseOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
+import { listenPort as listen } from "./helpers/net";
 
 async function sessionCookie(
   session: Parameters<

@@ -3,13 +3,12 @@ import {
   createServer,
   get,
   type IncomingMessage,
-  type Server,
   type ServerResponse,
 } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { after, before, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 
 interface ServerTemplate {
   handleRequestSafely: (
@@ -32,12 +31,6 @@ const STREAM_LIFETIME_MS = 50;
 const SETTLE_MS = STREAM_LIFETIME_MS * 4;
 const EVENT_STREAM = "text/event-stream";
 
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
-
 /** Opens `path` and leaves before the server answered. */
 function leaveEarly(port: number, path: string) {
   const outgoing = get({ host: "127.0.0.1", port, path, agent: false });
@@ -47,7 +40,6 @@ function leaveEarly(port: number, path: string) {
   );
 }
 
-/** Calls `handler` once the client of the request has left. */
 function afterTheClientLeft(handler: Handler): Handler {
   return (request, response) =>
     response.once("close", () => handler(request, response));

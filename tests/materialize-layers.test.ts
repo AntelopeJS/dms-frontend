@@ -200,8 +200,8 @@ void describe("what materializeLayers copies", () => {
 });
 
 void describe("materializeLayers with a workspace: dependency", () => {
-  void it("installs a module whose workspace: dependency resolves from its source checkout", async () => {
-    const root = temporaryDirectory("materialize-workspace-dep-");
+  function writeLinkedWorkspace(prefix: string) {
+    const root = temporaryDirectory(prefix);
     const design = writePackage(join(root, "packages", "design"), {
       name: "@fixture/design",
       version: "1.0.0",
@@ -209,6 +209,13 @@ void describe("materializeLayers with a workspace: dependency", () => {
     const layer = writeModule(join(root, "packages", "module"));
     linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
     const workspace = writeWorkspace(join(root, "workspace"));
+    return { design, layer, workspace };
+  }
+
+  void it("installs a module whose workspace: dependency resolves from its source checkout", async () => {
+    const { design, layer, workspace } = writeLinkedWorkspace(
+      "materialize-workspace-dep-",
+    );
 
     materializeLayers(workspace, [layer]);
     await installDeps(workspace);
@@ -264,14 +271,9 @@ void describe("materializeLayers with a workspace: dependency", () => {
   });
 
   void it("keeps the workspace: dependency installed when the workspace is set up again", async () => {
-    const root = temporaryDirectory("materialize-restart-dep-");
-    const design = writePackage(join(root, "packages", "design"), {
-      name: "@fixture/design",
-      version: "1.0.0",
-    });
-    const layer = writeModule(join(root, "packages", "module"));
-    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
-    const workspace = writeWorkspace(join(root, "workspace"));
+    const { design, layer, workspace } = writeLinkedWorkspace(
+      "materialize-restart-dep-",
+    );
     materializeLayers(workspace, [layer]);
     await installDeps(workspace);
     saveDepsHash(workspace, [layer.path]);
@@ -283,14 +285,7 @@ void describe("materializeLayers with a workspace: dependency", () => {
   });
 
   void it("installs again when a copy lost its node_modules", () => {
-    const root = temporaryDirectory("materialize-lost-dep-");
-    const design = writePackage(join(root, "packages", "design"), {
-      name: "@fixture/design",
-      version: "1.0.0",
-    });
-    const layer = writeModule(join(root, "packages", "module"));
-    linkPackage(design, join(layer.path, "node_modules", "@fixture", "design"));
-    const workspace = writeWorkspace(join(root, "workspace"));
+    const { layer, workspace } = writeLinkedWorkspace("materialize-lost-dep-");
     mkdirSync(join(workspace, "node_modules"));
     materializeLayers(workspace, [layer]);
     saveDepsHash(workspace, [layer.path]);

@@ -7,17 +7,11 @@ import {
   isOriginForm,
 } from "../templates/vue/server/request-target.mjs";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 
 const BACKEND = "http://127.0.0.1:8080";
 /** A request the server dropped would otherwise wait forever. */
 const REQUEST_TIMEOUT_MS = 10_000;
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
 
 const HEAD_END = "\r\n\r\n";
 const LAST_CHUNK = "0\r\n\r\n";

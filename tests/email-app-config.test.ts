@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve, win32 } from "node:path";
+import { join, resolve, win32 } from "node:path";
 import { it } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
@@ -17,12 +16,8 @@ import {
 } from "../src/common";
 import { temporaryWorkspaceParent } from "../src/temporary-workspace";
 import { isFunction, isObjectLike, isText } from "./helpers/guards";
-import { copyEmailRendererFiles } from "./helpers/templates";
-
-function writeFile(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-}
+import { writeFile } from "./helpers/layer-watch";
+import { buildEmailRenderer } from "./helpers/templates";
 
 /** Builds a layer e-mail that reads the app configs in a workspace under `parent`, and renders it. */
 async function renderBrandingEmail(parent: string): Promise<string> {
@@ -70,19 +65,7 @@ const branding = useDmsAppConfig().branding as Record<string, any>;
     writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
     materializeLayers(workspace, [project, dms]);
     writeFrontendModuleRegistry(workspace, [project, dms]);
-    copyEmailRendererFiles(workspace);
-    execFileSync(
-      process.execPath,
-      [
-        resolve("node_modules/vite/bin/vite.js"),
-        "build",
-        "--config",
-        "vite.email.config.ts",
-        "--logLevel",
-        "error",
-      ],
-      { cwd: workspace, stdio: "pipe" },
-    );
+    buildEmailRenderer(workspace);
 
     const emailRenderer: unknown = await import(
       pathToFileURL(join(workspace, "dist", "server", "email-renderer.js")).href

@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { it } from "node:test";
 import type { ViteDevServer } from "vite";
+import { writeFixture as write } from "./fixtures/server-modules";
 import {
   loadServerRenderer,
   type ServerRenderer,
@@ -95,12 +89,6 @@ export default defineComponent({
   },
 });
 `;
-
-function write(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
 
 function inertiaPage(url: string) {
   return {

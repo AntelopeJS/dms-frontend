@@ -19,12 +19,8 @@ import {
   setupFrontendModules,
   trackDmsAsyncComponents,
 } from "../templates/vue/frontend-module.ts";
-import { isText } from "./helpers/guards";
+import { isTextList } from "./helpers/guards";
 import { present } from "./helpers/present";
-
-function isTextList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(isText);
-}
 
 function block(label: string): Component {
   return defineComponent({ render: () => h("p", label) });

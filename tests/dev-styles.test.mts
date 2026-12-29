@@ -1,18 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import vue from "@vitejs/plugin-vue";
 import { createServer } from "vite";
 import { developmentStyleTags } from "../templates/vue/server/dev-styles.mjs";
 import { orderHeadForFirstPaint } from "../templates/vue/head-order.mjs";
-
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
+import { writeFixture } from "./fixtures/server-modules";
 
 function registerRenderedStyleTests(): void {
   void it("links every stylesheet the server-side render reached", async () => {

@@ -129,7 +129,6 @@ function sender(url: () => string) {
 
 type Send = ReturnType<typeof sender>;
 
-/** A renewal that answers after the sign-out sets a session the frontend trusts for 5 minutes at most. */
 function registerLateRenewalTest(send: Send): void {
   void it("trusts a renewal that lands after the sign-out for five minutes at most", async (t) => {
     const late = {
@@ -153,7 +152,6 @@ function registerLateRenewalTest(send: Send): void {
   });
 }
 
-/** A renewal happens on whatever request comes first, a form's included. */
 function registerWriteTests(send: Send, origin: () => string): void {
   void it("renews an old session on a write without touching its body", async (t) => {
     const text = '{"note":"kept"}';
@@ -247,7 +245,6 @@ function registerLeavingClientTest(
   });
 }
 
-/** Routes the backend refused the session for, and requests no route answers. */
 function registerRefusalTests(
   send: Send,
   origin: () => string,

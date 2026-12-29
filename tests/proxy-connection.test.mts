@@ -3,19 +3,13 @@ import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { after, before, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 
 /**
  * A socket the proxy kept open would otherwise hang the test until Node's
  * keep-alive idle timeout.
  */
 const CLOSE_TIMEOUT_MS = 2_000;
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
 
 /** Everything the server sends before it closes the socket. */
 function requestUntilClosed(port: number, path: string) {

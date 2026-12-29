@@ -14,6 +14,12 @@ export function addressOf(server: Server): AddressInfo {
   return address;
 }
 
+/** Binds `server` to a free loopback port and returns that port. */
+export async function listenPort(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return addressOf(server).port;
+}
+
 /** Where a server is bound, or nothing when it listens on a pipe or not at all. */
 export function boundAddress(server: Server): AddressInfo | undefined {
   const address = server.address();

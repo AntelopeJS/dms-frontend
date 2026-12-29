@@ -1,8 +1,7 @@
 import * as assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createServer, type IncomingMessage } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { describe, it } from "node:test";
-import { addressOf } from "./helpers/net";
 import { isText } from "./helpers/guards";
 import { isJsonValue, jsonAt, type JsonValue } from "./helpers/json";
 import {
@@ -11,14 +10,14 @@ import {
   frontendWithBackend,
   PAGE,
   pagePropsModule,
-  server,
   SHARED,
   sessionCookie,
+  startInertiaServer,
 } from "./fixtures/inertia";
 
 void describe("proxied mutations", () => {
   void it("protects proxied mutations and preserves backend validation errors", async () => {
-    const backend = createServer((_request, response) => {
+    const { base, close } = await startInertiaServer((_request, response) => {
       response.writeHead(422, {
         "content-type": "application/json",
         "x-validation-source": "dms",
@@ -27,18 +26,6 @@ void describe("proxied mutations", () => {
         '{"message":"Validation failed","errors":{"name":"Required"}}',
       );
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(frontend);
-    const base = `http://127.0.0.1:${address.port}`;
     try {
       const rejected = await fetch(`${base}/api/items`, {
         method: "POST",
@@ -63,8 +50,7 @@ void describe("proxied mutations", () => {
         errors: { name: "Required" },
       });
     } finally {
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 });
@@ -78,7 +64,7 @@ function registerAnonymousHookTest(): void {
     ]);
     const jwt = `x.${Buffer.from('{"tenantId":"tenant-1"}').toString("base64url")}.x`;
     const seen: Record<string, string | string[] | undefined>[] = [];
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       seen.push({
         url: request.url,
         authorization: request.headers.authorization,
@@ -89,18 +75,6 @@ function registerAnonymousHookTest(): void {
       response.writeHead(202, { "content-type": "application/json" });
       response.end("{}");
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(frontend);
-    const base = `http://127.0.0.1:${address.port}`;
     try {
       const cookie = await sessionCookie({
         accessToken: jwt,
@@ -154,8 +128,7 @@ function registerAnonymousHookTest(): void {
       });
     } finally {
       delete process.env.DMS_PUBLIC_ENDPOINTS;
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 }
@@ -172,7 +145,7 @@ void describe("public endpoints through the proxy", () => {
       { path: "/api/hooks", methods: ["PUT"], headers: ["x-hook-secret"] },
     ]);
     const seen: Record<string, string | string[] | undefined>[] = [];
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       seen.push({
         url: request.url,
         secret: request.headers["x-hook-secret"],
@@ -181,16 +154,6 @@ void describe("public endpoints through the proxy", () => {
       response.writeHead(202, { "content-type": "application/json" });
       response.end("{}");
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${addressOf(backend).port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const base = `http://127.0.0.1:${addressOf(frontend).port}`;
     try {
       const hook = await fetch(`${base}/api/hooks`, {
         method: "PUT",
@@ -218,8 +181,7 @@ void describe("public endpoints through the proxy", () => {
     } finally {
       process.env.DMS_BACKEND_PROXIES = proxies;
       delete process.env.DMS_PUBLIC_ENDPOINTS;
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 });
@@ -232,7 +194,7 @@ const REVALIDATED = {
 async function frontendWithTags(
   bodyOf: (request: IncomingMessage) => JsonValue,
 ) {
-  const backend = createServer((request, response) => {
+  const { base, close } = await startInertiaServer((request, response) => {
     const body = JSON.stringify(bodyOf(request));
     const digest = createHash("sha1").update(body).digest("base64url");
     const headers = { ...REVALIDATED, etag: `W/"${digest}"` };
@@ -244,14 +206,6 @@ async function frontendWithTags(
       .writeHead(200, { ...headers, "content-type": "application/json" })
       .end(body);
   });
-  await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-  process.env.DMS_API_BASE_URL = `http://127.0.0.1:${addressOf(backend).port}`;
-  const runtime = await server;
-  const frontend = createServer(runtime.handleRequestSafely);
-  await new Promise<void>((resolve) =>
-    frontend.listen(0, "127.0.0.1", resolve),
-  );
-  const base = `http://127.0.0.1:${addressOf(frontend).port}`;
   const get = async (path: string, headers: Record<string, string> = {}) => {
     const answer = await fetch(`${base}${path}`, { headers });
     return {
@@ -261,10 +215,6 @@ async function frontendWithTags(
       cacheControl: answer.headers.get("cache-control"),
       body: await answer.text(),
     };
-  };
-  const close = () => {
-    frontend.close();
-    backend.close();
   };
   return { get, close };
 }

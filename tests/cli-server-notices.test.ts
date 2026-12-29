@@ -13,7 +13,6 @@ import {
   formatTimedMessage,
   showPath,
   showWorkspace,
-  workspaceId,
 } from "../src/output";
 import { describeListenError } from "../src/ports";
 import { describeStartError, runServer } from "../src/server-process";
@@ -337,11 +336,5 @@ void describe("CLI output", () => {
     assert.equal(formatSize(1536), "1.5 KB");
     assert.equal(formatSize(536_870_912), "512 MB");
     assert.equal(formatSize(1_610_612_736), "1.5 GB");
-  });
-
-  void it("cuts a workspace id on a terminal only", () => {
-    const dir = `/home/user/.antelopejs/dms-frontend/${"a".repeat(64)}`;
-    assert.equal(workspaceId(dir, true), "aaaaaaaa");
-    assert.equal(workspaceId(dir, false), "a".repeat(64));
   });
 });

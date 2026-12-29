@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { isOffSite } from "../templates/vue/server/inertia.mjs";
 import { relayedLocation } from "../templates/vue/server/proxy-redirects.mjs";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 
 const ENVIRONMENT = [
   "DMS_API_BASE_URL",
@@ -18,12 +18,6 @@ const ICON_URLS = ["/api/_dms/icons", "/api/_dms/icons/lucide.json?icons=x"];
 /** A URL the backend serves itself, on a path no proxy covers. */
 const UNPROXIED_URL = "/exports/report.pdf?token=signed";
 const ROUTER_VISIT = { "x-inertia": "true" };
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return `http://127.0.0.1:${address.port}`;
-}
 
 interface RedirectState {
   thirdPartyCalls: number;

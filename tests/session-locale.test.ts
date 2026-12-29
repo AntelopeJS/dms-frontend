@@ -9,44 +9,13 @@ import {
 import { join, resolve } from "node:path";
 import { it } from "node:test";
 import type { ViteDevServer } from "vite";
-import {
-  type App,
-  type Component,
-  createRenderer,
-  h,
-  nextTick,
-  ref,
-} from "vue";
+import { type App, type Component, h, nextTick, ref } from "vue";
 import { isCallable, isObjectLike, isText } from "./helpers/guards";
-
-interface Node {
-  parent: Node | null;
-  children: Node[];
-}
-
-function headlessRenderer() {
-  const node = (): Node => ({ parent: null, children: [] });
-  return createRenderer<Node, Node>({
-    createElement: node,
-    createText: node,
-    createComment: node,
-    setText() {},
-    setElementText() {},
-    patchProp() {},
-    parentNode: (child) => child.parent,
-    nextSibling: () => null,
-    insert(child, parent) {
-      child.parent = parent;
-      parent.children.push(child);
-    },
-    remove(child) {
-      if (child.parent)
-        child.parent.children = child.parent.children.filter(
-          (other) => other !== child,
-        );
-    },
-  });
-}
+import {
+  type HeadlessNode,
+  headlessRenderer,
+} from "./helpers/headless-renderer";
+import { startFixtureViteServer } from "./helpers/ssr-renderer";
 
 function page(language: string, updatedAt: number, accountId = "account-a") {
   return {
@@ -151,24 +120,7 @@ async function withRuntime(test: (fixture: Fixture) => Promise<void>) {
       "import {h} from 'vue'; const appConfig={}; export const useAppConfig=()=>appConfig;export const useToast=()=>({add(){}});export const en={code:'en'};export const fr={code:'fr'};export default {install(){},setup(_,{slots}){return()=>h('div',null,slots.default?.())}};",
     );
 
-    const { createServer } = await import("vite");
-    const { default: vue } = await import("@vitejs/plugin-vue");
-    const uiStub = join(workspace, "ui-stub.ts");
-    server = await createServer({
-      root: workspace,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      optimizeDeps: { noDiscovery: true },
-      server: { middlewareMode: true, ws: false },
-      plugins: [
-        {
-          name: "fixture-ui",
-          resolveId: (id) => (id.startsWith("@nuxt/ui/") ? uiStub : null),
-        },
-        vue(),
-      ],
-    });
+    server = await startFixtureViteServer(workspace);
     const runtime: unknown = await server.ssrLoadModule("/app-runtime.ts");
     const frontend: unknown = await server.ssrLoadModule("/frontend-module.ts");
     assert.ok(
@@ -225,7 +177,7 @@ interface AnonymousPage {
 
 const anonymousPage = (): AnonymousPage => ({ path: "/auth", page: {} });
 
-function localeOf(app: App<Node>): string {
+function localeOf(app: App<HeadlessNode>): string {
   const i18n: unknown = app.config.globalProperties.$i18n;
   assert.ok(isGlobalComposer(i18n), "the app installs the global composer");
   return i18n.locale.value;
@@ -309,21 +261,26 @@ void it("keeps a signed-in user's language over the one the browser picked", asy
   });
 });
 
+function stubDocumentCookies(): string[] {
+  const written: string[] = [];
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      get cookie() {
+        return "";
+      },
+      set cookie(value: string) {
+        written.push(value);
+      },
+    },
+  });
+  return written;
+}
+
 void it("remembers the language a visitor picks, for the next page load", async () => {
   await withRuntime(async (fixture) => {
     const app = await configuredApp(fixture, ref(anonymousPage()));
-    const written: string[] = [];
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: {
-        get cookie() {
-          return "";
-        },
-        set cookie(value: string) {
-          written.push(value);
-        },
-      },
-    });
+    const written = stubDocumentCookies();
     try {
       const i18n = app.config.globalProperties.$i18n;
       assert.ok(canSetLocale(i18n), "the app carries the DMS's i18n");
@@ -347,18 +304,7 @@ void it("remembers the language a visitor picks, for the next page load", async 
 void it("switches a preview frame's language without remembering it", async () => {
   await withRuntime(async (fixture) => {
     const app = await configuredApp(fixture, ref(anonymousPage()));
-    const written: string[] = [];
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: {
-        get cookie() {
-          return "";
-        },
-        set cookie(value: string) {
-          written.push(value);
-        },
-      },
-    });
+    const written = stubDocumentCookies();
     try {
       const i18n = app.config.globalProperties.$i18n;
       assert.ok(canSetLocale(i18n), "the app carries the DMS's i18n");

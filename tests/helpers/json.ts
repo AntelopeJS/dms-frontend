@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "../../src/internal/json";
 import { readText } from "./files";
 import { isFlag, isNumber, isObjectLike, isText } from "./guards";
 
-/** What `JSON.parse` can answer. */
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+export type { JsonValue };
 
 /** A JSON object. */
 export type JsonObject = { [key: string]: JsonValue };

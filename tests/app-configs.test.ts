@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
   affectsAppConfigs,
@@ -10,11 +10,7 @@ import {
   writeFrontendModuleRegistry,
 } from "../src/common";
 import { readText } from "./helpers/files";
-
-function writeFile(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-}
+import { writeFile } from "./helpers/layer-watch";
 
 void describe("the generated app configs module", () => {
   const roots: string[] = [];

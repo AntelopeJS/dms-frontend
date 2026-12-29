@@ -5,11 +5,10 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { isServerRequest } from "../templates/vue/server/request-target.mjs";
 import { DMS_BACKEND_PROXIES } from "./fixtures/dms-backend-proxies.mts";
 import { parseJson } from "./helpers/json";
-import { addressOf, streamedBody } from "./helpers/net";
+import { listenPort as listen, streamedBody } from "./helpers/net";
 import { present } from "./helpers/present";
 
 interface BackendRequest {
-  method?: string;
   url?: string;
   headers: IncomingHttpHeaders;
   bytes: number;
@@ -41,13 +40,6 @@ const STORAGE_PROXIES = JSON.stringify([
   { path: "/media/**", auth: "session" },
 ]);
 
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
-
-/** A promise and the function that settles it. */
 function signal() {
   let settle = () => {};
   const promise = new Promise<void>((resolve) => (settle = resolve));
@@ -260,7 +252,6 @@ void describe("the proxy streams large file-storage transfers", () => {
   };
   const backend = createServer((request, response) => {
     const seen: BackendRequest = {
-      method: request.method,
       url: request.url,
       headers: request.headers,
       bytes: 0,

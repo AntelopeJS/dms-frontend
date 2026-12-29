@@ -1,44 +1,33 @@
 import * as assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { serverReads } from "../templates/vue/server/in-place-render.mjs";
 import { DMS_BACKEND_PROXIES } from "./fixtures/dms-backend-proxies.mts";
-import { responseOf } from "./helpers/http-doubles";
 import { jsonAt } from "./helpers/json";
-import { addressOf } from "./helpers/net";
 import {
   ACCESS_BLOCKED_CODE,
   pagePropsModule,
   server,
-  sessions,
+  sessionCookie,
+  startInertiaServer,
   writeSsrRendererFixture,
   frontendWithBackend,
 } from "./fixtures/inertia";
 
+const removeDist = () =>
+  rm("templates/vue/dist", { force: true, recursive: true });
+
 function registerAssetAndIconTests(): void {
   void it("serves a built asset without asking the backend first", async () => {
     const backendPaths: string[] = [];
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       backendPaths.push(request.url ?? "");
       const found = request.url === "/media/asset-1/photo.webp";
       response.writeHead(found ? 200 : 404, { "content-type": "image/webp" });
       response.end(found ? "backend media" : "");
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    const base = `http://127.0.0.1:${frontendAddress.port}`;
     const assetName = `probe-${randomUUID()}.js`;
     const assets = join(
       process.cwd(),
@@ -88,8 +77,7 @@ function registerAssetAndIconTests(): void {
         recursive: true,
         force: true,
       });
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 
@@ -115,10 +103,7 @@ function registerAssetAndIconTests(): void {
         /<head>[^]*<link rel="icon" href="data:," \/>[^]*<\/head>/,
       );
     } finally {
-      await rm(join(process.cwd(), "templates", "vue", "dist"), {
-        force: true,
-        recursive: true,
-      });
+      await removeDist();
     }
   });
 }
@@ -126,22 +111,10 @@ function registerAssetAndIconTests(): void {
 function registerBackendFailureTests(): void {
   void it("renders sanitized backend failures through Inertia for HTML and X-Inertia visits", async () => {
     await writeSsrRendererFixture();
-    const backend = createServer((_request, response) => {
+    const { base, close } = await startInertiaServer((_request, response) => {
       response.writeHead(503, { "content-type": "application/json" });
       response.end('{"secret":"must-not-leak"}');
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    const base = `http://127.0.0.1:${frontendAddress.port}`;
     try {
       const variants: Record<string, string>[] = [
         { accept: "text/html" },
@@ -177,12 +150,8 @@ function registerBackendFailureTests(): void {
         secret: "must-not-leak",
       });
     } finally {
-      frontend.close();
-      backend.close();
-      await rm(join(process.cwd(), "templates", "vue", "dist"), {
-        force: true,
-        recursive: true,
-      });
+      close();
+      await removeDist();
     }
   });
 }
@@ -202,7 +171,7 @@ void describe("Inertia HTTP protocol", () => {
       ["/json-refusal", JSON.stringify({ message: ACCESS_BLOCKED_CODE })],
       ["/unregistered", "saas.errors.other"],
     ]);
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       const path =
         new URL(request.url ?? "/", "http://backend.local").searchParams.get(
           "path",
@@ -210,29 +179,11 @@ void describe("Inertia HTTP protocol", () => {
       response.writeHead(403, { "content-type": "text/plain" });
       response.end(refusals.get(path) ?? "forbidden");
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const sessionRuntime = await sessions;
-    const cookieResponse = responseOf();
-    sessionRuntime.writeSession(cookieResponse, {
+    const cookie = await sessionCookie({
       accessToken: "access",
       persistent: false,
       user: { id: "user-1", email: "a@example.com" },
     });
-    const cookie = [cookieResponse.getHeaders()["set-cookie"] ?? []]
-      .flat()
-      .map((value) => value.split(";")[0])
-      .join("; ");
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    const base = `http://127.0.0.1:${frontendAddress.port}`;
     const visit = (path: string, headers: Record<string, string>) =>
       fetch(`${base}${path}`, {
         headers: { cookie, ...headers },
@@ -261,12 +212,8 @@ void describe("Inertia HTTP protocol", () => {
         }
       }
     } finally {
-      frontend.close();
-      backend.close();
-      await rm(join(process.cwd(), "templates", "vue", "dist"), {
-        force: true,
-        recursive: true,
-      });
+      close();
+      await removeDist();
     }
   });
 });
@@ -290,10 +237,7 @@ void describe("Site layout as an Inertia once prop", () => {
       assert.equal(bare.page.onceProps, undefined);
     } finally {
       close();
-      await rm(join(process.cwd(), "templates", "vue", "dist"), {
-        force: true,
-        recursive: true,
-      });
+      await removeDist();
     }
   });
 });

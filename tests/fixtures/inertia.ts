@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import { responseOf } from "../helpers/http-doubles";
 import { addressOf } from "../helpers/net";
 import "./dms-backend-proxies.mts";
@@ -15,10 +15,10 @@ import {
 
 export const server = import("../../templates/vue/server.mjs");
 
-export const sessions = import("../../templates/vue/server/auth/session.mjs");
+const sessions = import("../../templates/vue/server/auth/session.mjs");
 
 /** A prop the server sent once, and when the browser may stop holding it. */
-export interface OnceProp {
+interface OnceProp {
   prop: string;
   expiresAt: number | null;
 }
@@ -47,19 +47,13 @@ function isInertiaPage(value: unknown): value is InertiaPage {
   );
 }
 
-export const SSR_DIRECTORY = join(
-  process.cwd(),
-  "templates",
-  "vue",
-  "dist",
-  "ssr",
-);
+const SSR_DIRECTORY = join(process.cwd(), "templates", "vue", "dist", "ssr");
 export const ACCESS_BLOCKED_CODE = "saas.errors.workspace.access_blocked";
 /**
  * Node caches the first renderer import for the whole run: every test that
  * needs one writes this same module.
  */
-export const SSR_RENDERER_FIXTURE = `export async function renderDmsPage(page) {
+const SSR_RENDERER_FIXTURE = `export async function renderDmsPage(page) {
   const serialized = JSON.stringify(page).replaceAll("/", "\\\\/");
   return { body: \`<script data-page="app" type="application/json">\${serialized}</script><div data-server-rendered="true" id="app"></div>\`, head: { headTags: "", htmlAttrs: "", bodyAttrs: "" }, overlays: "" };
 }
@@ -105,9 +99,27 @@ export const PAGE = {
 export const SHARED = { siteLayout: { pages: {} }, isOwner: true };
 export const FRESH_SHARED = { siteLayout: { pages: {} }, isOwner: false };
 
+/** Starts a mock backend and the Inertia frontend pointing at it. */
+export async function startInertiaServer(onBackendRequest: RequestListener) {
+  const backend = createServer(onBackendRequest);
+  await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+  process.env.DMS_API_BASE_URL = `http://127.0.0.1:${addressOf(backend).port}`;
+  const runtime = await server;
+  const frontend = createServer(runtime.handleRequestSafely);
+  await new Promise<void>((resolve) =>
+    frontend.listen(0, "127.0.0.1", resolve),
+  );
+  const base = `http://127.0.0.1:${addressOf(frontend).port}`;
+  const close = () => {
+    frontend.close();
+    backend.close();
+  };
+  return { base, runtime, close };
+}
+
 export async function frontendWithBackend() {
   const backendCalls: string[] = [];
-  const backend = createServer((request, response) => {
+  const { base, close } = await startInertiaServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://backend.local");
     backendCalls.push(`${url.pathname}${url.search}`);
     if (url.pathname === "/dms/sitelayout") {
@@ -126,16 +138,6 @@ export async function frontendWithBackend() {
       JSON.stringify(omitShared ? PAGE : { ...PAGE, shared: SHARED }),
     );
   });
-  await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(backend);
-  process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-  const runtime = await server;
-  const frontend = createServer(runtime.handleRequestSafely);
-  await new Promise<void>((resolve) =>
-    frontend.listen(0, "127.0.0.1", resolve),
-  );
-  const frontendAddress = addressOf(frontend);
-  const base = `http://127.0.0.1:${frontendAddress.port}`;
   const visit = async (path: string, headers: Record<string, string> = {}) => {
     backendCalls.length = 0;
     const response = await fetch(`${base}${path}`, {
@@ -145,10 +147,6 @@ export async function frontendWithBackend() {
     const page: unknown = await response.json();
     assert.ok(isInertiaPage(page), "the visit answered with an Inertia page");
     return { page, backendCalls: [...backendCalls] };
-  };
-  const close = () => {
-    frontend.close();
-    backend.close();
   };
   return { visit, close };
 }

@@ -1,20 +1,14 @@
 import * as assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import {
   readSourceOptions,
   readSources,
   type SourceOptions,
 } from "../src/verify-source-sources";
+import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { isText } from "./helpers/guards";
 import { useIsolatedHome } from "./helpers/isolated-home";
 
@@ -22,11 +16,6 @@ const CORE_LAYER = "@antelopejs/dms-frontend-vue";
 const INSTALLED_DMS = "node_modules/@antelopejs/dms";
 
 useIsolatedHome();
-
-const roots: string[] = [];
-after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
 
 interface JsonFile {
   name?: string;
@@ -37,10 +26,7 @@ interface JsonFile {
 
 /** A project directory holding `files`, by path relative to its root. */
 function project(files: Record<string, string | JsonFile>): string {
-  const root = realpathSync(
-    realpathSync.native(mkdtempSync(join(tmpdir(), "dms-sources-"))),
-  );
-  roots.push(root);
+  const root = temporaryDirectory("dms-sources-");
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(

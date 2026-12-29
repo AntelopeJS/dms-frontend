@@ -2,14 +2,9 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { after, before, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 
 const INLINE = 'inline; filename="upload"';
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return `http://127.0.0.1:${addressOf(server).port}`;
-}
 
 void describe("files the backend serves through the proxy", () => {
   let answer: Record<string, string> = {};

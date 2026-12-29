@@ -11,7 +11,7 @@ import {
 import { after, before, describe, it } from "node:test";
 import { brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import "./fixtures/dms-backend-proxies.mts";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 
 type Route = (request: IncomingMessage, response: ServerResponse) => void;
 
@@ -24,12 +24,6 @@ const ROWS = JSON.stringify({
 });
 const STREAM_PART_TIMEOUT_MS = 2_000;
 const SYNC_FLUSH_MARKER = Buffer.from([0, 0, 255, 255]);
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return address.port;
-}
 
 interface RawAnswer {
   status: number;

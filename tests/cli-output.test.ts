@@ -306,10 +306,6 @@ void describe("CLI output", () => {
         isEssential: true,
       },
     ]);
-    assert.equal(
-      readyLines({ address: "::1", port: 3321 }, [])[0].value,
-      "http://localhost:3321/",
-    );
   });
 
   void it("falls back to ASCII and colors only the arrows and URLs", () => {

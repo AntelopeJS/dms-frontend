@@ -16,7 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { ViteDevServer } from "vite";
 import { toRaw } from "vue";
@@ -31,6 +31,7 @@ import {
 } from "../src/common";
 import { isFlag, isObjectLike } from "../src/internal/guards";
 import { isText } from "./helpers/guards";
+import { waitUntil, writeFile } from "./helpers/layer-watch";
 
 interface Branding {
   name?: string;
@@ -102,7 +103,6 @@ interface HotReloadProbe {
   evaluations: number;
 }
 
-const TIMEOUT_MS = 15_000;
 const RUNTIME_FILES = [
   "frontend-module.ts",
   "frontend-runtime",
@@ -110,19 +110,8 @@ const RUNTIME_FILES = [
   "ui-app-config.ts",
 ];
 
-async function eventually(done: () => boolean | Promise<boolean>) {
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (await done()) return;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  assert.fail("the dev server did not pick the edited app config up");
-}
-
-function writeFile(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-}
+const eventually = (done: () => boolean | Promise<boolean>) =>
+  waitUntil(done, "the dev server did not pick the edited app config up");
 
 function configSource(config: AppConfigSource): string {
   return `export default ${JSON.stringify(config)};\n`;

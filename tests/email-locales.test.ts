@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { it } from "node:test";
@@ -8,7 +7,7 @@ import { materializeLayers, writeFrontendModuleRegistry } from "../src/common";
 import { isObjectLike } from "../src/internal/guards";
 import { listNames, readBytes, readText } from "./helpers/files";
 import { isFunction, isText } from "./helpers/guards";
-import { copyEmailRendererFiles } from "./helpers/templates";
+import { buildEmailRenderer } from "./helpers/templates";
 
 interface LocaleMessages {
   [key: string]: string | LocaleMessages;
@@ -205,19 +204,7 @@ void it("keeps large locale catalogs out of email code without pruning dynamic t
     materializeLayers(workspace, layers);
     writeFrontendModuleRegistry(workspace, layers);
     await expectGeneratedCatalogs(workspace);
-    copyEmailRendererFiles(workspace);
-    execFileSync(
-      process.execPath,
-      [
-        resolve("node_modules/vite/bin/vite.js"),
-        "build",
-        "--config",
-        "vite.email.config.ts",
-        "--logLevel",
-        "error",
-      ],
-      { cwd: workspace, stdio: "pipe" },
-    );
+    buildEmailRenderer(workspace);
     const output = join(workspace, "deployed");
     cpSync(join(workspace, "dist/server"), output, { recursive: true });
     rmSync(join(workspace, "dist"), { recursive: true });

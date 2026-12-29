@@ -1,12 +1,5 @@
 import * as assert from "node:assert/strict";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -15,7 +8,7 @@ import {
   type Server,
 } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   copyStaticTemplates,
@@ -28,6 +21,7 @@ import {
   ruleHeaders,
 } from "../templates/vue/server/route-rules.mjs";
 import type { DmsServerSetup } from "../templates/vue/server-module";
+import { writeFixture } from "./fixtures/server-modules";
 import { requestOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
@@ -42,12 +36,6 @@ const PUBLIC_CACHE = {
   maxAge: 300,
   staleWhileRevalidate: 3600,
 };
-
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
 
 function resolved(
   declarations: { id: string; priority?: number; setup: DmsServerSetup }[],

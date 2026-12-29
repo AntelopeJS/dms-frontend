@@ -5,14 +5,13 @@ type InertiaPage = NonNullable<
   NonNullable<Parameters<typeof createInertiaApp>[0]>["page"]
 >;
 
-/** A page of `component` at `url` with the props given, and the rest of a page Inertia fills in. */
+/** A page at `url` with the props given, and the rest of a page Inertia fills in. */
 export function inertiaPage(
   url: string,
   props: Omit<InertiaPage["props"], "errors"> = {},
-  component = "Page",
 ): InertiaPage {
   return {
-    component,
+    component: "Page",
     props: { ...props, errors: {} },
     url,
     version: "",
@@ -29,8 +28,8 @@ type ActiveVisit = Parameters<NonNullable<VisitOptions["onFinish"]>>[0];
 
 const noop = () => {};
 
-/** A settled visit to `url`: a plain GET that nothing cancelled. */
-export function activeVisit(url = "http://frontend.local/"): ActiveVisit {
+/** A settled visit: a plain GET that nothing cancelled. */
+export function activeVisit(): ActiveVisit {
   return {
     method: "get",
     data: {},
@@ -56,7 +55,7 @@ export function activeVisit(url = "http://frontend.local/"): ActiveVisit {
     pageProps: null,
     cached: false,
     id: "visit",
-    url: new URL(url),
+    url: new URL("http://frontend.local/"),
     completed: true,
     cancelled: false,
     interrupted: false,

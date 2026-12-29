@@ -10,22 +10,18 @@ import {
 import { join, resolve } from "node:path";
 import { it } from "node:test";
 import type { ViteDevServer } from "vite";
-import { loadServerRenderer } from "./helpers/ssr-renderer";
-
-const TIMEOUT_MS = 15_000;
+import { waitUntil } from "./helpers/layer-watch";
+import {
+  loadServerRenderer,
+  startFixtureViteServer,
+} from "./helpers/ssr-renderer";
 
 interface ReloadProbe {
   plugins: string[];
 }
 
-async function eventually(done: () => boolean | Promise<boolean>) {
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (await done()) return;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  assert.fail("the dev server did not render the edited component");
-}
+const eventually = (done: () => boolean | Promise<boolean>) =>
+  waitUntil(done, "the dev server did not render the edited component");
 
 /**
  * A frontend module as the DMS layers write one: its page is a `.vue` file
@@ -79,24 +75,7 @@ void it("serves an edited component on the next server render in development", a
     );
     Reflect.set(globalThis, "__dmsDevReload", probe);
 
-    const { createServer } = await import("vite");
-    const { default: vue } = await import("@vitejs/plugin-vue");
-    const uiStub = join(workspace, "ui-stub.ts");
-    server = await createServer({
-      root: workspace,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      optimizeDeps: { noDiscovery: true },
-      server: { middlewareMode: true, ws: false },
-      plugins: [
-        {
-          name: "fixture-ui",
-          resolveId: (id) => (id.startsWith("@nuxt/ui/") ? uiStub : null),
-        },
-        vue(),
-      ],
-    });
+    server = await startFixtureViteServer(workspace);
     const devServer = server;
 
     const render = async () => {
