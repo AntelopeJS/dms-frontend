@@ -188,7 +188,16 @@ export interface ConsoleMessage {
   location(): { url: string };
 }
 
+export interface Route {
+  request(): Request;
+  continue(): Promise<void>;
+  abort(errorCode?: string): Promise<void>;
+  fetch(): Promise<Response>;
+  fulfill(options: { response: Response }): Promise<void>;
+}
+
 export interface Page {
+  route(url: string, handler: (route: Route) => Promise<void>): Promise<void>;
   goBack(): Promise<Json>;
   goForward(): Promise<Json>;
   on(event: "pageerror", handler: (error: Error) => void): void;
