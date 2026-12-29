@@ -113,6 +113,7 @@ Paths are under `templates/vue/`.
 | Session, Origin and public endpoints | `BEARER_HEADERS`, `proxyAccess`, `matchPublicEndpoint` (server/public-endpoints.mjs), `isSameOrigin` (server/auth/client-ip.mjs), `readSession` with its 30 days (server/auth/session.mjs) |
 | What the backend receives | `proxy` (server/proxy-request.mjs), `backendHeaders` (server/backend-request.mjs), `relayedHeaders`, `CLIENT_HEADERS`, `isCrossOrigin`, `uiHeaders` (server/auth/backend.mjs), `forwardedHeaders` (server/auth/client-ip.mjs), `backendUrl` (server/request-target.mjs), `sendWithinLimit` (server/proxy-transfers.mjs), `PLAIN_ANSWER_HEADERS` (server/proxy-compression.mjs) |
 | Page reads | `SITE_LAYOUT_PATH`, `pagePath`, `loadPageProps` (server/page-props.mjs) |
+| Shared check harness | `EXIT`, `HarnessError`, `parseArgs` (.agents/formal/check.mjs) |
 
 The sync commit is `f9085e6e3db95d43c5c52bc662a157a659e63a3f` on AntelopeJS/dms-frontend `next`.
 

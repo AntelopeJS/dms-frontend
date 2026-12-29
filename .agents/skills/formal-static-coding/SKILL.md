@@ -99,6 +99,7 @@ Paths are under `templates/vue/`.
 | Which copy goes out | `serveStaticFile`, `acceptedVariant`, `VARIANT_SUFFIXES` (server/static-files.mjs) |
 | Reading the header | `acceptedCodings` (server/content.mjs) |
 | Which file a path names | `publicBuildFile` (server/built-files.mjs) |
+| Shared check harness | `EXIT`, `HarnessError`, `parseArgs` (.agents/formal/check.mjs) |
 
 The sync commit is `4a736a7` on AntelopeJS/dms-frontend `next`.
 
