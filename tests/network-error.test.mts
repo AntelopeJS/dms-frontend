@@ -6,12 +6,14 @@ import {
   lacksDmsErrorPage,
   setupFrontendModules,
 } from "../templates/vue/frontend-module.ts";
+import {
+  isFailedChunk,
+  recordFailedChunks,
+} from "../templates/vue/frontend-runtime/failed-chunks.ts";
 import { failPage } from "../templates/vue/frontend-runtime/ui.ts";
 import {
   type DmsNetworkErrorToast,
-  isFailedChunk,
   networkErrorMessage,
-  recordFailedChunks,
   showNetworkErrors,
 } from "../templates/vue/network-error.ts";
 

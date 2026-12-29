@@ -124,6 +124,7 @@ export type {
 } from "./frontend-runtime/ui";
 export { readDmsLocaleCookie, useDmsCookie } from "./frontend-runtime/cookies";
 export { createDmsError } from "./frontend-runtime/dms-error";
+export { recordFailedChunks } from "./frontend-runtime/failed-chunks";
 export {
   showDmsError,
   useDmsError,

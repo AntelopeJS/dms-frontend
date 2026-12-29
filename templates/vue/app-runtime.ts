@@ -50,6 +50,7 @@ import {
   preloadPrefetchedDmsPages,
   provideDmsFrontendRuntime,
   readDmsLocaleCookie,
+  recordFailedChunks,
   resolveDmsAsyncComponents,
   resolveDmsComponent,
   restoreDmsPayload,
@@ -82,7 +83,6 @@ import {
 import {
   type DmsNetworkErrorTranslator,
   NETWORK_ERROR_KEYS,
-  recordFailedChunks,
   showNetworkErrors,
 } from "./network-error";
 import { DmsFailedLoad } from "./failed-load";

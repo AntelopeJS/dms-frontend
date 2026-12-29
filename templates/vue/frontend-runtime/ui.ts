@@ -16,7 +16,7 @@ import {
   type SetupContext,
 } from "vue";
 import { useI18n as useVueI18n } from "vue-i18n";
-import { isFailedChunk } from "../network-error";
+import { isFailedChunk } from "./failed-chunks";
 import { type DmsFrontendRuntime } from "./module-registration";
 import {
   type DmsAppContext,
