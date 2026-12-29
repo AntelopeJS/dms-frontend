@@ -210,9 +210,12 @@ function registerAddressTests(): void {
       readyLines({ address, port: 3001 }, [], {}).find(
         (line) => line.label === "Local",
       )?.value;
+    assert.equal(local("0.0.0.0"), "http://localhost:3001/");
+    assert.equal(local("::"), "http://localhost:3001/");
     assert.equal(local("127.0.0.1"), "http://localhost:3001/");
     assert.equal(local("::1"), "http://localhost:3001/");
     assert.equal(local("192.168.1.20"), "http://192.168.1.20:3001/");
+    assert.equal(local("2001:db8::1"), "http://[2001:db8::1]:3001/");
   });
 
   void it("lists LAN addresses only, a few at most", () => {

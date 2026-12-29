@@ -23,7 +23,7 @@ const START_ERROR_MESSAGE = "dms:start-error";
 const DEV_COMMAND = "ajs dms dev";
 /** What Node says when an import names a package the workspace lacks. */
 const MODULE_NOT_FOUND_CODES = ["ERR_MODULE_NOT_FOUND", "MODULE_NOT_FOUND"];
-const WILDCARD_ADDRESSES = new Set(["0.0.0.0", "::"]);
+const WILDCARD_ADDRESSES = new Set(["0.0.0.0", "::", "[::]"]);
 const LOCAL_HOST = "localhost";
 /** Interfaces of containers and virtual machines, by the names their tools give them. */
 const VIRTUAL_INTERFACE_NAME =
@@ -185,10 +185,16 @@ export function describeStartError(
  */
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1"]);
 
-function urlHost(address: string): string {
-  if (WILDCARD_ADDRESSES.has(address) || LOOPBACK_ADDRESSES.has(address))
+export function urlHost(address: string): string {
+  if (
+    !address ||
+    WILDCARD_ADDRESSES.has(address) ||
+    LOOPBACK_ADDRESSES.has(address)
+  )
     return LOCAL_HOST;
-  return address.includes(":") ? `[${address}]` : address;
+  return address.includes(":") && !address.startsWith("[")
+    ? `[${address}]`
+    : address;
 }
 
 /** The URL to open on this machine. */

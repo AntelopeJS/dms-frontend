@@ -290,6 +290,7 @@ function registerOnceKeyTest(): void {
       assert.deepEqual(first.page.props.shared, SHARED);
       assert.deepEqual(first.page.props.page, PAGE);
       assert.deepEqual(Object.keys(first.page.onceProps ?? {}), [anonymous]);
+      assert.match(anonymous, /^shared:[A-Za-z0-9_-]{16}$/);
       const declared = first.page.onceProps?.[anonymous];
       assert.equal(declared?.prop, "shared");
       assert.ok(
@@ -416,7 +417,23 @@ void describe("Site layout as an Inertia once prop", () => {
       assert.deepEqual(other.backendCalls, [
         "/dms/page?path=%2Farticles&shared=false",
       ]);
+      assert.deepEqual(Object.keys(other.page.props).sort(), [
+        "errors",
+        "page",
+        "path",
+      ]);
       assert.ok(isText(other.page.props.path));
+
+      const otherFull = await visit("/articles", {
+        "x-inertia-partial-component": "Other",
+        "x-inertia-partial-data": "page",
+      });
+      assert.deepEqual(Object.keys(otherFull.page.props).sort(), [
+        "errors",
+        "page",
+        "path",
+        "shared",
+      ]);
     } finally {
       close();
     }

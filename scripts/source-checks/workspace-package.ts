@@ -51,14 +51,12 @@ function hasVersion(value: unknown): value is { version: string } {
 const DECLARED_PATCH = /^\s+"[^"]+":\s*(patches\/\S+)$/gm;
 const PINNED_PATCH = /^\s+"(@?[^@"]+)@([^"]+)":\s*patches\/\S+$/gm;
 
-/** Every patch file the workspace declares. */
 function declaredPatches(): string[] {
   return [...templateText("pnpm-workspace.yaml").matchAll(DECLARED_PATCH)].map(
     ([, patch]) => patch ?? [],
   );
 }
 
-/** The `[name, version]` of every dependency the workspace patches. */
 function patchedDependencies(): [string, string][] {
   return [
     ...templateText("pnpm-workspace.yaml").matchAll(PINNED_PATCH),

@@ -36,13 +36,15 @@ const OUTLOOK = "<!--[if mso]><table><tr><td><![endif]--><!-- keep me --><!--[if
 
 /**
  * @param {string} url The frontend server
- * @returns {Promise<string>} The HTML of the Probe e-mail template it renders
+ * @param {string} templateName The e-mail template name
+ * @param {Record<string, unknown>} [props] The template props
+ * @returns {Promise<string>} The HTML of the e-mail template it renders
  */
-async function renderProbe(url) {
+export async function renderEmail(url, templateName, props = {}) {
   const response = await fetch(`${url}/api/html/render`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-dms-service-token": serviceToken(RENDER_SECRET) },
-    body: JSON.stringify({ templateName: "Probe", props: {} }),
+    body: JSON.stringify({ templateName, props }),
   });
   return textAt(parseJson(await response.text()), "html") ?? "";
 }
@@ -53,12 +55,7 @@ async function renderProbe(url) {
  */
 async function logoSources(url) {
   const props = { email: "x@verify.local", signupLink: `${url}/auth/signup?token=t`, expiresInDays: 7 };
-  const response = await fetch(`${url}/api/html/render`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-dms-service-token": serviceToken(RENDER_SECRET) },
-    body: JSON.stringify({ templateName: "EmailAdminInvite", props }),
-  });
-  const html = textAt(parseJson(await response.text()), "html") ?? "";
+  const html = await renderEmail(url, "EmailAdminInvite", props);
   return (html.match(/<img[^>]*\ssrc="([^"]+)"/g) ?? []).join(" ");
 }
 
@@ -82,7 +79,7 @@ export const journeys = [
         const options = { project: false, cwd: project.project, args: ["--workspace", workspace] };
         const overridden = await whileServing(await serve(ctx, backend.url, { ...options, env: { DMS_CLIENT_BASE_URL: OVERRIDE_ORIGIN } }), (server) => logoSources(server.url.replace(/\/$/, "")));
         const configured = await whileServing(await serve(ctx, backend.url, { ...options, env: { DMS_CLIENT_BASE_URL: undefined } }), (server) => logoSources(server.url.replace(/\/$/, "")));
-        const probe = await whileServing(await serve(ctx, backend.url, { ...options, env: { DMS_CLIENT_BASE_URL: undefined } }), (server) => renderProbe(server.url.replace(/\/$/, "")));
+        const probe = await whileServing(await serve(ctx, backend.url, { ...options, env: { DMS_CLIENT_BASE_URL: undefined } }), (server) => renderEmail(server.url.replace(/\/$/, ""), "Probe"));
         observe(ctx, "a module's e-mail template", { probe }, [
           ctx.holds("Outlook's conditional comments and a plain comment are kept byte for byte", probe.includes(OUTLOOK), probe),
           ctx.equal("no Vue hydration comment is left", /<!--\[-->|<!--\]-->|<!---->/.test(probe), false),

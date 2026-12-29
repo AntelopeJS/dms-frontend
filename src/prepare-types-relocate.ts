@@ -42,13 +42,11 @@ export function layerTable(
   workspace: string,
   layers: ResolvedLayer[],
 ): RelocatedLayer[] {
-  return layers
-    .filter((layer) => layer.packageName)
-    .map((layer) => ({
-      id: getLayerSafeName(layer),
-      copy: getLayerWorkspacePath(workspace, layer),
-      source: realpathSync.native(layer.sourcePath ?? layer.path),
-    }));
+  return layers.map((layer) => ({
+    id: getLayerSafeName(layer),
+    copy: getLayerWorkspacePath(workspace, layer),
+    source: realpathSync.native(layer.sourcePath ?? layer.path),
+  }));
 }
 
 /** The shims file declaring the `.vue` modules a type-aware linter cannot read. */
@@ -90,13 +88,9 @@ function configPath(outDir: string, target: string): string {
   return `./${relativePath}`;
 }
 
-function isWithin(directory: string, path: string): boolean {
-  return path === directory || path.startsWith(`${directory}${sep}`);
-}
-
 /** `path` with the copy it lies in swapped for that copy's sources. */
 function toSource(path: string, layers: RelocatedLayer[]): string {
-  const layer = layers.find(({ copy }) => isWithin(copy, path));
+  const layer = layers.find(({ copy }) => isAtOrBelow(copy, path));
   return layer ? `${layer.source}${path.slice(layer.copy.length)}` : path;
 }
 
@@ -112,8 +106,8 @@ function withDeclarations(
 ): string[] {
   const own = configPath(outDir, target);
   if (
-    isWithin(outDir, target) ||
-    !layers.some(({ source }) => isWithin(source, target))
+    isAtOrBelow(outDir, target) ||
+    !layers.some(({ source }) => isAtOrBelow(source, target))
   )
     return [own];
   const mirror = join(
@@ -172,8 +166,6 @@ function remapPaths(
  */
 export function filesystemRoot(layers: RelocatedLayer[]): string {
   const [root, ...others] = layers.map(({ source }) => parse(source).root);
-  if (root === undefined)
-    throw new CliError({ title: "There is no module to find a directory for" });
   if (others.some((other) => other.toLowerCase() !== root.toLowerCase()))
     throw new CliError({
       title: "The modules share no directory",
@@ -197,8 +189,6 @@ export function isAtOrBelow(directory: string, path: string): boolean {
  */
 export function declarationsRoot(paths: string[]): string {
   const [first, ...others] = paths;
-  if (first === undefined)
-    throw new CliError({ title: "There is no module to find a directory for" });
   let root = first;
   for (const path of others)
     while (!isAtOrBelow(root, path)) {
@@ -270,7 +260,9 @@ export function relocateTsconfig({
   rootDir,
 }: TypesRelocation): Tsconfig {
   const sources = layers.map(({ source }) => configPath(outDir, source));
-  const insideSources = layers.some(({ source }) => isWithin(source, outDir));
+  const insideSources = layers.some(({ source }) =>
+    isAtOrBelow(source, outDir),
+  );
   return {
     compilerOptions: {
       ...template.compilerOptions,

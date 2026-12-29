@@ -1,9 +1,8 @@
 import { Buffer } from "node:buffer";
-import { bodyJson, exchange } from "./proxy-http.mjs";
+import { bodyJson, CROSS_ORIGIN, exchange } from "./proxy-http.mjs";
 import { observe } from "./proxy-satellite.mjs";
 
 const GENERIC = { message: "error.500.description" };
-const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
 
 /**
  * @param {import("node:http").IncomingMessage} request The request

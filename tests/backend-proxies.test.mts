@@ -67,14 +67,23 @@ function registerResolutionTests(): void {
           module: "@acme/mailing",
           path: "/api/mailing/hooks/**",
           auth: "none",
+          maxBodyBytes: 2048,
         },
         { module: "@acme/media", path: "/media/**", auth: "none" },
         { module: "@acme/other", path: "/api/**" },
       ],
     );
     assert.deepEqual(
-      modules.proxies.map((proxy) => proxy.path),
-      ["/api/mailing/hooks/**", "/api/**", "/media/**"],
+      modules.proxies.map((proxy) => [
+        proxy.path,
+        proxy.auth,
+        proxy.maxBodyBytes,
+      ]),
+      [
+        ["/api/mailing/hooks/**", "none", 2048],
+        ["/api/**", "session", undefined],
+        ["/media/**", "none", undefined],
+      ],
     );
     assert.equal(
       matchBackendProxy(modules.proxies, "/api/mailing/hooks/sent")?.auth,

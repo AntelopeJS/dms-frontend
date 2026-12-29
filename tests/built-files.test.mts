@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { isObjectLike } from "../src/internal/guards";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
 const builtFiles = import("../templates/vue/server/built-files.mjs");
@@ -90,12 +90,6 @@ export function registerDmsIconCollections() {}\n`,
   );
 }
 
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const address = addressOf(server);
-  return address.port;
-}
-
 function fetcher(base: string) {
   return (path: string, headers: Record<string, string> = {}) =>
     fetch(`${base}${path}`, {
@@ -171,9 +165,9 @@ void describe("built files the production server serves", () => {
     let frontend: Server | undefined;
     try {
       writeProductionWorkspace(workspace);
-      process.env.DMS_API_BASE_URL = `http://127.0.0.1:${await listen(backend)}`;
+      process.env.DMS_API_BASE_URL = await listen(backend);
       frontend = createServer(await requestHandlerOf(workspace));
-      const base = `http://127.0.0.1:${await listen(frontend)}`;
+      const base = await listen(frontend);
       const get = fetcher(base);
 
       const missing = await get("/missing-file.json");

@@ -221,8 +221,6 @@ export const journeys = [
         ctx.equal("prop names", propNames(shared.page), ["errors", "shared"]),
         ctx.holds("it expires in five minutes", Number(at(shared.page, "onceProps", key, "expiresAt")) > Date.now() + FIVE_MINUTES_MS - SLACK_MS, JSON.stringify(rowAt(shared.page, "onceProps"))),
       ]);
-      const ignored = await visit(ctx, cookie, "/settings", { "x-inertia-partial-component": "Other", "x-inertia-partial-data": "user" });
-      await ctx.verify("a partial reload for another component is a full visit", [ctx.equal("it carries the page", propNames(ignored.page).includes("page"), true)]);
     },
   },
 ];

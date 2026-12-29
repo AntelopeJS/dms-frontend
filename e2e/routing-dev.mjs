@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { sleep, within } from "./proxy-satellite.mjs";
+import { satelliteEnvironment, sleep, within } from "./proxy-satellite.mjs";
 
 const READY_TIMEOUT_MS = 240_000;
 const STOP_TIMEOUT_MS = 15_000;
@@ -20,24 +20,15 @@ const STOP_TIMEOUT_MS = 15_000;
 export async function startDev(ctx, extra = {}, shell = "", cwd = ctx.state.runPlayground) {
   const state = ctx.state;
   const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
-  /** @type {NodeJS.ProcessEnv} */
-  const env = {};
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!/^(DMS_|ANTELOPEJS_|PORT$|HOST$|NODE_ENV$)/.test(name)) env[name] = value;
-  }
-  Object.assign(env, {
-    HOME: state.home,
-    USERPROFILE: state.home,
-    CI: "1",
-    NO_COLOR: "1",
-    AJS_NO_UPDATE_CHECK: "1",
-    NO_UPDATE_NOTIFIER: "1",
-    npm_config_cache: join(cache, "dms-e2e", "npm"),
-    npm_config_store_dir: join(cache, "dms-e2e", "pnpm-store"),
-    DMS_API_BASE_URL: state.apiUrl,
-    ...state.secrets,
-    ...extra,
-  });
+  const env = satelliteEnvironment(
+    ctx,
+    {
+      npm_config_cache: join(cache, "dms-e2e", "npm"),
+      npm_config_store_dir: join(cache, "dms-e2e", "pnpm-store"),
+      DMS_API_BASE_URL: state.apiUrl,
+    },
+    extra,
+  );
   mkdirSync(join(state.dir, "satellites"), { recursive: true });
   const file = join(state.dir, "satellites", `dev-${ctx.journey}.log`);
   const out = openSync(file, "w");

@@ -30,7 +30,7 @@ import {
   writeReadyBlock,
 } from "../output";
 import { reserveFreePort } from "../ports";
-import { readyLines, runServer } from "../server-process";
+import { readyLines, runServer, urlHost } from "../server-process";
 import { reportAvailableUpdate } from "../update-check";
 import { readCachedManifest } from "../manifest";
 import {
@@ -57,24 +57,6 @@ export interface DevOptions {
 
 /** The environment `ajs project dev` runs without `-e`. */
 const BASE_ENVIRONMENT = "default";
-
-const LOCAL_HOSTS = new Set(["0.0.0.0", "::", "[::]", "127.0.0.1", "::1"]);
-
-/**
- * Host advertised to the backend in `clientUrl`. The frontend server honors the HOST
- * env var when binding, so a non-default HOST means localhost is the
- * wrong origin. Wildcard binds (0.0.0.0, ::) are not reachable origins,
- * though — the browser will still use a concrete address, and localhost
- * is the best guess we have. The server prints a loopback address as
- * localhost, so the backend is told the same.
- *
- * Bare IPv6 literals need brackets inside a URL.
- */
-function clientHost(): string {
-  const host = process.env.HOST?.trim();
-  if (!host || LOCAL_HOSTS.has(host)) return "localhost";
-  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
-}
 
 /**
  * Resolve the backend to use: the explicit `-b`/`DMS_API_BASE_URL` value
@@ -148,7 +130,7 @@ export async function runDev(options: DevOptions): Promise<void> {
 
   const reserved = await reserveFreePort(requestedPort);
   const port = reserved.port;
-  const clientUrl = `http://${clientHost()}:${port}`;
+  const clientUrl = `http://${urlHost(process.env.HOST?.trim() ?? "")}:${port}`;
 
   const {
     workspaceDir,

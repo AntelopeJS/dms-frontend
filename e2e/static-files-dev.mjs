@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { textAt } from "./json.mjs";
@@ -7,14 +7,7 @@ import { exchange } from "./proxy-http.mjs";
 import { observe } from "./proxy-satellite.mjs";
 import { startDev } from "./routing-dev.mjs";
 import { noBrowser } from "./standalone.mjs";
-
-/**
- * @param {string} path A path
- * @returns {string} Its permission bits in octal
- */
-function modeOf(path) {
-  return (statSync(path).mode & 0o777).toString(8);
-}
+import { mode as modeOf } from "./workspace-prepare-output.mjs";
 
 export const journeys = [
   {

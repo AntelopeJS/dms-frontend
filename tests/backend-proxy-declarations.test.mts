@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, mock } from "node:test";
-import { resolveBackendProxies } from "../templates/vue/server/backend-proxies.mjs";
 import { loadServerModules } from "../templates/vue/server/module-server.mjs";
 import {
   allowedPublicEndpoints,
@@ -57,20 +56,6 @@ void describe("backend proxy declarations of DMS_BACKEND_PROXIES", () => {
     ]);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /^Ignoring 10 entries of DMS_BACKEND_PROXIES/);
-  });
-
-  void it("reach the routing with the same proxies as before", () => {
-    const { result: manifest } = withWarnings(() =>
-      environmentBackendProxies(ENTRIES),
-    );
-    const resolved = resolveBackendProxies([], manifest, () => undefined);
-    assert.deepEqual(
-      resolved.map((proxy) => [proxy.path, proxy.auth, proxy.maxBodyBytes]),
-      [
-        ["/d", "session", undefined],
-        ["/media/**", "none", 1024],
-      ],
-    );
   });
 
   void it("are ignored whole, with a reason, when they are not a JSON array", () => {

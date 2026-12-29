@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { RENDERER_RANGE } from "./renderer-range.mjs";
+import { put } from "./verify-source-fixtures.mjs";
 
 const COMPONENT = `<script setup lang="ts">
 defineProps<{ title: string }>();
@@ -16,15 +16,6 @@ defineProps<{ title: string }>();
   <aside>{{ title }}</aside>
 </template>
 `;
-
-/**
- * @param {string} file A file path
- * @param {string} text Its content
- */
-function put(file, text) {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
-}
 
 /**
  * @param {{ state: { runPlayground: string } }} ctx The journey

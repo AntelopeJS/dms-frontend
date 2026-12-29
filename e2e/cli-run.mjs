@@ -7,7 +7,7 @@
  */
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isText } from "./json.mjs";
 
@@ -329,22 +329,4 @@ export function observe(ctx, label, observed, checks, options) {
  */
 export function sameText(ctx, name, actual, expected) {
   return ctx.holds(name, actual === expected, actual === expected ? "equal" : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
-}
-
-/**
- * @param {string} file A file
- * @returns {string} Its text
- */
-export function readText(file) {
-  return readFileSync(file, "utf8");
-}
-
-/**
- * Creates an empty file path holder for a log.
- *
- * @param {string} file A file to create
- * @returns {number} Its descriptor, to close
- */
-export function openLog(file) {
-  return openSync(file, "w");
 }

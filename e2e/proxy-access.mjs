@@ -1,10 +1,9 @@
 import { at } from "./json.mjs";
-import { bodyJson, exchange } from "./proxy-http.mjs";
+import { bodyJson, CROSS_ORIGIN, exchange } from "./proxy-http.mjs";
 import { observe, withSatellite } from "./proxy-satellite.mjs";
 import { fakeAuthBackend, signIn } from "./proxy-signin.mjs";
 import { noBrowser } from "./standalone.mjs";
 
-const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
 const NONE_PROXY = JSON.stringify([
   { path: "/hook/**", auth: "none" },
   { path: "/api/acme/open/**", auth: "none" },

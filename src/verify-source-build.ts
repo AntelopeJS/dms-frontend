@@ -4,12 +4,19 @@ import {
   CliError,
   getProcessTasks,
   getProcessUi,
+  isVerboseRun,
   pluralize,
 } from "@antelopejs/core/cli";
-import { describeChildFailure, type PathMapper } from "./child-output";
+import {
+  createPathMapper,
+  describeChildFailure,
+  type PathMapper,
+} from "./child-output";
 import { BUILD_STEPS, buildStepFailure } from "./commands/build-action";
 import {
   type FramedCommandResult,
+  installDeps,
+  type ResolvedLayer,
   runFramedCommand,
   runWorkspacePnpm,
 } from "./common";
@@ -24,8 +31,14 @@ import {
 } from "./typecheck-output";
 import { readTsconfig, type Tsconfig } from "./tsconfig-files";
 import { VERIFY_SOURCE_COMMAND } from "./verify-source-result";
-import type { IncludedFiles } from "./verify-source-sources";
-import { reportViteWarnings, type ViteWarnings } from "./vite-output";
+import type { IncludedFiles, SourceOptions } from "./verify-source-sources";
+import { materializeWorkspace } from "./verify-source-workspace";
+import {
+  reportViteWarnings,
+  VITE_LOG_LEVEL_VARIABLE,
+  viteLogLevel,
+  ViteWarnings,
+} from "./vite-output";
 
 export interface VerificationContext {
   workspace: string;
@@ -411,4 +424,37 @@ async function typeCheck(
     },
     { done: program.done },
   );
+}
+
+/**
+ * Materializes `layers` into `workspace`, installs its dependencies without
+ * lifecycle scripts, and generates its type declarations.
+ */
+export async function prepareSourceWorkspace(
+  workspace: string,
+  layers: ResolvedLayer[],
+  options: SourceOptions,
+): Promise<VerificationContext> {
+  const isVerbose = isVerboseRun();
+  const context: VerificationContext = {
+    workspace,
+    isVerbose,
+    mapLine: createPathMapper(workspace, layers),
+    warnings: new ViteWarnings(),
+    env: { ...process.env, [VITE_LOG_LEVEL_VARIABLE]: viteLogLevel(isVerbose) },
+  };
+  await getProcessTasks().run(
+    `Materializing ${pluralize(layers.length, "module")}`,
+    async () =>
+      materializeWorkspace(
+        workspace,
+        layers,
+        options.localPackages,
+        options.projectDir,
+      ),
+    { done: `Materialized ${pluralize(layers.length, "module")}` },
+  );
+  await installDeps(workspace, context.mapLine, ["--ignore-scripts"]);
+  await generateTypeDeclarations(context);
+  return context;
 }

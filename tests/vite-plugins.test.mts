@@ -9,12 +9,7 @@ import {
   type Plugin,
   type PluginOption,
 } from "vite";
-import {
-  copyStaticTemplates,
-  materializeLayers,
-  writeFrontendModuleRegistry,
-  writeProjectRoot,
-} from "../src/materialize";
+import { writeProjectRoot } from "../src/materialize";
 import {
   defineDmsFrontendBuild,
   type DmsFrontendBuild,
@@ -26,6 +21,7 @@ import {
 } from "../templates/vue/frontend-build-loader";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { isFunction } from "./helpers/guards";
+import { prepareProbeWorkspace } from "./helpers/vite-workspace";
 
 type Registered = Parameters<DmsFrontendBuild["registerVitePlugins"]>[0];
 
@@ -442,37 +438,10 @@ void describe("The Vite plugins of a module laid out in the workspace", () => {
   const PROBE = "__dmsVitePluginsProbe";
 
   void it("reach the config Vite loads, through the generated declarations, with the recorded project root", async () => {
-    const module = temporaryDirectory("dms-vite-plugins-module-");
     const projectDir = temporaryDirectory("dms-vite-plugins-project-");
-    const layers = [
-      {
-        path: module,
-        name: "@acme/billing-frontend",
-        packageName: "@acme/billing-frontend",
-        priority: 1,
-      },
-    ];
-    writeFileSync(
-      join(module, "package.json"),
-      '{"name":"@acme/billing-frontend","version":"1.0.0"}',
-    );
-    writeFileSync(
-      join(module, "dms.frontend.build.ts"),
-      [
-        'import { defineDmsFrontendBuild } from "#dms/frontend-build";',
-        "export default defineDmsFrontendBuild((build) => {",
-        `  build.registerVitePlugins(({ projectRoot }) => { Reflect.get(globalThis, "${PROBE}").push(\`root:\${projectRoot}\`); return [{ name: "probe", enforce: "pre", resolveId(id: string) { Reflect.get(globalThis, "${PROBE}").push(id); return null; } }]; });`,
-        "});",
-        "",
-      ].join("\n"),
-    );
     const workspace = mkdtempSync(resolve(".vite-plugins-"));
     try {
-      copyStaticTemplates(workspace);
-      writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
-      writeFrontendModuleRegistry(workspace, layers);
-      materializeLayers(workspace, layers);
-      writeProjectRoot(workspace, projectDir);
+      prepareProbeWorkspace(workspace, PROBE, projectDir);
       writeFileSync(
         join(workspace, "probe.config.ts"),
         [

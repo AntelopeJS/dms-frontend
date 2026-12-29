@@ -1,11 +1,10 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { at, isNumber, keysOf, numberAt, rowAt, textAt } from "./json.mjs";
-import { bodyJson, exchange } from "./proxy-http.mjs";
+import { bodyJson, CROSS_ORIGIN, exchange } from "./proxy-http.mjs";
 import { observe, withSatellite } from "./proxy-satellite.mjs";
 import { cookieHeader, fakeAuthBackend, setCookies, signIn } from "./proxy-signin.mjs";
 
-const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
 const MONTH = 2592000;
 
 /**

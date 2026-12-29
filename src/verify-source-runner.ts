@@ -6,18 +6,11 @@
  *
  * @packageDocumentation
  */
-import {
-  getProcessTasks,
-  isVerboseRun,
-  pluralize,
-  getProcessUi,
-} from "@antelopejs/core/cli";
-import { createPathMapper } from "./child-output";
-import { assertLayersSupportRenderer, installDeps } from "./common";
+import { getProcessTasks, pluralize, getProcessUi } from "@antelopejs/core/cli";
+import { assertLayersSupportRenderer } from "./common";
 import { writeHeader } from "./output";
 import { startSourceRunner } from "./source-runner";
 import { createTemporaryWorkspace } from "./temporary-workspace";
-import { materializeWorkspace } from "./verify-source-workspace";
 import { checkClientBundle } from "./verify-source-client-bundle";
 import {
   checkEmailContracts,
@@ -25,9 +18,8 @@ import {
 } from "./verify-source-node-bundles";
 import {
   buildAndTypeCheck,
-  generateTypeDeclarations,
+  prepareSourceWorkspace,
   snapshotTypeDeclarations,
-  type VerificationContext,
   writeIncludedFilesConfig,
 } from "./verify-source-build";
 import {
@@ -39,11 +31,6 @@ import {
   readSources,
   readIncludedFiles,
 } from "./verify-source-sources";
-import {
-  VITE_LOG_LEVEL_VARIABLE,
-  viteLogLevel,
-  ViteWarnings,
-} from "./vite-output";
 
 /**
  * The renderer range is asserted before the first task, so its notice does
@@ -59,28 +46,8 @@ async function verifySources(): Promise<VerificationResult> {
     "dms-frontend-real-source-",
     options.projectDir,
   );
-  const isVerbose = isVerboseRun();
-  const context: VerificationContext = {
-    workspace,
-    isVerbose,
-    mapLine: createPathMapper(workspace, layers),
-    warnings: new ViteWarnings(),
-    env: { ...process.env, [VITE_LOG_LEVEL_VARIABLE]: viteLogLevel(isVerbose) },
-  };
+  const context = await prepareSourceWorkspace(workspace, layers, options);
   const tasks = getProcessTasks();
-  await tasks.run(
-    `Materializing ${pluralize(layers.length, "module")}`,
-    async () =>
-      materializeWorkspace(
-        workspace,
-        layers,
-        options.localPackages,
-        options.projectDir,
-      ),
-    { done: `Materialized ${pluralize(layers.length, "module")}` },
-  );
-  await installDeps(workspace, context.mapLine, ["--ignore-scripts"]);
-  await generateTypeDeclarations(context);
   snapshotTypeDeclarations(workspace);
   const included = readIncludedFiles();
   if (included) await writeIncludedFilesConfig(workspace, included);

@@ -14,6 +14,7 @@ import {
   materializeLayers,
   writeFrontendModuleRegistry,
 } from "../src/materialize";
+import { writeNuxtUiStub } from "./helpers/vite-workspace";
 
 /** Each package with what it imports: `reka-ui` and Inertia keep state their dependents share. */
 const PACKAGES = {
@@ -40,16 +41,7 @@ void it("builds the server renderer with one copy of the component library and o
   try {
     copyStaticTemplates(workspace);
     put(workspace, "package.json", '{"type":"module"}');
-    put(
-      workspace,
-      "node_modules/@nuxt/ui/package.json",
-      '{"name":"@nuxt/ui","type":"module","exports":{"./vite":"./vite.mjs"}}',
-    );
-    put(
-      workspace,
-      "node_modules/@nuxt/ui/vite.mjs",
-      "export default () => ({ name: 'fixture-nuxt-ui' });\n",
-    );
+    writeNuxtUiStub(workspace);
     for (const [name, dependencies] of Object.entries(PACKAGES)) {
       put(
         workspace,

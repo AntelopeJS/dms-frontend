@@ -4,14 +4,14 @@ import { connect } from "node:net";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 
+export const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
+
 /**
  * @typedef {object} Exchange
  * @property {number} status
  * @property {Record<string, string | string[]>} headers Lowercase names; `set-cookie` is a list
- * @property {string[]} rawHeaders
  * @property {Buffer} body
  * @property {string} text
- * @property {number} headersAt Milliseconds from the start to the response head
  * @property {number} endedAt Milliseconds from the start to the end of the response
  */
 
@@ -43,7 +43,6 @@ export function exchange(base, options) {
     request.on("timeout", () => request.destroy(new Error("timeout")));
     request.on("error", reject);
     request.on("response", (response) => {
-      const headersAt = Date.now() - startedAt;
       /** @type {Buffer[]} */
       const parts = [];
       response.on("data", (/** @type {Buffer} */ part) => parts.push(part));
@@ -56,10 +55,8 @@ export function exchange(base, options) {
         resolve({
           status: response.statusCode ?? 0,
           headers: answered,
-          rawHeaders: response.rawHeaders,
           body,
           text: body.toString("utf8"),
-          headersAt,
           endedAt: Date.now() - startedAt,
         });
       });

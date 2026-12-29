@@ -2,10 +2,9 @@ import { observe } from "./proxy-satellite.mjs";
 
 /**
  * @param {import("./control.d.ts").JourneyContext} ctx The journey
- * @param {import("./proxy-satellite.mjs").Satellite} server The server
  * @param {(path: string, headers?: Record<string, string>, method?: string) => Promise<import("./proxy-http.mjs").Exchange>} get Requests a path of the server
  */
-export async function privacyChecks(ctx, server, get) {
+export async function privacyChecks(ctx, get) {
   const served = {
     wellKnown: await get("/.well-known/probe.txt"),
     wellKnownDeep: await get("/.well-known/sub/deep.txt"),
@@ -41,10 +40,9 @@ export async function privacyChecks(ctx, server, get) {
 
 /**
  * @param {import("./control.d.ts").JourneyContext} ctx The journey
- * @param {import("./proxy-satellite.mjs").Satellite} server The server
  * @param {(path: string, headers?: Record<string, string>, method?: string) => Promise<import("./proxy-http.mjs").Exchange>} get Requests a path of the server
  */
-export async function traversalChecks(ctx, server, get) {
+export async function traversalChecks(ctx, get) {
   /** @type {Record<string, import("./proxy-http.mjs").Exchange>} */
   const probes = {
     dotDot: await get("/assets/../../server.mjs"),

@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ENVIRONMENT_VARIABLES } from "../../src/help";
 import {
+  filesUnder,
   isJsonObject,
   type Problem,
   ROOT,
@@ -28,11 +29,7 @@ const ENV_READ =
   /process\.env\.([A-Z][A-Z0-9_]*)|\.env\("([A-Z][A-Z0-9_]*)"\)|flagOrEnv\([^,]+, "([A-Z][A-Z0-9_]*)"\)/g;
 
 function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return /\.(ts|mts|mjs|js)$/.test(entry.name) ? [path] : [];
-  });
+  return filesUnder(dir).filter((path) => /\.(ts|mts|mjs|js)$/.test(path));
 }
 
 function helpListsEveryVariableRead(): Problem[] {
@@ -62,7 +59,6 @@ function helpListsEveryVariableRead(): Problem[] {
   ];
 }
 
-/** The fields of the repository's package.json, by name. */
 function readManifestFields(): Map<string, unknown> {
   const manifest: unknown = JSON.parse(
     readFileSync(join(ROOT, "package.json"), "utf8"),

@@ -18,7 +18,7 @@ const BIG_FILE_BYTES = 5_000_000;
  * @param {string} directory A directory
  * @returns {string[]} Every file below it
  */
-function walk(directory) {
+export function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     return entry.isDirectory() ? walk(path) : [path];
@@ -87,12 +87,12 @@ async function buildWithoutVariables(ctx, target) {
  * @returns {{ files: string[], missing: string[], mismatched: string[], stray: string[] }} What the compression step left
  */
 function compressionOutcome(client) {
-  /** @type {string[]} */
-  /** @type {string[]} */
-  /** @type {string[]} */
   const files = walk(client);
+  /** @type {string[]} */
   const missing = [];
+  /** @type {string[]} */
   const mismatched = [];
+  /** @type {string[]} */
   const stray = [];
   for (const file of files) {
     if (file.endsWith(".br") || file.endsWith(".gz")) {

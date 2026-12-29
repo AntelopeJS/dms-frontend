@@ -13,8 +13,7 @@ import {
   closeSync,
 } from "node:fs";
 import { join } from "node:path";
-import { exchange } from "./proxy-http.mjs";
-import { numberAt } from "./json.mjs";
+import { freePort, listeningPort } from "./cli-run.mjs";
 
 const READY_TIMEOUT_MS = 60_000;
 const POLL_MS = 100;
@@ -55,32 +54,6 @@ export async function within(promise, ms, timedOut) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * @param {import("node:net").Server} server A listening server
- * @returns {number} The port it listens on
- */
-function listeningPort(server) {
-  const port = numberAt(server.address(), "port");
-  if (port === undefined) throw new Error("the server does not listen on a port");
-  return port;
-}
-
-/**
- * A port the kernel hands out.
- *
- * @returns {Promise<number>} A free port
- */
-export function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const port = listeningPort(probe);
-      probe.close(() => resolve(port));
-    });
-  });
 }
 
 /**
@@ -207,7 +180,7 @@ function replaceFile(workspace, relative, content) {
  * @param {Record<string, string | undefined>} extra Variables the test sets; `undefined` removes one
  * @returns {NodeJS.ProcessEnv} The environment
  */
-function satelliteEnvironment(ctx, values, extra) {
+export function satelliteEnvironment(ctx, values, extra) {
   /** @type {NodeJS.ProcessEnv} */
   const env = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -240,7 +213,6 @@ function satelliteEnvironment(ctx, values, extra) {
  * @property {Record<string, string | Buffer>} [files] Workspace files to replace or add, by relative path
  * @property {string[]} [remove] Workspace paths to delete
  * @property {boolean} [readOnly] Make the workspace read-only before `start`
- * @property {string[]} [args] More arguments for `start`
  * @property {boolean} [expectExit] The server is expected to stop by itself
  * @property {FakeBackend} [sharedBackend] A backend that outlives the server, to start several servers against it
  * @property {string} [apiHost] A host name for the backend URL the server is given, such as `localhost`
@@ -258,7 +230,6 @@ function satelliteEnvironment(ctx, values, extra) {
  * @property {() => Promise<void>} stop
  * @property {import("node:child_process").ChildProcess} child
  * @property {Promise<number | null>} exited Resolves with the exit code
- * @property {(path: string, headers?: Record<string, string>) => ReturnType<typeof exchange>} get
  */
 
 /**
@@ -365,7 +336,6 @@ export async function startSatellite(ctx, options = {}) {
       String(port),
       "--workspace",
       workspace,
-      ...(options.args ?? []),
     ],
     { cwd: ctx.state.runPlayground, env, stdio: ["ignore", out, out] },
   );
@@ -383,7 +353,6 @@ export async function startSatellite(ctx, options = {}) {
     log,
     child,
     exited,
-    get: (path, headers = {}) => exchange(url, { path, headers }),
     async stop() {
       if (stopped) return;
       stopped = true;
@@ -434,10 +403,9 @@ export async function withSatellite(ctx, options, body) {
  * @param {unknown} evidence What was observed, as JSON
  * @param {import("./control.d.ts").Check[]} checks The checks
  * @param {{ critical?: boolean }} [options] Whether a failure ends the journey
- * @returns {boolean} Whether every check passed
  */
 export function observe(ctx, label, evidence, checks, options) {
   const folder = ctx.step(label);
   writeFileSync(join(folder, "evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`);
-  return ctx.record(folder, checks, options);
+  ctx.record(folder, checks, options);
 }

@@ -2,11 +2,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runCli, scratch, observe } from "./cli-run.mjs";
 import { buildProjectFolder, writeBuildProject } from "./build-project.mjs";
-import { RENDER_SECRET, serve, whileServing } from "./build-server.mjs";
-import { parseJson, textAt } from "./json.mjs";
+import { serve, whileServing } from "./build-server.mjs";
+import { renderEmail } from "./emails-logo.mjs";
 import { startFakeBackend } from "./proxy-satellite.mjs";
 import { fakeAuthBackend } from "./proxy-signin.mjs";
-import { serviceToken } from "./web.mjs";
 import { standalone } from "./standalone.mjs";
 
 /** @typedef {import("./cli-run.mjs").Context} Context */
@@ -48,19 +47,6 @@ const config = useDmsAppConfig();
 </template>
 `;
 
-/**
- * @param {string} url The frontend server
- * @returns {Promise<string>} The HTML of the Design e-mail template it renders
- */
-async function renderDesign(url) {
-  const response = await fetch(`${url}/api/html/render`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-dms-service-token": serviceToken(RENDER_SECRET) },
-    body: JSON.stringify({ templateName: "Design", props: {} }),
-  });
-  return textAt(parseJson(await response.text()), "html") ?? "";
-}
-
 export const journeys = [
   {
     id: "a-module-vite-plugin-builds-the-e-mails-from-the-project-root",
@@ -78,7 +64,7 @@ export const journeys = [
       const { handler } = fakeAuthBackend();
       const backend = await startFakeBackend(handler);
       try {
-        const html = await whileServing(await serve(ctx, backend.url, { project: false, cwd: project.project, args: ["--workspace", workspace] }), (server) => renderDesign(server.url.replace(/\/$/, "")));
+        const html = await whileServing(await serve(ctx, backend.url, { project: false, cwd: project.project, args: ["--workspace", workspace] }), (server) => renderEmail(server.url.replace(/\/$/, ""), "Design"));
         const shown = html.slice(html.indexOf("<p>"), html.indexOf("</p>") + 4);
         observe(ctx, "an e-mail fed by a module's Vite plugin", { built: built.code, shown }, [
           ctx.equal("the project builds", built.code, 0),

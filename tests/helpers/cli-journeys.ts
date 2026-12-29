@@ -6,7 +6,6 @@ import { cliFeatures, judgeJourney } from "./journey-checks.ts";
 const PREPARE_TYPES = "prepare-types";
 const JOURNEY_TIMEOUT_MS = 600_000;
 
-/** Registers the CLI journeys of `prepare-types`, or those of every other feature, as tests. */
 export async function registerCliJourneys(
   part: "prepare-types" | "others",
 ): Promise<void> {
