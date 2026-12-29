@@ -21,7 +21,7 @@ defineProps<{ title: string }>();
  * @param {string} file A file path
  * @param {string} text Its content
  */
-function put(file, text) {
+export function put(file, text) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
 }
@@ -30,7 +30,7 @@ function put(file, text) {
  * Writes a frontend module that builds and type-checks.
  *
  * @param {string} dir The module root
- * @param {{ name?: string, engines?: string | null, component?: string, dependencies?: Record<string, string>, entry?: string, files?: Record<string, string> }} [options] Variations
+ * @param {{ name?: string, engines?: string | null, component?: string, dependencies?: Record<string, string>, files?: Record<string, string> }} [options] Variations
  * @returns {string} The module root
  */
 export function writeModule(dir, options = {}) {
@@ -41,8 +41,7 @@ export function writeModule(dir, options = {}) {
   );
   put(
     join(dir, "dms.frontend.ts"),
-    options.entry ??
-      `import type { DmsFrontendModule } from "#dms/frontend-module";
+    `import type { DmsFrontendModule } from "#dms/frontend-module";
 
 const fixture: DmsFrontendModule = {
   setup(sdk) {

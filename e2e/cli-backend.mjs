@@ -93,20 +93,3 @@ export async function startCliBackend(options = {}) {
       }),
   };
 }
-
-/**
- * Runs `body` with a backend and always closes it.
- *
- * @template T
- * @param {Parameters<typeof startCliBackend>[0]} options The manifest it serves
- * @param {(backend: CliBackend) => Promise<T>} body What to do with it
- * @returns {Promise<T>} What `body` returns
- */
-export async function withCliBackend(options, body) {
-  const backend = await startCliBackend(options);
-  try {
-    return await body(backend);
-  } finally {
-    await backend.close();
-  }
-}

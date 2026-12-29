@@ -1,5 +1,6 @@
 import { connect, createServer } from "node:net";
-import { freePort, sleep, startSatellite } from "./proxy-satellite.mjs";
+import { freePort } from "./cli-run.mjs";
+import { sleep, startSatellite } from "./proxy-satellite.mjs";
 import { signIn } from "./signin.mjs";
 
 /** How long the page may take to ask twice while the backend is down: 0.5 s, then 1 s, plus two error renders. */
@@ -67,7 +68,7 @@ export const journeys = [
       try {
         const tab = await ctx.tab("admin");
         const origin = `http://${new URL(ctx.state.webUrl).hostname}:${satellite.port}`;
-        await signIn(ctx, tab, "admin", origin);
+        await signIn(ctx, tab, origin);
         const target = `${origin}/settings`;
         /** @type {{ kind: string, status: number }[]} */
         const answers = [];

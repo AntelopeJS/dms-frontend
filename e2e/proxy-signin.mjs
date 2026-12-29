@@ -99,15 +99,14 @@ export function cookieHeader(cookies) {
  * Signs in through the server's own `POST /auth/login`.
  *
  * @param {{ url: string }} server The frontend server
- * @param {{ keepLogin?: boolean, origin?: string }} [options] Whether to ask to be kept signed in
  * @returns {Promise<{ answer: import("./proxy-http.mjs").Exchange, cookies: string[], cookie: string, body: unknown }>} The answer and the cookies it set
  */
-export async function signIn(server, options = {}) {
+export async function signIn(server) {
   const answer = await exchange(server.url, {
     method: "POST",
     path: "/auth/login",
-    headers: { origin: options.origin ?? server.url, "content-type": "application/json" },
-    body: JSON.stringify({ email: FAKE_USER.email, password: "irrelevant", keep_login: options.keepLogin === true }),
+    headers: { origin: server.url, "content-type": "application/json" },
+    body: JSON.stringify({ email: FAKE_USER.email, password: "irrelevant", keep_login: false }),
   });
   const cookies = setCookies(answer);
   return { answer, cookies, cookie: cookieHeader(cookies), body: bodyJson(answer) };

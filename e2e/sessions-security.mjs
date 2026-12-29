@@ -1,20 +1,10 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { bodyJson, exchange } from "./proxy-http.mjs";
 import { observe, startFakeBackend, withSatellite } from "./proxy-satellite.mjs";
 import { cookieHeader, fakeAuthBackend, setCookies, signIn } from "./proxy-signin.mjs";
 import { noBrowser } from "./standalone.mjs";
-
-/**
- * @param {string} directory A directory
- * @returns {string[]} Every file below it
- */
-function walk(directory) {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    return entry.isDirectory() ? walk(path) : [path];
-  });
-}
+import { walk } from "./static-files-build.mjs";
 
 export const journeys = [
   {

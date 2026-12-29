@@ -467,7 +467,6 @@ export function startLayerWatchers(
   const passes = createPassScheduler(() => runPass(syncs, refresher));
 
   for (const layer of layers) {
-    if (!layer.packageName) continue;
     const dest = getLayerWorkspacePath(workspaceDir, layer);
     const src = layer.path;
     const watcher = chokidar.watch(src, {

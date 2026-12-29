@@ -43,7 +43,6 @@ const SCRIPT_FILE = /(?:^|\s)(?:\.\/)?([\w.-]+\.(?:[cm]?[jt]s|json))(?=\s|$)/g;
 
 const EXTENSIONS = ["", ".ts", ".mts", ".mjs", ".js", ".vue", ".json"];
 
-/** The template file `reference` from `from` resolves to, if one exists. */
 function templateFile(from: string, reference: string): string | undefined {
   const base = reference.startsWith("/")
     ? join(TEMPLATE_DIR, reference)
@@ -53,7 +52,6 @@ function templateFile(from: string, reference: string): string | undefined {
   return EXTENSIONS.map((extension) => `${base}${extension}`).find(isFile);
 }
 
-/** The template files the workspace receives, by their path in `templates/vue`. */
 function copiedFiles(): Set<string> {
   return new Set(
     TEMPLATE_FILES.flatMap(([source]) => {

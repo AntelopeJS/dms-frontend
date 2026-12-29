@@ -30,9 +30,7 @@ export function isNumber(value) {
  */
 export function parseJson(text) {
   try {
-    /** @type {unknown} */
-    const value = JSON.parse(text);
-    return value;
+    return JSON.parse(text);
   } catch {
     return undefined;
   }

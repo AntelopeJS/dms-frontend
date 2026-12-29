@@ -12,7 +12,6 @@ import {
 
 const CLIENT_ENTRY = "main.ts";
 
-/** The `await`s of `source` outside any function: its top-level awaits. */
 function topLevelAwaits(source: ts.SourceFile): string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {

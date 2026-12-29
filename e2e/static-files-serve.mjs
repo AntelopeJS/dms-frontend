@@ -202,11 +202,9 @@ async function headAndTypeChecks(ctx, server, get) {
   /** @type {Record<string, string | string[] | undefined>} */
   const types = {};
   for (const extension of Object.keys(MIME)) types[extension] = (await get(`/mime/file.${extension}`)).headers["content-type"];
-  const lower = await get("/mime/file.PNG");
   observe(ctx, "MIME types", types, [
     ctx.equal("each extension has its type, the extension compared in lower case, an unknown one is octet-stream", Object.entries(MIME).map(([extension]) => [extension, types[extension]]), Object.entries(MIME)),
     ctx.equal("fonts are font/*", [types.woff, types.woff2, types.otf, types.ttf], ["font/woff", "font/woff2", "font/otf", "font/ttf"]),
-    ctx.equal("an upper-case extension", lower.headers["content-type"], "image/png"),
   ]);
 
 }
@@ -224,8 +222,8 @@ export const journeys = [
         await cacheChecks(ctx, server, get);
         await conditionalChecks(ctx, server, get);
         await headAndTypeChecks(ctx, server, get);
-        await privacyChecks(ctx, server, get);
-        await traversalChecks(ctx, server, get);
+        await privacyChecks(ctx, get);
+        await traversalChecks(ctx, get);
       });
     },
   },

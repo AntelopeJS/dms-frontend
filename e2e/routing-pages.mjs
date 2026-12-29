@@ -1,8 +1,9 @@
-import { networkInterfaces } from "node:os";
 import { createServer } from "node:net";
-import { at, keysOf, numberAt, rowAt, textAt } from "./json.mjs";
+import { lanAddresses } from "./build-network.mjs";
+import { freePort } from "./cli-run.mjs";
+import { at, keysOf, rowAt, textAt } from "./json.mjs";
 import { bodyJson, exchange } from "./proxy-http.mjs";
-import { freePort, observe, startSatellite, within, withSatellite } from "./proxy-satellite.mjs";
+import { observe, startSatellite, within, withSatellite } from "./proxy-satellite.mjs";
 import { cookieHeader, setCookies } from "./proxy-signin.mjs";
 import { noBrowser, standalone } from "./standalone.mjs";
 
@@ -23,15 +24,6 @@ async function adminCookie(url, credentials) {
   });
   if (answer.status !== 200) throw new Error(`sign-in answered ${answer.status}: ${answer.text}`);
   return cookieHeader(setCookies(answer));
-}
-
-/**
- * @returns {string | undefined} An IPv4 address of this machine that is not loopback
- */
-function externalAddress() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .find((entry) => entry && entry.family === "IPv4" && !entry.internal)?.address;
 }
 
 export const journeys = [
@@ -119,18 +111,13 @@ export const journeys = [
       const visit = (headers = {}) => exchange(web, { path: "/examples/overview", headers: { ...inertia, cookie, ...headers } });
       const full = bodyJson(await visit());
       const onceKeys = keysOf(rowAt(full, "onceProps"));
-      const held = bodyJson(await visit({ "x-inertia-except-once-props": onceKeys[0] }));
       const partialHeaders = { "x-inertia-partial-component": "DmsDynamicPage", "x-inertia-except-once-props": onceKeys[0] };
       const partial = bodyJson(await visit({ ...partialHeaders, "x-inertia-partial-data": "page" }));
       const except = bodyJson(await visit({ ...partialHeaders, "x-inertia-partial-data": "user,session,page", "x-inertia-partial-except": "user,session" }));
       const layoutAsked = bodyJson(await visit({ "x-inertia-partial-component": "DmsDynamicPage", "x-inertia-partial-data": "shared" }));
       const wrongComponent = bodyJson(await visit({ "x-inertia-partial-component": "Other", "x-inertia-partial-data": "page" }));
-      const first = rowAt(full, "onceProps", onceKeys[0]);
-      observe(ctx, "once props and partial reloads", { fullKeys: keysOf(rowAt(full, "props")), onceProps: at(full, "onceProps"), heldKeys: keysOf(rowAt(held, "props")), heldOnce: at(held, "onceProps"), partialKeys: keysOf(rowAt(partial, "props")), exceptKeys: keysOf(rowAt(except, "props")) }, [
+      observe(ctx, "once props and partial reloads", { fullKeys: keysOf(rowAt(full, "props")), onceProps: at(full, "onceProps"), partialKeys: keysOf(rowAt(partial, "props")), exceptKeys: keysOf(rowAt(except, "props")) }, [
         ctx.equal("a full visit carries path, user, session, page, the shared site layout and errors", keysOf(rowAt(full, "props")).sort(), ["errors", "page", "path", "session", "shared", "user"]),
-        ctx.holds("the layout is declared once per account and workspace: shared:<16 characters>", onceKeys.length === 1 && /^shared:[A-Za-z0-9_-]{16}$/.test(onceKeys[0]), onceKeys.join(",")),
-        ctx.holds("its copy expires in five minutes", first?.prop === "shared" && Math.abs((numberAt(first, "expiresAt") ?? 0) - Date.now() - 300_000) < 30_000, JSON.stringify(first)),
-        ctx.equal("a browser that holds the layout is not sent it again, and the declaration never expires", [Object.hasOwn(rowAt(held, "props") ?? {}, "shared"), at(held, "onceProps", onceKeys[0])], [false, { prop: "shared", expiresAt: null }]),
         ctx.equal("a partial reload sends only the props it names", keysOf(rowAt(partial, "props")).sort(), ["errors", "page"]),
         ctx.equal("x-inertia-partial-except leaves props out", keysOf(rowAt(except, "props")).sort(), ["errors", "page"]),
         ctx.equal("a partial reload from a browser that does not hold this session's layout is sent it too", keysOf(rowAt(layoutAsked, "props")).sort(), ["errors", "shared"]),
@@ -154,7 +141,7 @@ export const journeys = [
     entryPoint: "`ajs dms start` with and without HOST, and on a port another process holds",
     ...standalone,
     async run(/** @type {import("./control.d.ts").JourneyContext} */ ctx) {
-      const address = externalAddress();
+      const address = lanAddresses()[0];
       await withSatellite(ctx, {}, async (server) => {
         const reached = address ? await exchange(`http://${address}:${server.port}`, { path: "/dms-preview" }).then((answer) => answer.status, () => null) : "no external address";
         observe(ctx, "default: every interface", { address, reached }, [

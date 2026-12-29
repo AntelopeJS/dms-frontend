@@ -461,11 +461,10 @@ void describe("Vue request runtime", () => {
       if (to.path === "/slow") await gate;
       return undefined;
     });
-    const slow = app.runWithContext(() => navigateDms("/slow"));
+    void app.runWithContext(() => navigateDms("/slow"));
     void app.runWithContext(() => navigateDms("/fast"));
     await new Promise((settle) => setTimeout(settle, 0));
     release();
-    void slow;
     await new Promise((settle) => setTimeout(settle, 0));
     assert.deepEqual(
       visits.map(({ url }) => url),

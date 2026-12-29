@@ -125,9 +125,6 @@ export const journeys = [
       const assets = client.filter((file) => file.includes(`${join("dist", "client", "assets")}/`) && extname(file) === ".js");
       const optionsFile = join(workspace, "generated-server-options.json");
       const options = readJson(optionsFile);
-      /**
-       * @param {string} file A file of dist
-       */
       const publicFiles = existsSync(join(workspace, "public")) ? filesBelow(join(workspace, "public")).map((file) => file.slice(join(workspace, "public").length)) : [];
       const copied = (file) => publicFiles.some((relative) => file.endsWith(relative));
       const unreadable = filesBelow(dist).filter((file) => !copied(file) && (statSync(file).mode & 0o004) === 0);

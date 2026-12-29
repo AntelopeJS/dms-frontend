@@ -257,8 +257,7 @@ function propertyNames(plugin: Plugin): PluginProperty[] {
 /** The part of a plugin that it, or one of its classes, holds itself. */
 function ownPropertyNames(owner: Partial<Plugin>): PluginProperty[] {
   return Object.getOwnPropertyNames(owner).filter(
-    (name): name is PluginProperty =>
-      name !== "constructor" && Object.hasOwn(owner, name),
+    (name): name is PluginProperty => name !== "constructor",
   );
 }
 

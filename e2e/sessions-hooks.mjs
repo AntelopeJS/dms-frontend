@@ -10,10 +10,16 @@ const inertia = { "x-inertia": "true" };
 
 /**
  * @param {() => string} wanted The bearer token the backend accepts
- * @param {(request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse) => void} fallback Other routes
+ * @param {(request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse) => void} [fallback] Other routes
  * @returns {(request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse) => void} The page backend
  */
-function pageBackend(wanted, fallback) {
+function pageBackend(
+  wanted,
+  fallback = (_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end("{}");
+  },
+) {
   return (request, response) => {
     const url = new URL(request.url, "http://backend.local");
     request.resume();
@@ -43,10 +49,7 @@ export const journeys = [
     async run(/** @type {import("./control.d.ts").JourneyContext} */ ctx) {
       /** @type {import("./proxy-signin.mjs").FakeAuth} */
       let auth = { refreshes: [], version: 1, current: "", logins: 0, refuse: false };
-      const fake = fakeAuthBackend(pageBackend(() => auth.current, (request, response) => {
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end("{}");
-      }), { refreshDelayMs: 400 });
+      const fake = fakeAuthBackend(pageBackend(() => auth.current), { refreshDelayMs: 400 });
       auth = fake.auth;
       await withSatellite(ctx, { backend: fake.handler, env: { DMS_COOKIE_SECURE: "false" } }, async (server) => {
         const visit = (/** @type {string} */ path, /** @type {Record<string, string>} */ headers = {}) => exchange(server.url, { path, headers: { ...inertia, ...headers } });
@@ -100,10 +103,7 @@ export const journeys = [
         ]);
       });
 
-      const hooked = pageBackend(() => "fresh", (request, response) => {
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end("{}");
-      });
+      const hooked = pageBackend(() => "fresh");
       await withSatellite(ctx, { backend: hooked, modules: { source: source("sessions-fixture-auth.mjs"), keepOriginal: true }, env: { DMS_COOKIE_SECURE: "false" } }, async (server) => {
         const lines = server.log().split("\n");
         const ignored = (id, reason) => `Frontend module ${id} registers auth hooks, which are ignored: ${reason}.`;

@@ -47,12 +47,11 @@ function installedDms(ctx) {
  * @param {import("./cli-run.mjs").Context} ctx The journey
  * @param {string} cwd Where to run
  * @param {string[]} args Arguments after `verify-source`
- * @param {Record<string, string | undefined>} [env] More variables
  * @returns {Promise<import("./cli-run.mjs").CliResult & { tmp: string }>} The run and the temporary directory it used
  */
-export async function verify(ctx, cwd, args, env = {}) {
+export async function verify(ctx, cwd, args) {
   const tmp = scratch(ctx, `tmp-${ctx.steps.length}-${Math.random().toString(16).slice(2, 8)}`);
-  const result = await runCli(ctx, ["verify-source", ...args], { cwd, home: ctx.state.home, env: { TMPDIR: tmp, ...env }, timeoutMs: TIMEOUT_MS });
+  const result = await runCli(ctx, ["verify-source", ...args], { cwd, home: ctx.state.home, env: { TMPDIR: tmp }, timeoutMs: TIMEOUT_MS });
   return { ...result, tmp };
 }
 

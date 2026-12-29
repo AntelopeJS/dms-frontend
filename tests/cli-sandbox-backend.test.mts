@@ -100,7 +100,6 @@ void describe("explaining an unreachable backend", () => {
   });
 });
 
-/** A backend answering every request with `status` and `body`. */
 async function withBackend(
   status: number,
   body: string,

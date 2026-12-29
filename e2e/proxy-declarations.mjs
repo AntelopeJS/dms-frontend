@@ -1,8 +1,7 @@
-import { bodyJson, exchange, rawExchange } from "./proxy-http.mjs";
+import { bodyJson, CROSS_ORIGIN, exchange, rawExchange } from "./proxy-http.mjs";
 import { observe, withSatellite } from "./proxy-satellite.mjs";
 import { standalone } from "./standalone.mjs";
 
-const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
 const PROXIES = [
   { path: "/spec/**", auth: "none" },
   { path: "/spec/*", auth: "session" },

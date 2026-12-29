@@ -18,7 +18,7 @@ export const NOT_GENERATED = "  The types and the module registry were not gener
  * @param {string} path A file or directory
  * @returns {string} Its permission bits, octal
  */
-function mode(path) {
+export function mode(path) {
   return (statSync(path).mode & 0o777).toString(8);
 }
 

@@ -26,6 +26,7 @@ import {
 } from "../src/materialize";
 import type { ResolvedLayer } from "../src/workspace";
 import { rejectBackendSources } from "../templates/vue/backend-boundary.mjs";
+import { writeNuxtUiStub } from "./helpers/vite-workspace";
 
 const BACKEND = "@antelopejs/dms-fixture";
 
@@ -40,7 +41,6 @@ interface Layout {
   layer: string;
 }
 
-/** A backend package with its frontend layer in `frontend-vue`, beside another package. */
 function layout(t: TestContext): Layout {
   const root = realpathSync(
     realpathSync.native(mkdtempSync(join(tmpdir(), "dms-boundary-"))),
@@ -239,25 +239,11 @@ function layerOf({ layer }: Layout): ResolvedLayer {
   };
 }
 
-/** A generated workspace with these layers and a stand-in for Nuxt UI's plugin. */
 function workspaceOf(t: TestContext, ...layers: ResolvedLayer[]): string {
   const workspace = realpathSync(mkdtempSync(resolve(".backend-boundary-")));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   copyStaticTemplates(workspace);
-  put(
-    workspace,
-    "node_modules/@nuxt/ui/package.json",
-    JSON.stringify({
-      name: "@nuxt/ui",
-      type: "module",
-      exports: { "./vite": "./vite.mjs" },
-    }),
-  );
-  put(
-    workspace,
-    "node_modules/@nuxt/ui/vite.mjs",
-    "export default () => ({ name: 'fixture-nuxt-ui' });\n",
-  );
+  writeNuxtUiStub(workspace);
   put(workspace, "package.json", '{"type":"module"}');
   materializeLayers(workspace, layers);
   writeFrontendModuleRegistry(workspace, layers);
@@ -444,7 +430,6 @@ function modulesWithEmail(
   });
 }
 
-/** What the e-mail bundle of these layers fails with, or `undefined` when it builds. */
 async function emailBundleError(
   t: TestContext,
   layers: ResolvedLayer[],

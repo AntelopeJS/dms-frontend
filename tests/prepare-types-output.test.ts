@@ -334,7 +334,6 @@ void describe("layerTable", () => {
       layerTable(out, [
         { path: link, packageName: "@scope/core" },
         { path: join(out, "copy"), sourcePath: link, packageName: "shop" },
-        { path: real },
       ]).map(({ id, source }) => [id, source]),
       [
         ["scope__core", real],

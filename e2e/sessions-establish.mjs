@@ -1,11 +1,10 @@
 import { isText } from "./json.mjs";
-import { bodyJson, exchange } from "./proxy-http.mjs";
+import { bodyJson, CROSS_ORIGIN, exchange } from "./proxy-http.mjs";
 import { observe, withSatellite } from "./proxy-satellite.mjs";
 import { accessToken, FAKE_USER, setCookies } from "./proxy-signin.mjs";
 import { noBrowser } from "./standalone.mjs";
 
 const FORBIDDEN = { error: "Forbidden" };
-const CROSS_ORIGIN = { error: "Forbidden", reason: "missing or untrusted Origin header" };
 const ENVIRONMENT = ["/api/saas/register/finalize", "/api/two/fa", " /api/tenant/assign ", "/api/saas/denied", "bad", "/api/x?y=1", "/api/../etc", "/other/api/x", "/api/saas/register/finalize"].join(",");
 
 export const journeys = [
@@ -62,8 +61,6 @@ export const journeys = [
               return send(200, { requires_tenant_assignment: true, tenant_assignment_token: "ta-1" });
             case "/api/saas/denied":
               return send(403, "error.saas.denied");
-            case "/api/auth/me":
-              return send(200, FAKE_USER);
             default:
               return send(200, {});
           }

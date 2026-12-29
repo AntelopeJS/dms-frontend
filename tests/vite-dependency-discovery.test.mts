@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 import { it } from "node:test";
 import { createServer, normalizePath } from "vite";
+import { writeFixture } from "./fixtures/server-modules";
 import { readText } from "./helpers/files";
-import { isFunction, isText } from "./helpers/guards";
+import { isFunction, isTextList } from "./helpers/guards";
 import { isFlag, isObjectLike } from "../src/internal/guards";
 
 function templateSource(): string {
@@ -24,10 +19,6 @@ interface TemplateOptimization {
   include?: string[];
   entries?: string[];
   noDiscovery?: boolean;
-}
-
-function isTextList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(isText);
 }
 
 function isTemplateOptimization(value: unknown): value is TemplateOptimization {
@@ -65,10 +56,14 @@ function templateOptimization(
   return evaluated;
 }
 
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
+function writeAppShell(root: string): void {
+  writeFixture(root, "package.json", '{"type":"module"}');
+  writeFixture(
+    root,
+    "index.html",
+    '<script type="module" src="/entry.js"></script>',
+  );
+  writeFixture(root, "entry.js", 'console.log("shell");');
 }
 
 void it("optimizes a module's CommonJS dependency discovered after startup", async () => {
@@ -77,13 +72,7 @@ void it("optimizes a module's CommonJS dependency discovered after startup", asy
   );
   const moduleRoot = "frontend-modules/example";
   const dependencyRoot = `${moduleRoot}/node_modules/example-cjs`;
-  writeFixture(root, "package.json", '{"type":"module"}');
-  writeFixture(
-    root,
-    "index.html",
-    '<script type="module" src="/entry.js"></script>',
-  );
-  writeFixture(root, "entry.js", 'console.log("shell");');
+  writeAppShell(root);
   writeFixture(
     root,
     `${moduleRoot}/package.json`,
@@ -161,13 +150,7 @@ void it("pre-bundles a module's dependency at startup without naming it", async 
   );
   const moduleRoot = "frontend-modules/example";
   const dependencyRoot = `${moduleRoot}/node_modules/example-sortable`;
-  writeFixture(root, "package.json", '{"type":"module"}');
-  writeFixture(
-    root,
-    "index.html",
-    '<script type="module" src="/entry.js"></script>',
-  );
-  writeFixture(root, "entry.js", 'console.log("shell");');
+  writeAppShell(root);
   writeFixture(
     root,
     `${moduleRoot}/package.json`,

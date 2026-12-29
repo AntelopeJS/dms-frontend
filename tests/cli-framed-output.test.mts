@@ -20,7 +20,6 @@ const GUTTER = /pnpm [│|] /;
 /** The symbols that start the only lines a quiet run prints: warnings and errors. */
 const QUIET_LINE = /^(?:[▲✖] | {2})/;
 
-/** The lines of `output` that start with anything but a warning or an error. */
 function chattyLines(output: string): string[] {
   return output
     .split("\n")
@@ -37,7 +36,6 @@ function builtSteps(output: string): string[] {
     .sort();
 }
 
-/** A backend serving a one-module manifest whose source is `layer`. */
 function serveManifest(layer: string): Promise<Backend> {
   return startBackend(
     200,

@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 import fc from "fast-check";
+import { EXIT, HarnessError, parseArgs } from "../../formal/check.mjs";
 import { startServers } from "./drive.mjs";
 import { belongsTo, casesFor, casesOf, FINDINGS, FIXED, isCheckedOn } from "./findings.mjs";
 import { RULES, seenOf } from "./rules.mjs";
@@ -18,9 +19,7 @@ import { RULES, seenOf } from "./rules.mjs";
 /** @typedef {import("./inputs.mjs").Case} Case */
 /** @typedef {import("./rules.mjs").Rule} Rule */
 
-const EXIT = { ok: 0, changed: 1, tool: 2 };
 const DEFAULT_SEED = 20_261_105;
-const RUNS = { ci: 200, full: 2000 };
 const SESSIONS = new Map([
   ["none", "signed out"],
   ["valid", "signed in"],
@@ -28,25 +27,6 @@ const SESSIONS = new Map([
   ["forged", "a session cookie that does not open"],
   ["foreign", "another instance's session cookie"],
 ]);
-
-/** A visit failed for a reason outside the rules: a timeout or a closed socket. */
-class HarnessError extends Error {}
-
-/** @param {string[]} args */
-function parseArgs(args) {
-  let seed = DEFAULT_SEED;
-  let runs = RUNS.ci;
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    const next = args[index + 1] ?? "";
-    if (arg === "--full") runs = RUNS.full;
-    else if (arg === "--seed" && /^\d+$/.test(next)) {
-      seed = Number(next);
-      index += 1;
-    } else return undefined;
-  }
-  return { seed, runs };
-}
 
 /** @param {Case} current */
 function describeCase({ deployment, visit }) {
@@ -96,7 +76,7 @@ function simpler({ deployment, visit }) {
   ];
 }
 
-const options = parseArgs(process.argv.slice(2));
+const options = parseArgs(process.argv.slice(2), DEFAULT_SEED);
 if (!options) {
   process.stderr.write("usage: node check.mjs [--full] [--seed <n>]\n");
   process.exit(EXIT.tool);

@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToString } from "@vue/server-renderer";
-import {
-  type Component,
-  createRenderer,
-  createSSRApp,
-  defineComponent,
-  h,
-  nextTick,
-  ref,
-} from "vue";
+import { createSSRApp, defineComponent, h, nextTick, ref } from "vue";
 import * as runtimeModule from "../templates/vue/frontend-module.ts";
+import {
+  clientApp,
+  mountRuntime,
+  settle,
+  sleep,
+} from "./fixtures/vue-async-data.mts";
+import { until } from "./helpers/vue-async-revalidate.mts";
 
 const {
   createDmsFrontendRuntime,
@@ -20,58 +19,6 @@ const {
   useDmsPagedData,
   dmsRequestKey,
 } = runtimeModule;
-
-type Runtime = ReturnType<typeof createDmsFrontendRuntime>;
-
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Waits until `reached` holds, however slow the machine, and fails after 1 s. */
-async function until(reached: () => boolean, message: () => string) {
-  const deadline = Date.now() + 1_000;
-  while (!reached()) {
-    assert.ok(Date.now() < deadline, message());
-    await sleep(5);
-  }
-}
-
-function clientApp(runtime: Runtime = createDmsFrontendRuntime()) {
-  const app = createSSRApp({ render: () => null });
-  provideDmsFrontendRuntime(app, runtime);
-  return { app, runtime };
-}
-
-function mountRuntime(runtime: Runtime, root: Component) {
-  interface Node {
-    parent: Node | null;
-    children: Node[];
-  }
-  const node = (): Node => ({ parent: null, children: [] });
-  const renderer = createRenderer<Node, Node>({
-    createElement: node,
-    createText: node,
-    createComment: node,
-    setText() {},
-    setElementText() {},
-    patchProp() {},
-    parentNode: (child) => child.parent,
-    nextSibling: () => null,
-    insert(child, parent) {
-      child.parent = parent;
-      parent.children.push(child);
-    },
-    remove(child) {
-      if (!child.parent) return;
-      child.parent.children = child.parent.children.filter(
-        (other) => other !== child,
-      );
-    },
-  });
-  const app = renderer.createApp(root);
-  provideDmsFrontendRuntime(app, runtime);
-  app.mount(node());
-  return app;
-}
 
 function recordingApp() {
   const requests: string[] = [];

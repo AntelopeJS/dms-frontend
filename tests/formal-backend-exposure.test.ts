@@ -17,4 +17,13 @@ void describe("what reaches the backend, for any deployment and visit", () => {
     });
     assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
   });
+
+  void it("exits 2 with usage on unknown CLI arguments", () => {
+    const run = spawnSync(process.execPath, [CHECK, "--unknown"], {
+      encoding: "utf8",
+      timeout: TIMEOUT_MS,
+    });
+    assert.equal(run.status, 2);
+    assert.match(run.stderr, /^usage: node check\.mjs/);
+  });
 });

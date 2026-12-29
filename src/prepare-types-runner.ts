@@ -6,9 +6,8 @@
  *
  * @packageDocumentation
  */
-import { getProcessTasks, isVerboseRun, pluralize } from "@antelopejs/core/cli";
-import { createPathMapper } from "./child-output";
-import { assertLayersSupportRenderer, installDeps } from "./common";
+import { getProcessTasks, pluralize } from "@antelopejs/core/cli";
+import { assertLayersSupportRenderer } from "./common";
 import { writeHeader } from "./output";
 import {
   assertOutsideSources,
@@ -26,17 +25,8 @@ import {
   reportPreparation,
 } from "./prepare-types-result";
 import { startSourceRunner } from "./source-runner";
-import {
-  generateTypeDeclarations,
-  type VerificationContext,
-} from "./verify-source-build";
-import { materializeWorkspace } from "./verify-source-workspace";
+import { prepareSourceWorkspace } from "./verify-source-build";
 import { readSourceOptions, readSources } from "./verify-source-sources";
-import {
-  VITE_LOG_LEVEL_VARIABLE,
-  viteLogLevel,
-  ViteWarnings,
-} from "./vite-output";
 
 async function prepareTypes(): Promise<PreparationResult> {
   const options = readSourceOptions();
@@ -46,28 +36,8 @@ async function prepareTypes(): Promise<PreparationResult> {
   assertLayersSupportRenderer(layers);
   assertOutsideSources(out, runInputs(layers, options.localPackages));
   const staging = resetStaging(out);
-  const isVerbose = isVerboseRun();
-  const context: VerificationContext = {
-    workspace: staging,
-    isVerbose,
-    mapLine: createPathMapper(staging, layers),
-    warnings: new ViteWarnings(),
-    env: { ...process.env, [VITE_LOG_LEVEL_VARIABLE]: viteLogLevel(isVerbose) },
-  };
+  const context = await prepareSourceWorkspace(staging, layers, options);
   const tasks = getProcessTasks();
-  await tasks.run(
-    `Materializing ${pluralize(layers.length, "module")}`,
-    async () =>
-      materializeWorkspace(
-        staging,
-        layers,
-        options.localPackages,
-        options.projectDir,
-      ),
-    { done: `Materialized ${pluralize(layers.length, "module")}` },
-  );
-  await installDeps(staging, context.mapLine, ["--ignore-scripts"]);
-  await generateTypeDeclarations(context);
   const writeTsconfig = await tasks.run(
     "Pointing the types at the sources",
     async () => writeRelocatedTypes(staging, layers),

@@ -7,8 +7,6 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { freePort, scratch, startCli } from "./cli-run.mjs";
 
-/** @typedef {import("./cli-run.mjs").Context} Context */
-
 export const SESSION_SECRET = "session-secret-of-the-verify-run-0123456789";
 export const RENDER_SECRET = "render-secret";
 export const RELAY_SECRET = "relay-secret";

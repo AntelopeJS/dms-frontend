@@ -5,6 +5,7 @@ import { CliError } from "@antelopejs/core/cli";
 import { isPlainObject } from "../src/internal/plain-object";
 import {
   declarationsRoot,
+  isAtOrBelow,
   isVueDeclaration,
   relativelyReached,
   relocateAutoImports,
@@ -179,9 +180,10 @@ void describe("relocateTsconfig", () => {
   });
 
   void it("excludes the output and what every run on it writes when it lies inside a source tree", () => {
-    const [inside, outside] = [
+    const [inside, outside, siblingPrefix] = [
       join(SHOP.source, "types.next.12"),
       join(OUT, "..", "types.next.12"),
+      `${SHOP.source}-types`,
     ].map((out) => relocate([SHOP], out).exclude);
     assert.deepEqual(
       inside?.filter((glob) => !outside?.includes(glob)),
@@ -194,6 +196,15 @@ void describe("relocateTsconfig", () => {
         "../types.previous.*",
       ],
     );
+    assert.ok(!siblingPrefix?.includes("."));
+  });
+
+  void it("checks directory containment by path segment, not string prefix", () => {
+    const dir = resolve("/work/project/shop");
+    assert.equal(isAtOrBelow(dir, dir), true);
+    assert.equal(isAtOrBelow(dir, join(dir, "app", "index.ts")), true);
+    assert.equal(isAtOrBelow(dir, resolve("/work/project/shop-extra")), false);
+    assert.equal(isAtOrBelow(dir, resolve("/work/project")), false);
   });
 });
 
