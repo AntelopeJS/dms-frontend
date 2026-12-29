@@ -53,8 +53,8 @@ export function readWorkspaceRecords() {
 /**
  * What a workspace is keyed on: `url`, or `project <dir>` for one `dev`
  * created without `-b`. A project-keyed workspace names its directory because
- * the same backend also has — or will have — a second, URL-keyed workspace
- * built by `build`, and the two are otherwise indistinguishable.
+ * the same backend can also have a second, URL-keyed workspace, and the two
+ * are otherwise indistinguishable.
  */
 export function describeKey(record: WorkspaceRecord): string {
   return record.key.type === "project"

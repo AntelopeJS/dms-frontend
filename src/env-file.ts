@@ -42,14 +42,6 @@ export interface LoadProjectEnvOptions {
  * and skipped rather than aborting the command, because the CLI may well not
  * need anything the file holds.
  *
- * Loads the invoking project's `.env` files into the process environment. The
- * CLI reads its whole configuration from environment variables
- * (`DMS_API_BASE_URL`, `DMS_BOOTSTRAP_SECRET`, `DMS_SESSION_SECRET`, `PORT`,
- * `DMS_OFFLINE`, ...) and passes `process.env` on to the workspace build and to
- * the generated server; a project that keeps those values in a `.env` file
- * would otherwise have to export them by hand before every `ajs dms`
- * invocation.
- *
  * @param options Injectable cwd, target environment and warning sink
  * @returns The absolute paths of the files that were read, in the order read
  */

@@ -196,8 +196,5 @@ export function defineDmsPageMeta(meta: DmsRoute["meta"]): void {
   runtime.pendingNavigation = runtime.pendingNavigation
     ? Promise.all([runtime.pendingNavigation, navigation]).then(() => undefined)
     : navigation;
-  void runtime.pendingNavigation;
-  if (getCurrentInstance())
-    onServerPrefetch(() => navigation.then(ignoreSettlement, ignoreSettlement));
+  if (getCurrentInstance()) onServerPrefetch(() => navigation);
 }
-function ignoreSettlement(): void {}

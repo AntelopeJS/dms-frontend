@@ -182,21 +182,10 @@ function webRequest(request, route) {
  */
 async function readJson(webRequestValue) {
   if (!webRequestValue.body) return {};
-  /** @type {Uint8Array[]} */
-  const chunks = [];
-  const reader = webRequestValue.body.getReader();
-  for (;;) {
-    const read = await reader.read();
-    if (read.done) break;
-    /** @type {unknown} */
-    const chunk = read.value;
-    if (!(chunk instanceof Uint8Array))
-      throw new RequestBodyError(400, "Invalid request body");
-    chunks.push(chunk);
-  }
-  if (!chunks.length) return {};
+  const text = await webRequestValue.text();
+  if (!text) return {};
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(text);
   } catch {
     throw new RequestBodyError(400, "Invalid request body");
   }

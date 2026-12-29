@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { json } from "./auth/backend.mjs";
-import { CROSS_ORIGIN_ERROR, isSameOrigin } from "./auth/client-ip.mjs";
+import { isSameOrigin } from "./auth/client-ip.mjs";
 import { PROXY_AUTH_MODES } from "./backend-proxies.mjs";
 import { isNumber, isObjectLike, isRecord, isString } from "./type-guards.mjs";
 
@@ -134,7 +133,6 @@ function warnUnusableProxies(entries, source, isUsable) {
  */
 function isDeclaredProxy(entry) {
   return (
-    isRecord(entry) &&
     isProxyDeclaration(entry) &&
     (entry.module === undefined || isString(entry.module))
   );
@@ -289,9 +287,7 @@ export function allowedPublicEndpoints(
 ) {
   return [...declared, ...environmentEndpoints(declaration)].flatMap(
     (entry) => {
-      const endpoint = isRecord(entry)
-        ? compilePublicEndpoint(entry)
-        : undefined;
+      const endpoint = compilePublicEndpoint(entry);
       if (!endpoint)
         console.warn(
           `Ignoring malformed public endpoint ${JSON.stringify(entry)}: expected ` +
@@ -374,13 +370,4 @@ export function proxyAccess(request, safeMethods, proxy) {
     headers: [],
     isRefused: !safeMethods.has(request.method) && !isSameOrigin(request),
   };
-}
-
-/**
- * Answers the 403 of a request `proxyAccess` refused.
- *
- * @param {import("node:http").ServerResponse} response
- */
-export function refuseCrossOrigin(response) {
-  json(response, 403, CROSS_ORIGIN_ERROR);
 }

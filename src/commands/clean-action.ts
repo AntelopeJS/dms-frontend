@@ -30,8 +30,6 @@ export interface CleanOptions {
   yes?: boolean;
 }
 
-const CLEAN_ALL_COMMAND = "ajs dms clean --all";
-const YES_FLAG = "--yes";
 const COLUMN_GAP = "  ";
 const ROW_INDENT = "  ";
 
@@ -90,7 +88,7 @@ async function confirmCleanAll(
   totalBytes: number,
   options: CleanOptions,
 ): Promise<boolean> {
-  const prompter = createPrompter({ command: CLEAN_ALL_COMMAND });
+  const prompter = createPrompter({ command: "ajs dms clean --all" });
   if (!options.yes && prompter.isInteractive) {
     writeFeedback(
       `Remove ${pluralize(records.length, "workspace")} (${formatSize(totalBytes)})?`,
@@ -99,7 +97,7 @@ async function confirmCleanAll(
   }
   return prompter.confirm({
     message: "Continue?",
-    flag: YES_FLAG,
+    flag: "--yes",
     answer: options.yes || undefined,
     defaultAnswer: false,
   });

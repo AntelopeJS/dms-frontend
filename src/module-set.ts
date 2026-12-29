@@ -11,8 +11,6 @@ import { type ManifestModule } from "./workspace";
 export const MODULE_SET_POLL_INTERVAL_MS = 3000;
 const READY_ENDPOINT = "/dms/frontend/ready";
 const READY_TIMEOUT_MS = 5000;
-/** The dms-frontend release reporting, as the ready report names it. */
-export const OWN_RELEASE: { version: string } = ownRelease;
 
 /** What a module set is compared on. */
 export type ModuleSetMember = Pick<
@@ -80,12 +78,6 @@ export function moduleSetFingerprint(
  * workspace is rebuilt once for the result, not for the step in between. A
  * manifest the backend marks as settling, and a failed read (a backend
  * restarting), are skipped: the next one decides.
- *
- * Follows the backend's set of frontend modules while a server runs: the DMS
- * module store installs and removes modules on a live backend, and the frontend
- * has to rebuild its workspace to serve them. The server also tells the backend
- * which modules it serves once it is ready, which is how the Modules page knows
- * when to reload.
  *
  * @returns A function that stops following
  */
@@ -175,7 +167,7 @@ async function postReadyReport(
     bootstrapSecret,
     {
       method: "POST",
-      body: JSON.stringify({ modules, version: OWN_RELEASE.version }),
+      body: JSON.stringify({ modules, version: ownRelease.version }),
       signal: AbortSignal.timeout(timeoutMs),
     },
   );

@@ -120,14 +120,7 @@ function messageProblems(value: LocaleValue, key: string): MessageProblem[] {
   );
 }
 
-/**
- * A locale file's catalog, once it parses and each message compiles.
- *
- * The locale files of the asset roots are read and checked: each one must
- * parse, and each of its messages must compile with vue-i18n's message
- * compiler, so a message the application could not show stops the build and
- * dev instead of reaching a page.
- */
+/** A locale file's catalog, once it parses and each message compiles. */
 export function readLocaleFile(path: string): LocaleMessages {
   let value: unknown;
   try {

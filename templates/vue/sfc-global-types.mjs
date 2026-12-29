@@ -185,7 +185,6 @@ export async function sfcGlobalTypes(dirs, cwd) {
  *
  * @param {string} file
  * @param {string} content
- * @returns {boolean}
  */
 function writeIfChanged(file, content) {
   /** @type {string | undefined} */
@@ -195,11 +194,10 @@ function writeIfChanged(file, content) {
   } catch {
     current = undefined;
   }
-  if (current === content) return false;
+  if (current === content) return;
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, content);
   renameSync(temporary, file);
-  return true;
 }
 
 /**

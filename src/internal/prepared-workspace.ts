@@ -35,17 +35,13 @@ interface PreparedRecord {
   layers: RecordedLayer[];
 }
 
-const OPTIONAL_TEXT_KEYS = ["name", "sourcePath", "packageName"] as const;
-
 function isRecordedLayer(value: unknown): value is RecordedLayer {
   return (
     isPlainObject(value) &&
-    Object.prototype.hasOwnProperty.call(value, "path") &&
     isText(value.path) &&
-    OPTIONAL_TEXT_KEYS.every(
-      (key) =>
-        !Object.prototype.hasOwnProperty.call(value, key) || isText(value[key]),
-    )
+    (value.name === undefined || isText(value.name)) &&
+    (value.sourcePath === undefined || isText(value.sourcePath)) &&
+    (value.packageName === undefined || isText(value.packageName))
   );
 }
 
@@ -58,22 +54,12 @@ function readRecord(workspaceDir: string): PreparedRecord | undefined {
   } catch {
     return undefined;
   }
-  if (
-    !isPlainObject(parsed) ||
-    !Object.prototype.hasOwnProperty.call(parsed, "installed")
-  )
-    return undefined;
-  const { installed } = parsed;
-  if (
-    !isFlag(installed) ||
-    !Object.prototype.hasOwnProperty.call(parsed, "layers")
-  )
-    return undefined;
+  if (!isPlainObject(parsed) || !isFlag(parsed.installed)) return undefined;
   const { layers } = parsed;
   if (!Array.isArray(layers)) return undefined;
   const listed: unknown[] = layers;
   return listed.every(isRecordedLayer)
-    ? { installed, layers: listed }
+    ? { installed: parsed.installed, layers: listed }
     : undefined;
 }
 

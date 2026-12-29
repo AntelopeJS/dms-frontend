@@ -121,11 +121,6 @@ function createLayerSync(
   const dirDeletes = new Set<string>();
   const failures = createSyncFailures(src, reporter);
 
-  const toRel = (p: string): string | null => {
-    const r = relative(src, p);
-    return r ? r : null;
-  };
-
   const upsert = (rel: string): void => {
     try {
       const srcPath = join(src, rel);
@@ -164,7 +159,7 @@ function createLayerSync(
   };
 
   const stage = (p: string, add: Set<string>, cancel: Set<string>): void => {
-    const r = toRel(p);
+    const r = relative(src, p);
     if (!r) return;
     cancel.delete(r);
     add.add(r);
@@ -257,10 +252,6 @@ function describeLayerDirectories(
  *
  * A regeneration that fails leaves the previous output in place and says so;
  * the one that succeeds next says the failure is over.
- *
- * Same reason as the layer sync's: a file saved half-written, a catalog for
- * instance, must not take the dev process down. The previous output stays in
- * place.
  *
  * The registry is built again because a module may have added or removed its
  * entry since.
@@ -432,14 +423,6 @@ function runPass(
  *
  * A quiet run keeps the warnings and leaves out the notices that say a
  * failure is over, as the core leaves out its success messages.
- *
- * Why this exists: we copy layer sources into the workspace instead of
- * symlinking (pnpm follows realpath for workspace packages, so a symlink
- * would make it install transitive deps in the source directory and
- * defeat the whole fix). The copy means HMR is blind to edits in the real
- * source tree — the watcher closes that gap by propagating every change
- * through a debounced, content-gated, atomic applier (see
- * `createLayerSync`).
  *
  * Mirroring is not enough for the files materialization derives from every
  * module (the locale catalogs, the public assets, the aggregated shortcuts,

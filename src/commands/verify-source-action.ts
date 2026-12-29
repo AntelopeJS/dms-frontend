@@ -137,7 +137,6 @@ const LOADER_FLAGS = new Set([
   "--experimental-loader",
 ]);
 
-/** The loader flags in `execArgv`, each with its value. */
 function loaderFlags(execArgv: readonly string[]): string[] {
   return execArgv.flatMap((flag, index) => {
     const separator = flag.indexOf("=");
@@ -179,9 +178,6 @@ function channelClosed(child: ChildProcess): Promise<void> {
  * The runner shows its checks as tasks while it works, then sends its result
  * here: the summary, or the failure the error boundary reports once.
  *
- * The runner is next to this module: the compiled one, or its source under tsx.
- * Without `-l`, it resolves the installed core layer.
- *
  * It starts one runner and never retries. It stops before starting one when
  * it runs inside a runner, or while another verification of the same layer,
  * or of the same project without `-l`, is running.
@@ -201,7 +197,6 @@ export async function runVerifySource(
   }
 }
 
-/** What a runner ended with: its result, if it sent one, and its exit code. */
 export interface RunnerOutcome<Result> {
   result: Result | undefined;
   code: number;

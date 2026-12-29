@@ -81,7 +81,7 @@ function clientHost(): string {
  * when given, otherwise the enclosing antelope project's live dev
  * registry (`.antelope/dev.json`). Autodiscovery also switches the
  * workspace identity from the backend URL to the project path, so the
- * workspace (node_modules, manifest cache, appId scope) survives the
+ * workspace (node_modules, manifest cache) survives the
  * backend landing on a different port between runs.
  */
 interface ResolvedBackend {
@@ -184,7 +184,6 @@ export async function runDev(options: DevOptions): Promise<void> {
     backendUrl,
     clientUrl,
     port,
-    workspaceKey,
     bootstrapSecret,
     refreshBootstrapSecret: () =>
       resolveBootstrapSecret(options.bootstrapSecret, backendUrl),
@@ -224,7 +223,6 @@ interface DevSession {
   backendUrl: string;
   clientUrl: string;
   port: number;
-  workspaceKey?: string;
   bootstrapSecret?: string;
   refreshBootstrapSecret: () => string | undefined;
   sessionSecret: string;
@@ -323,7 +321,6 @@ function runDevServer(
       `Set ${count === 1 ? "it" : "them"} in the environment or the project's .env`,
   );
   const secretSources = describeSecretSources(secrets.sources);
-  const nodeModulesDir = join(setup.workspaceDir, "node_modules");
   return runServer({
     name: "dev server",
     script: "server.mjs",
@@ -340,7 +337,7 @@ function runDevServer(
       DMS_SESSION_SECRET: session.sessionSecret,
       ...secrets.env,
       NODE_OPTIONS: serverNodeOptions(process.env.NODE_OPTIONS),
-      NODE_PATH: nodeModulesDir,
+      NODE_PATH: join(setup.workspaceDir, "node_modules"),
     },
     onReady: (address) => {
       writeReadyBlock({

@@ -398,7 +398,7 @@ export function useDmsRoute(pattern?: string): DmsRoute {
  * Inertia's page, as `usePage()` returns it, for the request being rendered.
  * Inertia keeps a single page for the whole process, written by each server
  * render as it starts: read after an await, it may be another request's. Nuxt
- * UI's Link and route stub read this one instead (see `vite.config.ts`).
+ * UI's Link and route stub read this one instead (see `ui-inertia-page.mjs`).
  */
 export function useDmsInertiaPage(): DmsInertiaPage {
   const runtime = useDmsRuntime();

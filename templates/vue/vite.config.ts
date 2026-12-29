@@ -256,15 +256,6 @@ const uiInertiaLinkImport = resolve(
   import.meta.dirname,
   "node_modules/@nuxt/ui/dist/runtime/vue/overrides/inertia/Link.vue",
 );
-/**
- * Nuxt UI's Link and route stub read Inertia's page to know the current URL.
- * Inertia keeps a single page for the whole process, written by each server
- * render as it starts: a link rendered after an await could take another
- * request's URL to set its active state. Their `usePage()` is the DMS one,
- * which gives the page of the request being rendered. Likewise, their
- * `useState()` (the toasts among others) is the DMS's per-application state,
- * not one record for the whole process.
- */
 const isNuxtUiFile = (id: string) =>
   normalizePath(id).includes("/node_modules/@nuxt/ui/");
 

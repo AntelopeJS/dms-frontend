@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import {
   FRONTEND_BUILD_ENTRY,
   FRONTEND_MODULE_ENTRY,
@@ -63,25 +63,13 @@ const GENERATED_MODULE_ID = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 function validateFrontendModuleRegistry(
   registry: FrontendModuleRegistry,
-  workspaceDir: string,
 ): void {
   const ids = new Set<string>();
-  const moduleRoot = `${resolve(workspaceDir, LAYERS_SUBDIR)}${sep}`;
   for (const module of registry.modules) {
     if (!GENERATED_MODULE_ID.test(module.id) || ids.has(module.id))
       throw new Error(`Invalid or duplicate frontend module id: ${module.id}`);
     if (!Number.isFinite(module.priority))
       throw new Error(`Invalid frontend module priority: ${module.id}`);
-    if (module.entry !== undefined && module.entry !== FRONTEND_MODULE_ENTRY)
-      throw new Error(`Invalid frontend module entry: ${module.id}`);
-    if (module.build !== undefined && module.build !== FRONTEND_BUILD_ENTRY)
-      throw new Error(`Invalid frontend module build entry: ${module.id}`);
-    if (module.server !== undefined && module.server !== SERVER_MODULE_ENTRY)
-      throw new Error(`Invalid frontend module server entry: ${module.id}`);
-    if (!resolve(module.root).startsWith(moduleRoot))
-      throw new Error(
-        `Frontend module root escapes the workspace: ${module.id}`,
-      );
     ids.add(module.id);
   }
 }
@@ -116,7 +104,7 @@ export function createFrontendModuleRegistry(
       right.priority - left.priority || left.id.localeCompare(right.id),
   );
   const registry = { modules };
-  validateFrontendModuleRegistry(registry, workspaceDir);
+  validateFrontendModuleRegistry(registry);
   return registry;
 }
 
@@ -472,12 +460,6 @@ export interface DerivedOutput {
  * the layer directories, from which the generated Vite configs also derive the
  * `#<layer>` aliases and the auto-imported directories, once, at startup. An
  * added or removed layer is applied by a restart only, and the watcher says so.
- *
- * The workspace files derived from the frontend-module sources rather than
- * copied from them: the module registry and loader, the type paths, the public
- * assets, the locale catalogs, the aggregated shortcuts and the layers' app
- * configs. Materialization writes all of them; in development the layer watcher
- * rewrites those a change can affect, from the same writers.
  */
 export const DERIVED_OUTPUTS: readonly DerivedOutput[] = [
   {

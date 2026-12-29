@@ -10,7 +10,6 @@ const SERVER_ENTRY = /^dms\.server\./;
 const MODULES_DIRECTORY = "frontend-modules";
 /** Where a build writes the modules' server code, under the workspace root. */
 const SERVER_BUNDLE = ["dist", "server-modules"];
-const FORBIDDEN_STATUS = 403;
 
 /**
  * Vite's `server.fs.deny` for the development server: Vite's own defaults,
@@ -113,7 +112,7 @@ export function denyPrivateFiles() {
       server.middlewares.use((request, response, next) => {
         const file = requestedFile(request.url, root);
         if (!file || !isPrivateFile(file, root)) return next();
-        response.statusCode = FORBIDDEN_STATUS;
+        response.statusCode = 403;
         response.setHeader("content-type", "text/plain; charset=utf-8");
         response.end("Forbidden");
       });

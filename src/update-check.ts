@@ -10,7 +10,8 @@ import {
   wrapAfter,
   writeFeedback,
 } from "./output";
-import { isFlag, isNumber, isObjectLike, isText } from "./internal/guards";
+import { isFlag, isNumber, isText } from "./internal/guards";
+import { isPlainObject } from "./internal/plain-object";
 
 export const UPDATE_CHECK_PACKAGE = "@antelopejs/dms-frontend";
 
@@ -29,10 +30,7 @@ export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * A failure is not the same event as a success and must not buy the same
  * silence. A flaky network or a registry hiccup says nothing about the next
  * attempt, and charging a full day of silence for one would hide the notice
- * for the rest of the day. The command the check rides along with no longer
- * blocks the event loop while it works — `pnpm install` and the production
- * build run as asynchronous children — so the deadline below measures the
- * registry, not the command.
+ * for the rest of the day.
  */
 export const UPDATE_CHECK_RETRY_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -79,11 +77,9 @@ interface UpdateCheckCache {
   latestVersion?: string;
   /**
    * Whether the attempt at `checkedAt` answered, which picks the interval
-   * before the next one. Absent in caches written before this field existed;
-   * `latestVersion` is the fallback tell, and gets the one case that matters
-   * right — a cache holding nothing but a timestamp is a failed first lookup.
+   * before the next one.
    */
-  succeeded?: boolean;
+  succeeded: boolean;
 }
 
 export interface UpdateCheckOptions {
@@ -193,24 +189,17 @@ export function updateCheckCacheFile(): string {
 
 function isUpdateCheckCache(value: unknown): value is UpdateCheckCache {
   return (
-    isObjectLike(value) &&
-    "checkedAt" in value &&
+    isPlainObject(value) &&
     isNumber(value.checkedAt) &&
-    (!("latestVersion" in value) ||
-      value.latestVersion === undefined ||
-      isText(value.latestVersion)) &&
-    (!("succeeded" in value) ||
-      value.succeeded === undefined ||
-      isFlag(value.succeeded))
+    (value.latestVersion === undefined || isText(value.latestVersion)) &&
+    isFlag(value.succeeded)
   );
 }
 
 function readCache(file: string): UpdateCheckCache | undefined {
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf-8"));
-    if (!isUpdateCheckCache(parsed)) return undefined;
-    const { checkedAt, latestVersion, succeeded } = parsed;
-    return { checkedAt, latestVersion, succeeded };
+    return isUpdateCheckCache(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -287,9 +276,7 @@ export function fetchLatestVersionFromRegistry(
             try {
               const parsed: unknown = JSON.parse(body);
               settle(
-                isObjectLike(parsed) &&
-                  "version" in parsed &&
-                  isText(parsed.version)
+                isPlainObject(parsed) && isText(parsed.version)
                   ? parsed.version
                   : undefined,
               );
@@ -353,10 +340,7 @@ async function isNewer(
  * throttle is on the network call, not on the reminder. A failed lookup
  * stamps the cache too, so a machine that is offline, throttled or behind a
  * broken proxy pays for one attempt per hour rather than one per command; it
- * keeps whatever version the last successful lookup found. That shorter
- * `UPDATE_CHECK_RETRY_INTERVAL_MS` is the whole point of remembering whether
- * the last attempt answered: a lookup lost to a busy event loop or a dropped
- * connection otherwise costs a full day of silence.
+ * keeps whatever version the last successful lookup found.
  *
  * The notice is invisible when it cannot help: it never blocks the command,
  * never throws, and only speaks to a terminal, on stderr, once the command is
@@ -386,9 +370,7 @@ export function startUpdateCheck(
 
     const cached = readCache(cacheFile);
     const checkedAt = now();
-    const lastAttemptAnswered =
-      cached?.succeeded ?? cached?.latestVersion !== undefined;
-    const interval = lastAttemptAnswered
+    const interval = cached?.succeeded
       ? UPDATE_CHECK_INTERVAL_MS
       : UPDATE_CHECK_RETRY_INTERVAL_MS;
     const withinInterval =

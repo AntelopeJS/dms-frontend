@@ -166,15 +166,6 @@ function attributes(maxAge, path = "/") {
 }
 
 /**
- * A session outlives the browser only when it is written `persistent: true`.
- *
- * @param {Session} session
- */
-function lifetime(session) {
-  return session.persistent === true ? MAX_AGE : undefined;
-}
-
-/**
  * The cookie a `Set-Cookie` line sets: its name and path, which a browser
  * keeps one value for.
  *
@@ -265,7 +256,7 @@ export function writeSession(response, session) {
     response,
     SESSION_COOKIE,
     session,
-    attributes(lifetime(session)),
+    attributes(session.persistent ? MAX_AGE : undefined),
   );
 }
 

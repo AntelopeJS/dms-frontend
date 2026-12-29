@@ -1,4 +1,4 @@
-/** The heap the Nuxt servers, builds and type checks get unless the caller sets its own. */
+/** The heap the servers, builds and type checks get unless the caller sets its own. */
 export const HEAP_OPTION = "--max-old-space-size=4096";
 
 /**

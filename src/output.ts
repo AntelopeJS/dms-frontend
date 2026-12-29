@@ -27,16 +27,11 @@ import {
 } from "@antelopejs/core/cli";
 import { CancelledError } from "./cancellation";
 
-const HOME_PREFIX = "~";
-const CURRENT_DIRECTORY = ".";
 const WORKSPACE_ID_LENGTH = 8;
 const LINE_BREAK = /\r?\n/;
-const CARRIAGE_RETURN = "\r";
 const STOPPED_SYMBOLS = { unicode: "■", ascii: "x" };
 const LINK_SYMBOLS = { unicode: "➜", ascii: ">" };
 const BLOCK_INDENT = "  ";
-const LINK_GAP = "  ";
-const LABEL_SUFFIX = ":";
 const TIME_LENGTH = 8;
 const MIN_WRAP_WIDTH = 20;
 const LEADING_SPACES = /^ */;
@@ -161,13 +156,13 @@ export function writeBlankLine(): void {
  * inside it, from `~` when it lies in the home directory, unchanged otherwise.
  */
 export function showPath(target: string, home: string = homedir()): string {
-  if (resolve(target) === process.cwd()) return CURRENT_DIRECTORY;
+  if (resolve(target) === process.cwd()) return ".";
   const shown = displayPath(target);
   if (shown !== target) return shown;
   const fromHome = relative(home, target);
   const isInHome =
     fromHome !== "" && !isAbsolute(fromHome) && fromHome.split(sep)[0] !== "..";
-  return isInHome ? join(HOME_PREFIX, fromHome) : target;
+  return isInHome ? join("~", fromHome) : target;
 }
 
 /** A path as an argument to paste in a shell. */
@@ -297,7 +292,7 @@ export function failureDetails(
  * line, without a newline: the line written next goes back over it.
  */
 function lineStartAfter(signal: NodeJS.Signals): string {
-  return signal === "SIGINT" && process.stderr.isTTY ? CARRIAGE_RETURN : "";
+  return signal === "SIGINT" && process.stderr.isTTY ? "\r" : "";
 }
 
 /**
@@ -378,13 +373,11 @@ export function formatReadyBlock(
   const shown = isQuiet
     ? block.lines.filter(({ isEssential }) => isEssential)
     : block.lines;
-  const width = Math.max(
-    ...shown.map(({ label }) => label.length + LABEL_SUFFIX.length),
-  );
+  const width = Math.max(...shown.map(({ label }) => label.length + 1));
   const lead = (isLink?: boolean) =>
-    `${BLOCK_INDENT}${isLink ? palette.cyan(arrow) : " ".repeat(arrow.length)}${LINK_GAP}`;
+    `${BLOCK_INDENT}${isLink ? palette.cyan(arrow) : " ".repeat(arrow.length)}  `;
   const lines = shown.flatMap(({ label, value, isLink }) => {
-    const shownLabel = `${label}${LABEL_SUFFIX}`.padEnd(width);
+    const shownLabel = `${label}:`.padEnd(width);
     return wrapAfter(
       `${lead(isLink)}${palette.dim(shownLabel)} `,
       value,

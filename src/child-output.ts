@@ -186,7 +186,7 @@ const PATH_END = "(?![\\w.@-])";
 const RELATIVE_START = `(?:(?<=${ESC}\\[[0-9;]*m)|(?<![\\w.@/\\\\-]))`;
 const LAYERS_SUBDIR = "frontend-modules";
 
-function escapeRegExp(text: string): string {
+export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 

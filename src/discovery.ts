@@ -93,10 +93,13 @@ function isDevRegistry(value: unknown): value is DevRegistry {
   );
 }
 
-function parseRegistry(file: string): DevRegistry | undefined {
+function readJsonFile<T>(
+  file: string,
+  guard: (value: unknown) => value is T,
+): T | undefined {
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf-8"));
-    return isDevRegistry(parsed) ? parsed : undefined;
+    return guard(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -184,7 +187,7 @@ export function discoverBackend(
       if (owner !== undefined) {
         return { status: "untrusted", projectDir: dir, owner };
       }
-      const registry = parseRegistry(file);
+      const registry = readJsonFile(file, isDevRegistry);
       if (!registry) {
         return { status: "malformed", projectDir: dir };
       }
@@ -293,17 +296,6 @@ function isDevHandshake(
   );
 }
 
-function parseHandshake(
-  file: string,
-): Pick<DevHandshake, "pid" | "bootstrapSecret"> | undefined {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(file, "utf-8"));
-    return isDevHandshake(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Read the credential a development backend published for `projectDir`.
  *
@@ -318,7 +310,7 @@ export function readDevBootstrapCredential(
   const alive = options.isPidAlive ?? isWriterAlive;
   const file = join(projectDir, DEV_HANDSHAKE_RELATIVE_PATH);
   if (!existsSync(file)) return undefined;
-  const handshake = parseHandshake(file);
+  const handshake = readJsonFile(file, isDevHandshake);
   if (!handshake || !alive(handshake.pid, file)) return undefined;
   return handshake.bootstrapSecret;
 }
