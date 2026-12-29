@@ -109,6 +109,7 @@ export {
 export { useHead, useSeoMeta } from "@unhead/vue";
 export {
   abortDmsNavigation,
+  lacksDmsErrorPage,
   useI18n,
   DmsLink,
   provideDmsKbdPlatform,

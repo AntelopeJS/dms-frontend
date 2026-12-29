@@ -25,7 +25,7 @@ import {
   type DmsNavigationOptions,
   type DmsPluginSetup,
 } from "./types";
-import { useDmsRuntime } from "./state";
+import { registry, useDmsRuntime } from "./state";
 import { currentUrl, linkDestination, locationToUrl, visit } from "./route";
 
 /**
@@ -58,12 +58,21 @@ export function withinFailedSetup(
   return false;
 }
 /**
+ * Whether `error` is a file that could not be loaded and no error page can be
+ * counted on to show it: one that loads on demand is one more file to load.
+ * The renderer then shows its own message (`DmsFailedLoad`).
+ */
+export function lacksDmsErrorPage(error: unknown): error is Error {
+  const page = registry.errorPage?.component;
+  return isFailedChunk(error) && (!page || "__asyncLoader" in page);
+}
+/**
  * Shows the error page in place of the page, keeping the first failure. A
- * file that could not be loaded replaces it: that file may be the error page's
- * own, and the renderer has a message for it that needs no other file.
+ * file that could not be loaded replaces it when no error page can show it:
+ * that file may be the page of the first failure.
  */
 export function failPage(runtime: DmsFrontendRuntime, cause: unknown): void {
-  if (isFailedChunk(cause)) runtime.currentError.value = cause;
+  if (lacksDmsErrorPage(cause)) runtime.currentError.value = cause;
   else
     runtime.currentError.value ??=
       cause instanceof Error ? cause : new Error(String(cause));

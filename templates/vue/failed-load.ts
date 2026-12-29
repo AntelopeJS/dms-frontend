@@ -5,7 +5,7 @@ import { networkErrorMessage } from "./network-error";
 
 /**
  * What stands for a page whose files could not be loaded. It is part of the
- * entry, since the module's error page is one more file to load. The address
+ * entry, since a module's error page is often one more file to load. The address
  * is the page's own by then, so a reload is the retry: it also fetches again
  * what the browser or Vue remembers as failed.
  */

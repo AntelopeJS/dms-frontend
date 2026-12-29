@@ -45,6 +45,7 @@ import {
   installDmsPlugins,
   keepDmsRouterOnSite,
   keepSharedOverHistory,
+  lacksDmsErrorPage,
   preloadDmsPage,
   preloadPrefetchedDmsPages,
   provideDmsFrontendRuntime,
@@ -81,7 +82,6 @@ import {
 import {
   type DmsNetworkErrorTranslator,
   NETWORK_ERROR_KEYS,
-  isFailedChunk,
   recordFailedChunks,
   showNetworkErrors,
 } from "./network-error";
@@ -418,7 +418,7 @@ function renderDmsPage(
   capturedError: DmsPageProps["error"] = useDmsError().value,
 ) {
   const error = capturedError ?? props.error;
-  if (isFailedChunk(error)) return h(DmsFailedLoad);
+  if (lacksDmsErrorPage(error)) return h(DmsFailedLoad);
   const page: Component = error
     ? (getDmsErrorPage() ?? DmsDynamicPage)
     : (getDmsPage(props) ?? DmsDynamicPage);

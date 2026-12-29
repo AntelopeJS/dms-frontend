@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { createDmsFrontendRuntime } from "../templates/vue/frontend-module.ts";
+import { type Component, defineAsyncComponent, defineComponent } from "vue";
+import {
+  createDmsFrontendRuntime,
+  lacksDmsErrorPage,
+  setupFrontendModules,
+} from "../templates/vue/frontend-module.ts";
 import { failPage } from "../templates/vue/frontend-runtime/ui.ts";
 import {
   type DmsNetworkErrorToast,
@@ -118,16 +123,38 @@ void describe("a file of the build that could not be loaded", () => {
     return payload;
   }
 
-  void it("replaces the error whose page is the file that failed, and nothing replaces it", () => {
+  async function registerErrorPage(component: Component): Promise<void> {
+    await setupFrontendModules([
+      {
+        options: { public: {} },
+        module: { setup: (sdk) => sdk.registerErrorPage(component) },
+      },
+    ]);
+  }
+
+  afterEach(() => setupFrontendModules([]));
+
+  void it("replaces an earlier failure whose error page may be the file that failed", async () => {
+    await registerErrorPage(defineAsyncComponent(() => Promise.reject()));
     const runtime = createDmsFrontendRuntime();
-    const earlier = new Error("the page's data could not be read");
-    failPage(runtime, earlier);
-    assert.equal(runtime.currentError.value, earlier);
+    failPage(runtime, new Error("the page's data could not be read"));
     const chunk = failChunk();
     failPage(runtime, chunk);
     assert.equal(runtime.currentError.value, chunk);
+    assert.equal(lacksDmsErrorPage(chunk), true);
     failPage(runtime, new Error("later"));
     assert.equal(runtime.currentError.value, chunk);
+  });
+
+  void it("is left to an error page that came with the application", async () => {
+    await registerErrorPage(defineComponent({ render: () => null }));
+    const runtime = createDmsFrontendRuntime();
+    const earlier = new Error("the page's data could not be read");
+    failPage(runtime, earlier);
+    const chunk = failChunk();
+    failPage(runtime, chunk);
+    assert.equal(runtime.currentError.value, earlier);
+    assert.equal(lacksDmsErrorPage(chunk), false);
   });
 
   void it("is told apart from an error of the same type and message", () => {
