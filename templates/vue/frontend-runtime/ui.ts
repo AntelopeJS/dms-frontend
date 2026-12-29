@@ -16,6 +16,7 @@ import {
   type SetupContext,
 } from "vue";
 import { useI18n as useVueI18n } from "vue-i18n";
+import { isFailedChunk } from "../network-error";
 import { type DmsFrontendRuntime } from "./module-registration";
 import {
   type DmsAppContext,
@@ -56,10 +57,16 @@ export function withinFailedSetup(
     if (failedSetups.has(current)) return true;
   return false;
 }
-/** Shows the error page in place of the page, keeping the first failure. */
+/**
+ * Shows the error page in place of the page, keeping the first failure. A
+ * file that could not be loaded replaces it: that file may be the error page's
+ * own, and the renderer has a message for it that needs no other file.
+ */
 export function failPage(runtime: DmsFrontendRuntime, cause: unknown): void {
-  runtime.currentError.value ??=
-    cause instanceof Error ? cause : new Error(String(cause));
+  if (isFailedChunk(cause)) runtime.currentError.value = cause;
+  else
+    runtime.currentError.value ??=
+      cause instanceof Error ? cause : new Error(String(cause));
 }
 export function abortDmsNavigation(): false {
   return false;
