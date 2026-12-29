@@ -401,10 +401,11 @@ void describe("Page lookup by path", () => {
 
   void it("reads a long run of slashes in linear time", () => {
     const path = `/a${"/".repeat(60_000)}b`;
-    const started = performance.now();
+    const started = process.cpuUsage();
     assert.equal(hasDmsPage(path), false);
+    const spent = process.cpuUsage(started);
     assert.ok(
-      performance.now() - started < 500,
+      spent.user + spent.system < 500_000,
       "a quadratic read takes seconds",
     );
   });

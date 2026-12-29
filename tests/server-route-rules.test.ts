@@ -34,8 +34,8 @@ import { requestHandlerOf } from "./helpers/workspace-server";
 
 /** A long run of slashes. */
 const LONGEST_PATH = 60_000;
-/** A linear read stays well under this; a quadratic one would not. */
-const LINEAR_TIME_MS = 500;
+/** A linear read takes well under this much CPU; a quadratic one would not. */
+const LINEAR_TIME_MICROSECONDS = 500_000;
 
 const PUBLIC_CACHE = {
   public: true as const,
@@ -527,8 +527,9 @@ void describe("A page's path", () => {
 
   void it("is read in time linear in its length", () => {
     const path = `/a${"/".repeat(LONGEST_PATH)}b`;
-    const started = performance.now();
+    const started = process.cpuUsage();
     routeRuleFor([], path);
-    assert.ok(performance.now() - started < LINEAR_TIME_MS);
+    const spent = process.cpuUsage(started);
+    assert.ok(spent.user + spent.system < LINEAR_TIME_MICROSECONDS);
   });
 });
