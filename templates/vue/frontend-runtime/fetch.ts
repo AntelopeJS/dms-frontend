@@ -226,15 +226,28 @@ function hashText(text: string): string {
     .join("");
 }
 
+/** The parts of a request its key is computed from. */
+export type DmsRequestKeyOptions = Pick<
+  FetchOptions,
+  "method" | "baseURL" | "query" | "params" | "body"
+>;
+
 /**
- * The key a request's response is shared and transferred under: a digest of
- * its method, base URL, URL, query and params, and body, the headers aside. A
- * server render writes the key into its HTML, which must not show the URL, a
- * token in its query or a body. A body only a request can read, such as a
- * FormData, gives none. ofetch sends the params and the query together, the
- * query winning.
+ * The key `useDmsFetch` loads a request's response under, without the scope
+ * (`setDmsAsyncDataScope`): a digest of its method, base URL, URL, query and
+ * params, and body, the headers aside. A server render writes the key into its
+ * HTML, which must not show the URL, a token in its query or a body. ofetch
+ * sends the params and the query together, the query winning. What
+ * `refreshDmsData(keys)` takes, and what a test compares with the keys it
+ * finds. `undefined` for a body only a request can read, such as a FormData.
+ *
+ * @param url The URL as given to `useDmsFetch`, before the base URL and the query
+ * @param options The method, base URL, query, params and body of the request
  */
-function requestKey(url: string, options: FetchOptions): string | undefined {
+export function dmsRequestKey(
+  url: string,
+  options: DmsRequestKeyOptions = {},
+): string | undefined {
   const query =
     options.query || options.params
       ? { ...options.params, ...options.query }
@@ -266,33 +279,11 @@ function browserRequestKey(
   if (!isObjectBody(body)) return undefined;
   const name = bodyNames.get(body) ?? `body:${++namedBodies}`;
   bodyNames.set(body, name);
-  return requestKey(url, { ...options, body: name });
+  return dmsRequestKey(url, { ...options, body: name });
 }
 
 function isObjectBody(body: FetchOptions["body"]): body is object {
   return typeof body === "object" && body !== null;
-}
-
-/** The parts of a request its key is computed from. */
-export type DmsRequestKeyOptions = Pick<
-  FetchOptions,
-  "method" | "baseURL" | "query" | "params" | "body"
->;
-
-/**
- * The key `useDmsFetch` loads a request's response under, without the scope
- * (`setDmsAsyncDataScope`): what `refreshDmsData(keys)` takes, and what a
- * test compares with the keys it finds. `undefined` for a body only a
- * request can read, such as a FormData.
- *
- * @param url The URL as given to `useDmsFetch`, before the base URL and the query
- * @param options The method, base URL, query, params and body of the request
- */
-export function dmsRequestKey(
-  url: string,
-  options: DmsRequestKeyOptions = {},
-): string | undefined {
-  return requestKey(url, options);
 }
 
 /** A URL to request, or nothing to request while it is null or undefined. */
@@ -365,7 +356,7 @@ export function useDmsFetch<T>(
     const sent = requestOptions();
     const runKey =
       key === undefined
-        ? requestKey(target, sent)
+        ? dmsRequestKey(target, sent)
         : (toValue(key) ?? undefined);
     const value: unknown = await (fetcher
       ? fetcher(target, { ...sent, signal })
@@ -396,14 +387,14 @@ export function useDmsFetch<T>(
   const isReactive = reactiveSources.length > 0;
   const derived = (): string | null | undefined => {
     const target = url();
-    return target == null ? null : requestKey(target, requestOptions());
+    return target == null ? null : dmsRequestKey(target, requestOptions());
   };
   const followed = (): string | null => {
     const target = url();
     if (target == null) return null;
     const current = requestOptions();
     return (
-      requestKey(target, current) ??
+      dmsRequestKey(target, current) ??
       (runtime.isServer ? null : browserRequestKey(target, current)) ??
       null
     );

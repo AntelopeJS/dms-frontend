@@ -1,5 +1,6 @@
 import { UsageError } from "./config";
-import { isObjectLike, isText } from "./internal/guards";
+import { isOptionsById } from "./internal/built-workspace";
+import { isText } from "./internal/guards";
 import type { FrontendModuleOptions, FrontendModuleValue } from "./workspace";
 
 type OptionValue = FrontendModuleValue | undefined;
@@ -80,16 +81,6 @@ export interface UnfilledPrivateValue {
   path: string[];
 }
 
-function isOptionsById(
-  value: unknown,
-): value is Record<string, FrontendModuleOptions> {
-  return (
-    isObjectLike(value) &&
-    !Array.isArray(value) &&
-    Object.values(value).every(isOptions)
-  );
-}
-
 /**
  * `DMS_PRIVATE_OPTIONS` as private options by module id, empty when unset.
  *
@@ -117,7 +108,10 @@ export function parsePrivateOptions(
   return given;
 }
 
-function readPath(options: OptionValue, path: readonly string[]): OptionValue {
+export function readPath(
+  options: OptionValue,
+  path: readonly string[],
+): OptionValue {
   let value = options;
   for (const key of path) {
     if (!isContainer(value)) return undefined;

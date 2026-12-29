@@ -298,11 +298,6 @@ function shadowWarning(kept, shadowed) {
   );
 }
 
-/** @param {ServerRoute} route */
-function parameterCount(route) {
-  return route.params.length;
-}
-
 /**
  * Whether one request path can match both routes: as many segments, and at
  * each position the same literal or a parameter on either side.
@@ -334,7 +329,7 @@ function routesOverlap(left, right) {
  */
 function overlapWarning(first, second) {
   const settled =
-    parameterCount(first) < parameterCount(second)
+    first.params.length < second.params.length
       ? "it has fewer parameters"
       : first.priority === second.priority
         ? "same priority, the first module id wins"
@@ -400,7 +395,7 @@ function resolveRoutes(modules, warn, publicEndpoints) {
   }
   const routes = [...kept.values()].sort(
     (left, right) =>
-      parameterCount(left) - parameterCount(right) ||
+      left.params.length - right.params.length ||
       byPriority(left, right) ||
       left.order - right.order,
   );

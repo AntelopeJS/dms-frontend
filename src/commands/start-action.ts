@@ -27,10 +27,10 @@ import { reservePort } from "../ports";
 import { readyLines, runServer } from "../server-process";
 import { reportAvailableUpdate } from "../update-check";
 import {
-  OWN_RELEASE,
   reportFrontendReadyOnceAnswered,
   type ServedModule,
 } from "../module-set";
+import { ownRelease } from "../internal/own-release";
 import {
   type ProjectFrontendModule,
   readProjectFrontendModules,
@@ -190,7 +190,7 @@ async function reportServedModules(
   if (isTaken) {
     ui.message(
       "info",
-      `[DMS] Reported ${pluralize(modules.length, "module")} to the backend (dms-frontend ${OWN_RELEASE.version})`,
+      `[DMS] Reported ${pluralize(modules.length, "module")} to the backend (dms-frontend ${ownRelease.version})`,
     );
     return;
   }

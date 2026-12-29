@@ -318,19 +318,12 @@ export interface ShippingPackage {
  * `package.json`.
  */
 export function readShippingPackage(sourcePath: string): ShippingPackage {
-  try {
-    const pkg: unknown = JSON.parse(
-      readFileSync(join(dirname(sourcePath), "package.json"), "utf-8"),
-    );
-    if (!isObjectLike(pkg)) return {};
-    return {
-      name: "name" in pkg && isText(pkg.name) ? pkg.name : undefined,
-      version:
-        "version" in pkg && isText(pkg.version) ? pkg.version : undefined,
-    };
-  } catch {
-    return {};
-  }
+  const pkg = readLayerPackage(dirname(sourcePath));
+  if (!pkg) return {};
+  return {
+    name: isText(pkg.name) ? pkg.name : undefined,
+    version: isText(pkg.version) ? pkg.version : undefined,
+  };
 }
 
 /**

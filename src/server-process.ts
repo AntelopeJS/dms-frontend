@@ -12,7 +12,8 @@ import type { PathMapper } from "./child-output";
 import type { ReadyLine } from "./output";
 import { CancelledError } from "./cancellation";
 import { runCommand } from "./child-command";
-import { isNumber, isObjectLike, isText } from "./internal/guards";
+import { isNumber, isText } from "./internal/guards";
+import { isPlainObject } from "./internal/plain-object";
 import { describeListenError, type ListenError } from "./ports";
 
 const READY_MESSAGE = "dms:ready";
@@ -93,43 +94,15 @@ function stopOnAbort(child: ChildProcess, signal: AbortSignal | undefined) {
   child.once("exit", () => signal.removeEventListener("abort", stop));
 }
 
-interface ServerMessage {
-  type?: unknown;
-  address?: unknown;
-  port?: unknown;
-  code?: unknown;
-  message?: unknown;
-  host?: unknown;
-  location?: unknown;
-}
-
-interface ServerMessageLocation {
-  file?: unknown;
-  line?: unknown;
-  column?: unknown;
-  lineText?: unknown;
-}
-
-function hasFile(
-  value: unknown,
-): value is ServerMessageLocation & { file: string } {
-  return isObjectLike(value) && "file" in value && isText(value.file);
-}
-
-function isServerMessage(message: Serializable): message is ServerMessage {
-  return isObjectLike(message);
-}
-
 function readReady(message: Serializable): ServerAddress | undefined {
-  if (!isServerMessage(message) || message.type !== READY_MESSAGE)
+  if (!isPlainObject(message) || message.type !== READY_MESSAGE)
     return undefined;
   const { address, port } = message;
-  if (!isText(address) || !isNumber(port)) return undefined;
-  return { address, port };
+  return isText(address) && isNumber(port) ? { address, port } : undefined;
 }
 
 function readListenError(message: Serializable): ListenError | undefined {
-  if (!isServerMessage(message) || message.type !== LISTEN_ERROR_MESSAGE)
+  if (!isPlainObject(message) || message.type !== LISTEN_ERROR_MESSAGE)
     return undefined;
   return {
     code: isText(message.code) ? message.code : undefined,
@@ -140,21 +113,21 @@ function readListenError(message: Serializable): ListenError | undefined {
 }
 
 function readStartError(message: Serializable): StartError | undefined {
-  if (!isServerMessage(message) || message.type !== START_ERROR_MESSAGE)
+  if (!isPlainObject(message) || message.type !== START_ERROR_MESSAGE)
     return undefined;
-  const location: unknown = message.location;
-  const isLocated = hasFile(location);
+  const { location } = message;
   return {
     message: String(message.message),
     code: isText(message.code) ? message.code : undefined,
-    location: isLocated
-      ? {
-          file: String(location.file),
-          line: isNumber(location.line) ? location.line : undefined,
-          column: isNumber(location.column) ? location.column : undefined,
-          lineText: isText(location.lineText) ? location.lineText : undefined,
-        }
-      : undefined,
+    location:
+      isPlainObject(location) && isText(location.file)
+        ? {
+            file: location.file,
+            line: isNumber(location.line) ? location.line : undefined,
+            column: isNumber(location.column) ? location.column : undefined,
+            lineText: isText(location.lineText) ? location.lineText : undefined,
+          }
+        : undefined,
   };
 }
 

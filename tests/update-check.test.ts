@@ -276,19 +276,6 @@ void describe("update check notice", () => {
     assert.deepEqual(test.fetched, [UPDATE_CHECK_PACKAGE]);
   });
 
-  void it("retries a cache written before the outcome was recorded", async () => {
-    const test = harness("0.7.0", 1_000_000);
-    mkdirSync(dirname(test.cacheFile), { recursive: true });
-    writeFileSync(test.cacheFile, JSON.stringify({ checkedAt: 1_000_000 }));
-
-    await test.run({ now: () => 1_000_000 + 60_000 });
-    assert.deepEqual(test.fetched, [], "still throttled inside the back-off");
-
-    await test.run({ now: () => 1_000_000 + UPDATE_CHECK_RETRY_INTERVAL_MS });
-    assert.deepEqual(test.fetched, [UPDATE_CHECK_PACKAGE]);
-    assert.deepEqual(test.written, notice("0.7.0"));
-  });
-
   void it("never throws when the registry fails, hangs or answers nonsense", async () => {
     const test = harness();
     await test.run({

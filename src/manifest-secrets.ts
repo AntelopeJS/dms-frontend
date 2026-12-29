@@ -1,6 +1,7 @@
 import { getProcessUi, type Ui } from "@antelopejs/core/cli";
-import type { FrontendModuleValue, ManifestModule } from "./workspace";
-import { isObjectLike, isText } from "./internal/guards";
+import { isText } from "./internal/guards";
+import { readPath } from "./private-values";
+import type { ManifestModule } from "./workspace";
 
 /**
  * Secrets the generated server reads from its environment, and where the DMS
@@ -63,23 +64,6 @@ export interface ResolvedManifestSecrets {
   conflicts: ManifestSecretConflict[];
 }
 
-function readPath(
-  options: FrontendModuleValue | undefined,
-  path: readonly string[],
-): FrontendModuleValue | undefined {
-  let value = options;
-  for (const key of path) {
-    if (!isObjectLike(value) || Array.isArray(value)) return undefined;
-    value = value[key];
-  }
-  return value;
-}
-
-/** Manifest priority order: descending priority, manifest order on ties. */
-function byPriority(modules: readonly ManifestModule[]): ManifestModule[] {
-  return [...modules].sort((a, b) => b.priority - a.priority);
-}
-
 /**
  * The secrets of the table the manifest publishes. For each one, the first
  * module in priority order carrying a non-empty string wins; a later module
@@ -90,7 +74,7 @@ export function collectManifestSecrets(
 ): ManifestSecrets {
   const published: ManifestSecrets["published"] = {};
   const conflicts: ManifestSecretConflict[] = [];
-  const ordered = byPriority(modules);
+  const ordered = [...modules].sort((a, b) => b.priority - a.priority);
   for (const name of SECRET_NAMES) {
     const ignored: string[] = [];
     for (const module of ordered) {
@@ -123,7 +107,7 @@ export function resolveManifestSecrets(
       DMS_HTML_RENDER_SECRET: "not set",
       DMS_OAUTH_RELAY_SECRET: "not set",
     },
-    conflicts: [],
+    conflicts: [...secrets.conflicts],
   };
   for (const name of SECRET_NAMES) {
     const explicit = env[name];
@@ -134,13 +118,8 @@ export function resolveManifestSecrets(
     } else if (explicit) {
       resolved.env[name] = explicit;
       resolved.sources[name] = "env";
-    } else {
-      resolved.sources[name] = "not set";
     }
   }
-  resolved.conflicts = secrets.conflicts.filter(
-    (conflict) => resolved.sources[conflict.name] === "manifest",
-  );
   return resolved;
 }
 

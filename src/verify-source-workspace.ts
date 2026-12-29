@@ -8,7 +8,6 @@ import {
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, parseAllDocuments } from "yaml";
 import {
-  createFrontendModuleRegistry,
   getPackageRoot,
   materializeLayers,
   type ResolvedLayer,
@@ -22,15 +21,6 @@ import { ensure } from "./internal/ensure";
 import { isText } from "./internal/guards";
 import { isPlainObject } from "./internal/plain-object";
 import { showPath } from "./output";
-
-function removeDevelopmentDependencies(root: string): void {
-  const packagePath = join(root, "package.json");
-  if (!existsSync(packagePath)) return;
-  const packageData: unknown = JSON.parse(readFileSync(packagePath, "utf8"));
-  if (!isPlainObject(packageData)) return;
-  delete packageData.devDependencies;
-  writeFileSync(packagePath, `${JSON.stringify(packageData, null, 2)}\n`);
-}
 
 /** The pnpm protocols whose spec is a path, relative to the project. */
 const PATH_PROTOCOLS = ["file:", "link:"];
@@ -161,10 +151,6 @@ export function materializeWorkspace(
       { recursive: true },
     );
   materializeLayers(workspace, layers);
-  const registry = createFrontendModuleRegistry(workspace, layers);
-  registry.modules.forEach((module) => {
-    removeDevelopmentDependencies(module.root);
-  });
   writeFrontendModuleRegistry(workspace, layers);
   writeProjectRoot(workspace, projectDir);
   writeFileSync(

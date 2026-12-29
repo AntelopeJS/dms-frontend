@@ -468,10 +468,6 @@ function readUiAppConfig() {
   return config;
 }
 
-function mergeDmsAppConfig(): void {
-  mergeUiAppConfig(readUiAppConfig(), useDmsAppConfig());
-}
-
 /**
  * Development only: applies the layers' app configs, edited while the page is
  * open, to the DMS app config and to Nuxt UI's, both in place, so the
@@ -545,7 +541,7 @@ async function resolveRenderedComponents(
 export async function configureDmsApp(
   options: DmsAppOptions,
 ): Promise<DmsConfiguredApp> {
-  mergeDmsAppConfig();
+  mergeUiAppConfig(readUiAppConfig(), useDmsAppConfig());
   const runtime = options.runtime ?? createBrowserRuntime(options.serverFetch);
   const locale = initialLocale(options.initialPageProps.user, runtime);
   const anonymous = !options.initialPageProps.user;

@@ -4,6 +4,7 @@ import {
   spawn,
   spawnSync,
 } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   LineSplitter,
   OutputTail,
@@ -162,12 +163,6 @@ function drained(stream: NodeJS.ReadableStream | null): Promise<void> {
   });
 }
 
-function drainTimeout(): Promise<void> {
-  return new Promise((settle) => {
-    setTimeout(settle, OUTPUT_DRAIN_TIMEOUT_MS).unref();
-  });
-}
-
 /**
  * Runs pnpm in a generated workspace as `runFramedCommand` runs a child,
  * without the `COREPACK_ROOT` of a project that corepack runs. The workspace
@@ -239,6 +234,9 @@ export async function runFramedCommand(
       ended = Promise.all(streams.map((stream) => drained(stream)));
     },
   );
-  await Promise.race([ended, drainTimeout()]);
+  await Promise.race([
+    ended,
+    sleep(OUTPUT_DRAIN_TIMEOUT_MS, undefined, { ref: false }),
+  ]);
   return { code, lines: tails.flatMap((tail) => tail.lines()) };
 }

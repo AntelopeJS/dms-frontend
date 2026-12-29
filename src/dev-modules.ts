@@ -1,5 +1,6 @@
 import { fork } from "node:child_process";
 import { CliError, getProcessUi } from "@antelopejs/core/cli";
+import { escapeRegExp } from "./child-output";
 import { filledOptions } from "./private-values";
 import type { ProjectModulesReply } from "./project-modules-child";
 import type {
@@ -18,15 +19,6 @@ import { isObjectLike, isText } from "./internal/guards";
 /**
  * {@link readProjectFrontendModules} in a process of its own, so each read
  * sees the configuration and the modules as they are now.
- *
- * The frontend modules `dev` serves: the project's, as `build` reads them but
- * with `dev: true`, completed with what only the running backend knows. The
- * backend's manifest gives the secrets it holds, which fill the private options
- * each module declares, as `start` fills them from its environment, and the
- * origins it rewrites in development, applied to the options the same way.
- * Which modules are served, and their options, come from the project alone, so
- * a mistake in a module's `frontendModule` shows in `dev` rather than first in
- * production.
  */
 export function readProjectModulesFresh(
   options: ProjectModulesOptions,
@@ -66,10 +58,6 @@ export function readProjectModulesFresh(
  * follows, so `http://h:5010` does not match inside `http://h:50100`.
  */
 const URL_BOUNDARY = "(?=[/?#]|$)";
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** Each origin of `rewrites` replaced in every string of the options. */
 function rewriteOrigins(

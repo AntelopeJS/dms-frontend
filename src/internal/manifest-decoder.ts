@@ -9,13 +9,10 @@ import type {
 } from "../workspace";
 import { isFlag, isNumber, isText } from "./guards";
 import { isPlainObject } from "./plain-object";
+import { isTextList } from "./text-list";
 
 function isList(value: unknown): value is unknown[] {
   return Array.isArray(value);
-}
-
-function isTextList(value: unknown): value is string[] {
-  return isList(value) && value.every(isText);
 }
 
 function isModuleValue(value: unknown): value is FrontendModuleValue {

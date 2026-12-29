@@ -80,6 +80,7 @@ function sortModulesByPriority<T extends ManifestModule>(modules: T[]): T[] {
 /** The fields of a layer's package.json the loader reads. */
 export interface LayerPackage {
   name?: unknown;
+  version?: unknown;
   engines?: unknown;
   /** The module's frontend registration file, see `project-modules.ts`. */
   dmsFrontend?: unknown;

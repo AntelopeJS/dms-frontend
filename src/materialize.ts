@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { CliError, getProcessUi } from "@antelopejs/core/cli";
 import {
   AUTH_ESTABLISH_FILE,
@@ -61,27 +61,12 @@ function getTemplateDir(): string {
   return join(getPackageRoot(), "templates", "vue");
 }
 
-function copyTemplateFile(
-  sourceName: string,
-  destName: string,
-  workspaceDir: string,
-): void {
-  const src = join(getTemplateDir(), sourceName);
-  if (!existsSync(src)) {
-    throw new Error(`Template not found: ${src}`);
-  }
-  const destination = join(workspaceDir, destName);
-  mkdirSync(dirname(destination), { recursive: true });
-  if (statSync(src).isDirectory()) {
-    cpSync(src, destination, { recursive: true });
-    return;
-  }
-  copyFileSync(src, destination);
-}
-
 export function copyStaticTemplates(workspaceDir: string): void {
+  const templateDir = getTemplateDir();
   for (const [sourceName, destName] of TEMPLATE_FILES) {
-    copyTemplateFile(sourceName, destName, workspaceDir);
+    cpSync(join(templateDir, sourceName), join(workspaceDir, destName), {
+      recursive: true,
+    });
   }
 }
 
@@ -103,9 +88,7 @@ export function copyStaticTemplates(workspaceDir: string): void {
  *
  * With `workspace:*` + a real `frontend-modules/` subdirectory, pnpm hoists
  * every module's transitive deps into `<workspaceDir>/node_modules/` (one
- * cran above each module) and compiler-sfc sees a classic node_modules tree,
- * which is the same topology the old `.components_cache/*` workspace had
- * and which never exhibited this bug.
+ * level above each module) and compiler-sfc sees a classic node_modules tree.
  */
 export function writeWorkspacePackageJson(
   workspaceDir: string,
@@ -133,18 +116,12 @@ export function writeWorkspacePackageJson(
  * Materialize every resolved module inside
  * `<workspaceDir>/frontend-modules/<safeName>/`.
  *
- * We deep-copy the layer source (filtered by its .gitignore, so we don't
- * drag `node_modules`, build output, or caches into the workspace). We do NOT
+ * We deep-copy the layer source. We do NOT
  * symlink, even in dev mode: pnpm follows realpath when resolving workspace
  * packages, so a symlink would install the layer's transitive deps into the
  * source directory's `node_modules/` instead of the workspace root. That
  * breaks the topology we need for compiler-sfc to resolve cross-package
  * `.vue` re-exports.
- *
- * Trade-off: editing layer source files no longer triggers HMR in the live
- * workspace. A file-level watcher that re-syncs on change can be added on
- * top of this if that becomes a pain point — the old `.components_cache`
- * CLI did exactly that.
  *
  * The `frontend-modules/` directory is declared as a workspace package glob in
  * `pnpm-workspace.yaml`, so `pnpm install` treats each entry as a first-class
@@ -249,15 +226,7 @@ function copyLayerDirectory(
  * The workspace itself is left out too: verify-source can build it inside
  * the layer it copies.
  *
- * After copying, we sanitize the layer's `package.json` to strip the
- * pnpm lifecycle scripts (`postinstall`, `prepare`, etc.) that are
- * intended for standalone development of the layer and would otherwise
- * run — and fail — during the workspace `pnpm install`. A typical
- * offender is a postinstall that recursively prepares the generated workspace
- * from inside the copied module. Development
- * dependencies are omitted because the generated host owns its toolchain.
- * Each `workspace:` dependency becomes a `link:` to the package the layer's
- * source folder resolves: the generated workspace holds no such package.
+ * Development dependencies are omitted: the generated host owns its toolchain.
  */
 function copyLayerSource(
   src: string,

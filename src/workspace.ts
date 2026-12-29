@@ -15,7 +15,8 @@ import {
   canonicalizeBackendUrl,
   sha256Hex,
 } from "./config";
-import { isObjectLike, isText } from "./internal/guards";
+import { isText } from "./internal/guards";
+import { isPlainObject } from "./internal/plain-object";
 
 /** Marks a directory under the loader home as a workspace this CLI owns. */
 const WORKSPACE_META_FILE = ".ajs-dms-meta.json";
@@ -39,7 +40,6 @@ export interface ManifestModule {
    * Absolute source directory on the backend machine. Only served by a
    * development backend to an authenticated caller, since it is meaningless
    * — and a disclosure — anywhere the sources are not on the same disk.
-   * Build mode only reads it to point errors at the source.
    */
   path?: string;
   priority: number;
@@ -132,12 +132,8 @@ export interface FrontendManifest {
 }
 
 /**
- * An individual layer after we've resolved its filesystem location and
- * (optionally) its npm package name. We keep both because different
- * callers need different shapes: the workspace setup uses `packageName`
- * to write `link:` deps and to reference layers by name in `extends`,
- * while the `prepare` command (run from inside a layer during dev) falls
- * back to absolute paths.
+ * An individual layer after resolving its filesystem location and (optionally)
+ * its npm package name.
  */
 export interface ResolvedLayer {
   path: string;
@@ -148,8 +144,7 @@ export interface ResolvedLayer {
   name?: string;
   /**
    * The layer's source directory on the backend machine, when the manifest
-   * served it. Equal to `path` in dev mode; in build mode `path` is the
-   * extracted archive, and this only names the files errors point at.
+   * served it.
    */
   sourcePath?: string;
   packageName?: string;
@@ -191,7 +186,7 @@ export function projectWorkspaceKey(projectDir: string): string {
 
 /**
  * The project directory a workspace is keyed on, or undefined when it is
- * keyed on its backend URL like every workspace `build` and `start` create.
+ * keyed on its backend URL.
  */
 export function projectDirFromWorkspaceKey(
   workspaceKey: string | undefined,
@@ -210,10 +205,6 @@ export function getWorkspaceDir(backendUrl: string): string {
   return getWorkspaceDirForKey(canonicalizeBackendUrl(backendUrl));
 }
 
-/**
- * Ensure the workspace directory for the given identity key exists and
- * return its path
- */
 export function ensureWorkspace(workspaceKey: string): string {
   const dir = getWorkspaceDirForKey(workspaceKey);
   if (!existsSync(dir)) {
@@ -298,20 +289,13 @@ function readWorkspaceMeta(
   } catch {
     return undefined;
   }
-  const backendUrl =
-    isObjectLike(meta) && "backendUrl" in meta ? meta.backendUrl : undefined;
-  const workspaceKey =
-    isObjectLike(meta) && "workspaceKey" in meta
-      ? meta.workspaceKey
-      : undefined;
-  const updatedAt =
-    isObjectLike(meta) && "updatedAt" in meta ? meta.updatedAt : undefined;
+  if (!isPlainObject(meta)) return undefined;
   return {
-    backendUrl: isText(backendUrl) ? backendUrl : undefined,
-    workspaceKey: isText(workspaceKey) ? workspaceKey : undefined,
+    backendUrl: isText(meta.backendUrl) ? meta.backendUrl : undefined,
+    workspaceKey: isText(meta.workspaceKey) ? meta.workspaceKey : undefined,
     updatedAt:
-      isText(updatedAt) && !Number.isNaN(Date.parse(updatedAt))
-        ? new Date(updatedAt).toISOString()
+      isText(meta.updatedAt) && !Number.isNaN(Date.parse(meta.updatedAt))
+        ? new Date(meta.updatedAt).toISOString()
         : undefined,
   };
 }

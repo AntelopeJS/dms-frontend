@@ -7,7 +7,7 @@ import { isText } from "./guards";
 import { isModuleOptions } from "./manifest-decoder";
 import { isPlainObject } from "./plain-object";
 
-function isOptionsById(
+export function isOptionsById(
   value: unknown,
 ): value is Record<string, FrontendModuleOptions> {
   return isPlainObject(value) && Object.values(value).every(isModuleOptions);

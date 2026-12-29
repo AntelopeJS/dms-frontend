@@ -67,13 +67,11 @@ type BuildPlan =
   | { kind: "setup"; install: boolean }
   | { kind: "prepared" };
 
-/** A production workspace and the layers written into it. */
 interface ProductionWorkspace {
   workspaceDir: string;
   layers: RecordedLayer[];
 }
 
-/** Exit code of a `--prepared` build whose workspace no setup finished. */
 const NOT_PREPARED_EXIT_CODE = 3;
 
 function buildPlan(options: BuildOptions): BuildPlan {
@@ -172,7 +170,6 @@ function preparedProductionWorkspace(
 /** Where a project's production frontend is built, unless --workspace names one. */
 export const DEFAULT_WORKSPACE_DIR = ".dms-frontend";
 
-/** The workspace a production command uses for a project. */
 export function productionWorkspace(options: {
   project: string;
   workspace?: string;

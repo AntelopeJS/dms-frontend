@@ -1,11 +1,7 @@
 import { Command } from "commander";
 import { type HelpExample, withExamples } from "@antelopejs/core/cli";
 import type { PrepareTypesOptions } from "./prepare-types-action";
-
-/** Collects a repeatable option; no default, so the help shows none. */
-function collectOption(value: string, values: string[] = []): string[] {
-  return [...values, value];
-}
+import { collectOption } from "./verify-source";
 
 const PREPARE_TYPES_EXAMPLES: HelpExample[] = [
   {
@@ -22,10 +18,6 @@ const PREPARE_TYPES_EXAMPLES: HelpExample[] = [
 /**
  * Creates the command that writes the type-check configuration of
  * unpublished frontend source packages.
- *
- * The options are checked by the action rather than by Commander, which
- * would stop at the first problem: the action reports every one of them at
- * once.
  */
 export function cmdPrepareTypes(): Command {
   const command = new Command("prepare-types")

@@ -25,7 +25,7 @@ import {
 import { readTsconfig, type Tsconfig } from "./tsconfig-files";
 import { VERIFY_SOURCE_COMMAND } from "./verify-source-result";
 import type { IncludedFiles } from "./verify-source-sources";
-import { reportViteWarnings, ViteWarnings } from "./vite-output";
+import { reportViteWarnings, type ViteWarnings } from "./vite-output";
 
 export interface VerificationContext {
   workspace: string;
@@ -221,16 +221,12 @@ export function snapshotTypeDeclarations(workspace: string): void {
 }
 
 /**
- * Builds one bundle. Its Vite warnings are kept apart, since the builds run
- * at once and their lines interleave.
- *
- * `--silent` drops pnpm's script echo and its ELIFECYCLE line: the failure is
- * reported here.
+ * Builds one bundle. `--silent` drops pnpm's script echo and its ELIFECYCLE
+ * line: the failure is reported here.
  */
 async function buildBundle(
   context: VerificationContext,
   step: (typeof BUILD_STEPS)[number],
-  warnings: ViteWarnings,
 ): Promise<void> {
   await getProcessTasks().run(
     step.running,
@@ -240,7 +236,7 @@ async function buildBundle(
         cwd: context.workspace,
         env: context.env,
         mapLine: context.mapLine,
-        onLine: (line) => warnings.read(line),
+        onLine: (line) => context.warnings.read(line),
       });
       if (result.code === 0) return;
       task.fail(step.failed);
@@ -262,29 +258,21 @@ async function buildBundle(
  * runs to its end, so a failure is reported once nothing else writes to the
  * screen, and the first failing step, in their usual order, is the one
  * reported.
- *
- * The build and type-check steps of a source verification, run at once in the
- * temporary workspace `verify-source-runner` materialized.
  */
 export async function buildAndTypeCheck(
   context: VerificationContext,
   checksIncludedFiles: boolean,
 ): Promise<void> {
-  const stepWarnings = VERIFY_BUILD_STEPS.map(() => new ViteWarnings());
   const programs = checksIncludedFiles
     ? [MODULES_PROGRAM, INCLUDED_FILES_PROGRAM]
     : [MODULES_PROGRAM];
   const [bundles, typeChecked] = await Promise.all([
     settleInOrder(
-      VERIFY_BUILD_STEPS.map(
-        (step, index) => () => buildBundle(context, step, stepWarnings[index]),
-      ),
+      VERIFY_BUILD_STEPS.map((step) => () => buildBundle(context, step)),
     ),
     settleInOrder(programs.map((program) => () => typeCheck(context, program))),
   ]);
   const outcomes = [...bundles, ...typeChecked];
-  for (const warnings of stepWarnings)
-    for (const line of warnings.lines()) context.warnings.read(line);
   const failure = outcomes.find((outcome) => outcome.status === "rejected");
   if (failure) throw failure.reason;
   reportViteWarnings(context.warnings, context.isVerbose, getProcessUi());

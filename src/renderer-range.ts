@@ -158,8 +158,7 @@ function noticeUndeclared(
  * a build or a render, on an API this release no longer has or does not have
  * yet.
  *
- * Refuses a frontend module that declares it does not run on this loader
- * release, before a workspace is built from it. A module declares the releases
+ * A module declares the releases
  * it supports the way a package declares the Node.js versions it runs on:
  * `engines["@antelopejs/dms-frontend"]` in its own package.json. The loader
  * reads it from the module's files because they are the one input `prepare`,

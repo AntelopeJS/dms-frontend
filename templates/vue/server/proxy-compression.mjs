@@ -6,7 +6,7 @@ import { pipeWebBody } from "./web-body.mjs";
  * Asks the backend for its answer uncompressed. fetch decodes a compressed
  * answer but keeps its Content-Encoding and Content-Length, which then
  * described bytes the client never got: the proxy compresses for the client
- * itself (see proxyEncoder).
+ * itself (see relayAnswer).
  */
 export const PLAIN_ANSWER_HEADERS = { "accept-encoding": "identity" };
 
@@ -51,22 +51,6 @@ function isCompressible(request, upstream) {
   if (!COMPRESSIBLE_TYPE.test(headers.get("content-type") ?? "")) return false;
   const length = headers.get("content-length");
   return length === null || Number(length) >= MINIMUM_COMPRESSION_BYTES;
-}
-
-/**
- * The compressor for a backend answer the proxy relays, in the encoding the
- * client accepts, or `undefined` to relay it as it came.
- *
- * Streaming: an answer of unknown length (chunked JSON, streamed text) reaches
- * the client part by part, as the backend writes it.
- *
- * @param {import("node:http").IncomingMessage} request
- * @param {ProxiedAnswer} upstream
- */
-function proxyEncoder(request, upstream) {
-  return isCompressible(request, upstream)
-    ? acceptedEncoder(request, { streaming: true })
-    : undefined;
 }
 
 /**
@@ -124,12 +108,15 @@ export async function relayAnswer(
       url: upstream.url,
     };
   }
-  const encoder = proxyEncoder(request, upstream);
+  const compressible = isCompressible(request, upstream);
+  const encoder = compressible
+    ? acceptedEncoder(request, { streaming: true })
+    : undefined;
   writeProxyHeaders(
     response,
     upstream,
     encoder?.encoding,
-    isCompressible(request, upstream),
+    compressible,
     isProxiedPath,
   );
   if (!upstream.body || request.method === "HEAD") return response.end();

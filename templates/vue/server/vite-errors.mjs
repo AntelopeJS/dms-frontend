@@ -1,6 +1,5 @@
 import { isObjectLike, isString } from "./type-guards.mjs";
 
-const INTERNAL_ERROR_STATUS = 500;
 const ERROR_CONTENT_TYPE = "text/plain; charset=utf-8";
 const VITE_ERROR = Symbol("dms.viteError");
 
@@ -78,7 +77,7 @@ export function runViteMiddlewares(devServer, request, response) {
  * @param {unknown} error
  */
 export function writeViteError(response, error) {
-  response.statusCode = INTERNAL_ERROR_STATUS;
+  response.statusCode = 500;
   response.setHeader("content-type", ERROR_CONTENT_TYPE);
   response.end(
     isObjectLike(error) && isString(error.message)

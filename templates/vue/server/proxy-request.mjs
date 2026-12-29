@@ -1,9 +1,10 @@
 import { Agent } from "undici";
-import { relayedHeaders } from "./auth/backend.mjs";
+import { json, relayedHeaders } from "./auth/backend.mjs";
+import { CROSS_ORIGIN_ERROR } from "./auth/client-ip.mjs";
 import { backendHeaders } from "./backend-request.mjs";
 import { PLAIN_ANSWER_HEADERS, relayAnswer } from "./proxy-compression.mjs";
 import { sendWithinLimit } from "./proxy-transfers.mjs";
-import { proxyAccess, refuseCrossOrigin } from "./public-endpoints.mjs";
+import { proxyAccess } from "./public-endpoints.mjs";
 import { backendUrl } from "./request-target.mjs";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -54,7 +55,7 @@ function declaredLength(request) {
 export async function proxy(request, response, backendProxy, isProxiedPath) {
   const access = proxyAccess(request, SAFE_METHODS, backendProxy);
   if (access.isRefused) {
-    refuseCrossOrigin(response);
+    json(response, 403, CROSS_ORIGIN_ERROR);
     return true;
   }
   if (response.closed) return;

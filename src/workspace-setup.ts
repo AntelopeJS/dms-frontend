@@ -125,10 +125,6 @@ function lostItsInstall(copy: string): boolean {
   });
 }
 
-/**
- * Check if dependencies need to be installed.
- * Returns true if install is needed.
- */
 export function needsInstall(
   workspaceDir: string,
   layerPaths: string[],

@@ -184,7 +184,6 @@ export function sanitizedBuildDeclaration(raw: string): string {
  * template, or any watched module file otherwise forces a full Vite rebuild.
  */
 export function filesIdentical(srcPath: string, destPath: string): boolean {
-  if (!existsSync(destPath)) return false;
   try {
     const a = statSync(srcPath);
     const b = statSync(destPath);
@@ -193,6 +192,20 @@ export function filesIdentical(srcPath: string, destPath: string): boolean {
     return readFileSync(srcPath).equals(readFileSync(destPath));
   } catch {
     return false;
+  }
+}
+
+function replaceAtomically(
+  destPath: string,
+  write: (tmp: string) => void,
+): void {
+  mkdirSync(dirname(destPath), { recursive: true });
+  const tmp = `${destPath}.ajs-dms-tmp-${process.pid}-${Date.now()}`;
+  try {
+    write(tmp);
+    renameSync(tmp, destPath);
+  } finally {
+    rmSync(tmp, { force: true });
   }
 }
 
@@ -210,19 +223,10 @@ export function filesIdentical(srcPath: string, destPath: string): boolean {
  */
 export function applyContent(content: string, destPath: string): boolean {
   const buf = Buffer.from(content);
-  if (existsSync(destPath)) {
-    try {
-      if (readFileSync(destPath).equals(buf)) return false;
-    } catch {}
-  }
-  mkdirSync(dirname(destPath), { recursive: true });
-  const tmp = `${destPath}.ajs-dms-tmp-${process.pid}-${Date.now()}`;
   try {
-    writeFileSync(tmp, buf);
-    renameSync(tmp, destPath);
-  } finally {
-    if (existsSync(tmp)) rmSync(tmp, { force: true });
-  }
+    if (readFileSync(destPath).equals(buf)) return false;
+  } catch {}
+  replaceAtomically(destPath, (tmp) => writeFileSync(tmp, buf));
   return true;
 }
 
@@ -236,14 +240,9 @@ export function applyContent(content: string, destPath: string): boolean {
  */
 export function applyFile(srcPath: string, destPath: string): boolean {
   if (filesIdentical(srcPath, destPath)) return false;
-  mkdirSync(dirname(destPath), { recursive: true });
-  const tmp = `${destPath}.ajs-dms-tmp-${process.pid}-${Date.now()}`;
-  try {
-    cpSync(srcPath, tmp, { force: true, dereference: true });
-    renameSync(tmp, destPath);
-  } finally {
-    if (existsSync(tmp)) rmSync(tmp, { force: true });
-  }
+  replaceAtomically(destPath, (tmp) =>
+    cpSync(srcPath, tmp, { force: true, dereference: true }),
+  );
   return true;
 }
 
