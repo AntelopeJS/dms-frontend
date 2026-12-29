@@ -11,6 +11,7 @@ import {
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_CHECK_PACKAGE,
   UPDATE_CHECK_RETRY_INTERVAL_MS,
+  UPDATE_CHECK_TIMEOUT_MS,
   type UpdateCheckOptions,
   updateCheckCacheFile,
 } from "../src/update-check";
@@ -480,12 +481,22 @@ void describe("registry lookup", () => {
   });
 
   void it("gives up on the deadline rather than on socket inactivity", async () => {
-    const stalled = createServer(() => {});
+    const trickling = createServer((_request, response) => {
+      response.write(JSON.stringify({ version: "9.9.9" }));
+      const trickle = setInterval(() => response.write(" "), 10);
+      const finish = setTimeout(
+        () => response.end(),
+        UPDATE_CHECK_TIMEOUT_MS + 1000,
+      );
+      response.on("close", () => {
+        clearInterval(trickle);
+        clearTimeout(finish);
+      });
+    });
     await new Promise<void>((resolve) =>
-      stalled.listen(0, "127.0.0.1", resolve),
+      trickling.listen(0, "127.0.0.1", resolve),
     );
-    const { port } = addressOf(stalled);
-    const started = Date.now();
+    const { port } = addressOf(trickling);
     try {
       assert.equal(
         await fetchLatestVersionFromRegistry(
@@ -495,13 +506,9 @@ void describe("registry lookup", () => {
         ),
         undefined,
       );
-      assert.ok(
-        Date.now() - started < 2000,
-        "the deadline must fire well before any default timeout",
-      );
     } finally {
-      stalled.closeAllConnections();
-      await new Promise<void>((resolve) => stalled.close(() => resolve()));
+      trickling.closeAllConnections();
+      await new Promise<void>((resolve) => trickling.close(() => resolve()));
     }
   });
 
