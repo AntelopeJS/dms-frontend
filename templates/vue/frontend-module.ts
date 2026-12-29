@@ -109,6 +109,7 @@ export {
 export { useHead, useSeoMeta } from "@unhead/vue";
 export {
   abortDmsNavigation,
+  lacksDmsErrorPage,
   useI18n,
   DmsLink,
   provideDmsKbdPlatform,
@@ -123,6 +124,7 @@ export type {
 } from "./frontend-runtime/ui";
 export { readDmsLocaleCookie, useDmsCookie } from "./frontend-runtime/cookies";
 export { createDmsError } from "./frontend-runtime/dms-error";
+export { recordFailedChunks } from "./frontend-runtime/failed-chunks";
 export {
   showDmsError,
   useDmsError,

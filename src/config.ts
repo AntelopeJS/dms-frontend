@@ -102,6 +102,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["app-runtime.ts", "app-runtime.ts"],
   ["message-subset.ts", "message-subset.ts"],
   ["network-error.ts", "network-error.ts"],
+  ["failed-load.ts", "failed-load.ts"],
   ["ui-app-config.ts", "ui-app-config.ts"],
   ["layer-app-config.ts", "layer-app-config.ts"],
   ["ssr-renderer.ts", "ssr-renderer.ts"],

@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { type Component, defineAsyncComponent, defineComponent } from "vue";
+import {
+  createDmsFrontendRuntime,
+  lacksDmsErrorPage,
+  setupFrontendModules,
+} from "../templates/vue/frontend-module.ts";
+import {
+  isFailedChunk,
+  recordFailedChunks,
+} from "../templates/vue/frontend-runtime/failed-chunks.ts";
+import { failPage } from "../templates/vue/frontend-runtime/ui.ts";
 import {
   type DmsNetworkErrorToast,
+  networkErrorMessage,
   showNetworkErrors,
 } from "../templates/vue/network-error.ts";
 
@@ -92,5 +104,73 @@ void describe("network error feedback", () => {
     );
     failVisit();
     assert.equal(toasts[0].title, "Connection lost");
+  });
+});
+
+void describe("a file of the build that could not be loaded", () => {
+  function failChunk(): Error {
+    const payload = new TypeError(
+      "Failed to fetch dynamically imported module",
+    );
+    const window = new EventTarget();
+    Reflect.set(globalThis, "window", window);
+    try {
+      recordFailedChunks();
+    } finally {
+      Reflect.deleteProperty(globalThis, "window");
+    }
+    window.dispatchEvent(
+      Object.assign(new Event("vite:preloadError"), { payload }),
+    );
+    return payload;
+  }
+
+  async function registerErrorPage(component: Component): Promise<void> {
+    await setupFrontendModules([
+      {
+        options: { public: {} },
+        module: { setup: (sdk) => sdk.registerErrorPage(component) },
+      },
+    ]);
+  }
+
+  afterEach(() => setupFrontendModules([]));
+
+  void it("replaces an earlier failure whose error page may be the file that failed", async () => {
+    await registerErrorPage(defineAsyncComponent(() => Promise.reject()));
+    const runtime = createDmsFrontendRuntime();
+    failPage(runtime, new Error("the page's data could not be read"));
+    const chunk = failChunk();
+    failPage(runtime, chunk);
+    assert.equal(runtime.currentError.value, chunk);
+    assert.equal(lacksDmsErrorPage(chunk), true);
+    failPage(runtime, new Error("later"));
+    assert.equal(runtime.currentError.value, chunk);
+  });
+
+  void it("is left to an error page that came with the application", async () => {
+    await registerErrorPage(defineComponent({ render: () => null }));
+    const runtime = createDmsFrontendRuntime();
+    const earlier = new Error("the page's data could not be read");
+    failPage(runtime, earlier);
+    const chunk = failChunk();
+    failPage(runtime, chunk);
+    assert.equal(runtime.currentError.value, earlier);
+    assert.equal(lacksDmsErrorPage(chunk), false);
+  });
+
+  void it("is told apart from an error of the same type and message", () => {
+    const chunk = failChunk();
+    assert.equal(isFailedChunk(chunk), true);
+    assert.equal(isFailedChunk(new TypeError(chunk.message)), false);
+  });
+
+  void it("is explained in the visitor's language, preferring the modules' wording", () => {
+    const french = translator("fr-FR", { "error.network.retry": "Recharger" });
+    assert.equal(
+      networkErrorMessage(french, "pageTitle"),
+      "Cette page n'a pas pu être chargée",
+    );
+    assert.equal(networkErrorMessage(french, "retry"), "Recharger");
   });
 });
