@@ -1,7 +1,6 @@
 import * as assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
@@ -10,7 +9,11 @@ import {
   projectHome,
   writeLayer,
 } from "./fixtures/fake-pnpm-cli.mts";
-import { addressOf } from "./helpers/net";
+import {
+  type Backend,
+  closeServer,
+  startBackend,
+} from "./helpers/manifest-backend";
 
 const OFFLINE_BACKEND = "http://127.0.0.1:9";
 const GUTTER = /pnpm [│|] /;
@@ -35,23 +38,11 @@ function builtSteps(output: string): string[] {
 }
 
 /** A backend serving a one-module manifest whose source is `layer`. */
-function serveManifest(
-  layer: string,
-): Promise<{ server: Server; url: string }> {
-  const manifest = {
-    version: 2,
-    modules: [{ ...MODULE, path: layer }],
-  };
-  return new Promise((settle) => {
-    const server = createServer((_req, res) => {
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(manifest));
-    });
-    server.listen({ port: 0, host: "127.0.0.1" }, () => {
-      const address = addressOf(server);
-      settle({ server, url: `http://127.0.0.1:${address.port}` });
-    });
-  });
+function serveManifest(layer: string): Promise<Backend> {
+  return startBackend(
+    200,
+    JSON.stringify({ version: 2, modules: [{ ...MODULE, path: layer }] }),
+  );
 }
 
 /**
@@ -81,11 +72,11 @@ const describePosix = process.platform === "win32" ? describe.skip : describe;
 
 let cli: FakePnpmCli;
 let layer: string;
-let backend: { server: Server; url: string };
+let backend: Backend;
 
 function registerInstallAndBuildTests(): void {
   void it("installs as one task and keeps pnpm's own output to itself", async () => {
-    const run = await cli.run(["prepare", "-b", backend.url]);
+    const run = await cli.run(["prepare", "-b", backend.baseUrl]);
 
     assert.equal(run.code, 0, run.stderr);
     assert.equal(run.stdout, "");
@@ -108,7 +99,7 @@ function registerInstallAndBuildTests(): void {
   });
 
   void it("lifts the release age only for the packages that have no mature version", async () => {
-    const run = await cli.run(["prepare", "-b", backend.url], {
+    const run = await cli.run(["prepare", "-b", backend.baseUrl], {
       scenario: "immature-only",
     });
 
@@ -128,7 +119,7 @@ function registerInstallAndBuildTests(): void {
   });
 
   void it("replays the end of a failed install, with paths at their source", async () => {
-    const run = await cli.run(["dev", "-b", backend.url, "-p", "0"], {
+    const run = await cli.run(["dev", "-b", backend.baseUrl, "-p", "0"], {
       setUp: projectHome,
       scenario: "install-fails",
     });
@@ -152,7 +143,7 @@ function registerInstallAndBuildTests(): void {
 
   void it("streams everything behind a gutter in a verbose run", async () => {
     const run = await cli.run(
-      ["dev", "-b", backend.url, "-p", "0", "--verbose"],
+      ["dev", "-b", backend.baseUrl, "-p", "0", "--verbose"],
       { setUp: projectHome, scenario: "install-fails" },
     );
 
@@ -214,7 +205,7 @@ void describePosix("framing pnpm install and the production build", () => {
     backend = await serveManifest(layer);
   });
   after(async () => {
-    await new Promise((settle) => backend.server.close(settle));
+    await closeServer(backend.server);
     cli.dispose();
   });
 
@@ -279,7 +270,7 @@ void describePosix("framing pnpm install and the production build", () => {
   });
 
   void it("keeps only the warnings of a quiet prepare", async () => {
-    const run = await cli.run(["-q", "prepare", "-b", backend.url]);
+    const run = await cli.run(["-q", "prepare", "-b", backend.baseUrl]);
 
     assert.equal(run.code, 0, run.stderr);
     assert.equal(run.stdout, "");

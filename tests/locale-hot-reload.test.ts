@@ -27,6 +27,7 @@ import {
   writeLocaleMessages,
 } from "../src/common";
 import { isCallable, isObjectLike, isText } from "./helpers/guards";
+import { waitUntil } from "./helpers/layer-watch";
 
 type Messages = Record<string, string>;
 
@@ -46,16 +47,8 @@ function isGreeter(
   );
 }
 
-const TIMEOUT_MS = 15_000;
-
-async function eventually(done: () => boolean | Promise<boolean>) {
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (await done()) return;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  assert.fail("the dev server did not pick the regenerated catalogs up");
-}
+const eventually = (done: () => boolean | Promise<boolean>) =>
+  waitUntil(done, "the dev server did not pick the regenerated catalogs up");
 
 async function startFixtureServer(
   workspace: string,

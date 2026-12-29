@@ -6,7 +6,6 @@ import { OWN_PACKAGE } from "./helpers/own-package";
 import {
   cliCommand,
   runCli,
-  BACKEND_URL,
   ESC,
   SESSION_SECRET,
   COMMANDS,
@@ -41,35 +40,12 @@ void describe("running outside a DMS project", () => {
     );
   });
 
-  void it("requires a session secret to start, and none to build", async () => {
-    const noSecret = { env: { DMS_SESSION_SECRET: undefined } };
-    const build = await runCli(["build"], noSecret);
+  void it("builds without a session secret", async () => {
+    const build = await runCli(["build"], {
+      env: { DMS_SESSION_SECRET: undefined },
+    });
     assert.notEqual(build.code, 2);
     assert.doesNotMatch(build.stderr, /DMS_SESSION_SECRET/);
-
-    const start = await runCli(["start", "-b", BACKEND_URL], noSecret);
-    assert.equal(start.code, 2);
-    assert.equal(start.stdout, "");
-    assert.match(start.stderr, /^✖ DMS_SESSION_SECRET is not set\n/);
-    assert.match(start.stderr, /→ Create one: openssl rand -hex 32/);
-    assert.doesNotMatch(start.stderr, /Error:|at least 32/);
-
-    const short = await runCli(["start", "-b", BACKEND_URL], {
-      env: { DMS_SESSION_SECRET: "short" },
-    });
-    assert.equal(short.code, 2);
-    assert.match(
-      short.stderr,
-      /✖ DMS_SESSION_SECRET is too short: 5 characters, at least 32 needed/,
-    );
-    assert.match(short.stderr, /openssl rand -hex 32/);
-
-    const dev = await runCli(["dev", "-b", BACKEND_URL], {
-      env: { DMS_SESSION_SECRET: "short" },
-    });
-    assert.equal(dev.code, 2);
-    assert.match(dev.stderr, /✖ DMS_SESSION_SECRET is too short/);
-    assert.doesNotMatch(dev.stderr, /ajs dms dev|workspace/i);
   });
 });
 

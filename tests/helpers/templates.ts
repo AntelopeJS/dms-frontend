@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { cpSync, readFileSync } from "node:fs";
 import { isJsonObject, type JsonValue } from "../../src/internal/json";
 import { isScalar, isSeq, parseDocument } from "yaml";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { listNames } from "./files";
 
 const TEMPLATE = "templates/vue";
@@ -22,6 +23,23 @@ export function copyEmailRendererFiles(workspace: string): void {
   cpSync(
     join(TEMPLATE, "server/type-guards.mjs"),
     join(workspace, "server/type-guards.mjs"),
+  );
+}
+
+/** Copies the email renderer's template files into `workspace` and builds the e-mail bundle. */
+export function buildEmailRenderer(workspace: string): void {
+  copyEmailRendererFiles(workspace);
+  execFileSync(
+    process.execPath,
+    [
+      resolve("node_modules/vite/bin/vite.js"),
+      "build",
+      "--config",
+      "vite.email.config.ts",
+      "--logLevel",
+      "error",
+    ],
+    { cwd: workspace, stdio: "pipe" },
   );
 }
 

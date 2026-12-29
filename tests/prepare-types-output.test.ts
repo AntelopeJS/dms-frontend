@@ -1,21 +1,15 @@
 import * as assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, win32 } from "node:path";
-import { after, describe, it } from "node:test";
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, join, win32 } from "node:path";
+import { describe, it } from "node:test";
 import { promisify } from "node:util";
 import { runPrepareTypes } from "../src/commands/prepare-types-action";
 import { UsageError } from "../src/common";
+import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { listNames, listTree, readText } from "./helpers/files";
 import { jsonAt, readJson } from "./helpers/json";
+import { writeFile } from "./helpers/layer-watch";
 import { projectTypeErrors } from "./helpers/type-check";
 import {
   assertOutsideSources,
@@ -29,24 +23,11 @@ import {
 import { TYPES_MARKER } from "../src/config";
 import { layerTable } from "../src/prepare-types-relocate";
 
-const roots: string[] = [];
-after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-
-function directory(): string {
-  const root = realpathSync.native(
-    mkdtempSync(join(tmpdir(), "dms-prepare-types-")),
-  );
-  roots.push(root);
-  return root;
-}
+const directory = () => temporaryDirectory("dms-prepare-types-");
 
 function writeTree(root: string, files: Record<string, string>): void {
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), text);
-  }
+  for (const [file, text] of Object.entries(files))
+    writeFile(join(root, file), text);
 }
 
 /** The files `writeRelocatedTypes` reads from a workspace that holds the copy of each module of `ids`. */

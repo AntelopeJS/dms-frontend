@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, cpSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { it } from "node:test";
@@ -9,8 +8,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import type { App, getCurrentInstance } from "vue";
+import { close, listen } from "./fixtures/server-modules";
+import {
+  buildSsrFixtureWorkspace,
+  writeSsrBaseWorkspace,
+} from "./fixtures/ssr-errors-workspace";
 import { isCallable } from "./helpers/guards";
-import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
 const RENDERS = 40;
@@ -123,17 +126,7 @@ void it("releases every server render once it is sent, or its client left", asyn
   let frontend: ReturnType<typeof createServer> | undefined;
   const probe = leakProbe();
   try {
-    cpSync("templates/vue", workspace, { recursive: true });
-    writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
-    writeFileSync(join(workspace, "frontend-paths.generated.json"), "{}");
-    writeFileSync(
-      join(workspace, "generated-frontend-modules.json"),
-      '{"modules":[]}',
-    );
-    writeFileSync(
-      join(workspace, "app-configs.generated.ts"),
-      "export const appConfigs = [];\n",
-    );
+    writeSsrBaseWorkspace(workspace);
     writeFileSync(
       join(workspace, "locales.generated.ts"),
       'export const localeMessages={en:{}};export const supportedLocales=["en"];export const catalogLocale=(locale)=>locale.slice(0,2);export const loadLocaleMessages=async()=>({});export const syncLocaleMessages=()=>{};',
@@ -158,38 +151,12 @@ export const frontendModules=[{options:{public:{}},module:{setup(sdk){
  sdk.registerPage('left',defineComponent({setup(){useProcessHook();useDmsFetch('/held');return()=>h(Widget)}}));
 }}}];`,
     );
-    writeFileSync(
-      join(workspace, "vite.fixture.config.mjs"),
-      `
-import vue from '@vitejs/plugin-vue';
-export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nuxt/ui/'))return ${JSON.stringify(join(workspace, "ui-stub.ts"))}}},vue()],build:{ssr:'ssr-renderer.ts',outDir:'dist/ssr'}};`,
-    );
-    execFileSync(
-      process.execPath,
-      [
-        resolve("node_modules/vite/bin/vite.js"),
-        "build",
-        "--config",
-        "vite.fixture.config.mjs",
-        "--logLevel",
-        "error",
-      ],
-      { cwd: workspace, stdio: "pipe" },
-    );
-    mkdirSync(join(workspace, "dist/client/.vite"), { recursive: true });
-    writeFileSync(
-      join(workspace, "dist/client/index.html"),
-      "<html><head><title>Antelope DMS</title></head><body>__DMS_APP__</body></html>",
-    );
-    writeFileSync(join(workspace, "dist/client/.vite/manifest.json"), "{}");
-    await new Promise<void>((settle) => backend.listen(0, "127.0.0.1", settle));
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
+    buildSsrFixtureWorkspace(workspace);
+    process.env.DMS_API_BASE_URL = await listen(backend);
     Reflect.set(globalThis, "__dmsLeakProbe", probe);
     const site = createServer(await requestHandlerOf(workspace));
     frontend = site;
-    await new Promise<void>((settle) => site.listen(0, "127.0.0.1", settle));
-    const url = `http://127.0.0.1:${addressOf(site).port}`;
+    const url = await listen(site);
     for (let render = 0; render < RENDERS; render += 1) {
       const response = await fetch(`${url}/page?render=${render}`, {
         headers: { accept: "text/html" },
@@ -209,16 +176,7 @@ export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nux
   } finally {
     probe.timers.forEach(clearInterval);
     Reflect.deleteProperty(globalThis, "__dmsLeakProbe");
-    frontend?.closeAllConnections();
-    backend.closeAllConnections();
-    await Promise.all(
-      [frontend, backend].map(
-        (server) =>
-          new Promise<void>((settle) =>
-            server?.listening ? server.close(() => settle()) : settle(),
-          ),
-      ),
-    );
+    await Promise.all([close(frontend), close(backend)]);
     if (previousBackend === undefined) delete process.env.DMS_API_BASE_URL;
     else process.env.DMS_API_BASE_URL = previousBackend;
     if (previousEnvironment === undefined) delete process.env.NODE_ENV;

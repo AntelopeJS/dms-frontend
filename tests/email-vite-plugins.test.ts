@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { it } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
@@ -11,12 +10,8 @@ import {
   writeProjectRoot,
 } from "../src/common";
 import { isFunction, isObjectLike, isText } from "./helpers/guards";
-import { copyEmailRendererFiles } from "./helpers/templates";
-
-function writeFile(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-}
+import { writeFile } from "./helpers/layer-watch";
+import { buildEmailRenderer } from "./helpers/templates";
 
 const BUILD_DECLARATION = `import { defineDmsFrontendBuild } from "#dms/frontend-build";
 
@@ -64,19 +59,7 @@ void it("builds e-mails with the Vite plugins the modules register, given the re
     materializeLayers(workspace, [shop]);
     writeFrontendModuleRegistry(workspace, [shop]);
     writeProjectRoot(workspace, project);
-    copyEmailRendererFiles(workspace);
-    execFileSync(
-      process.execPath,
-      [
-        resolve("node_modules/vite/bin/vite.js"),
-        "build",
-        "--config",
-        "vite.email.config.ts",
-        "--logLevel",
-        "error",
-      ],
-      { cwd: workspace, stdio: "pipe" },
-    );
+    buildEmailRenderer(workspace);
 
     const emailRenderer: unknown = await import(
       pathToFileURL(join(workspace, "dist", "server", "email-renderer.js")).href

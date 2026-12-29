@@ -1,15 +1,10 @@
 import * as assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import { checkClientBundle } from "../src/verify-source-client-bundle";
-
-const roots: string[] = [];
-after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
+import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 
 interface BuiltChunk {
   file: string;
@@ -25,8 +20,7 @@ type BuiltManifest = Record<string, BuiltChunk>;
 const KPI_CARD_SOURCE = "layers/dms-core/app/components/kpi/KpiCard.vue";
 
 function clientBuild(manifest: BuiltManifest): string {
-  const workspace = mkdtempSync(join(tmpdir(), "dms-client-bundle-"));
-  roots.push(workspace);
+  const workspace = temporaryDirectory("dms-client-bundle-");
   const assets = join(workspace, "dist", "client", "assets");
   mkdirSync(assets, { recursive: true });
   mkdirSync(join(workspace, "dist", "client", ".vite"));

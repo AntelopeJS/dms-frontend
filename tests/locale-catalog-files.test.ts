@@ -6,15 +6,9 @@
  * @packageDocumentation
  */
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
@@ -28,6 +22,7 @@ import { clientOutput } from "../templates/vue/client-chunking.mjs";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 import { readText } from "./helpers/files";
 import { isFlag, isObjectLike, isText } from "./helpers/guards";
+import { writeFile } from "./helpers/layer-watch";
 import { isJsonObject, isJsonValue, jsonAt, readJson } from "./helpers/json";
 import { present } from "./helpers/present";
 
@@ -65,11 +60,6 @@ function isManifestChunk(value: unknown): value is ManifestChunk {
   );
 }
 
-function write(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-}
-
 /** Markers only one catalog carries, to find where each one ends up. */
 const ENGLISH = {
   greeting: "Hello",
@@ -79,15 +69,15 @@ const ENGLISH = {
 const FRENCH = { greeting: "Bonjour-french-marker" };
 
 function writeCatalogFixture(workspace: string, layer: ResolvedLayer): void {
-  write(
+  writeFile(
     join(layer.path, "package.json"),
     JSON.stringify({ name: layer.packageName }),
   );
-  write(
+  writeFile(
     join(layer.path, "i18n", "locales", "app-en-GB.json"),
     JSON.stringify(ENGLISH),
   );
-  write(
+  writeFile(
     join(layer.path, "i18n", "locales", "app-fr-FR.json"),
     JSON.stringify(FRENCH),
   );
@@ -108,12 +98,12 @@ void describe("the locale catalogs of a module with layers", () => {
       path: join(root, "layered"),
       packageName: "@fixture/layered",
     };
-    write(
+    writeFile(
       join(layered.path, "package.json"),
       JSON.stringify({ name: layered.packageName }),
     );
     for (const name of ["a", "b"])
-      write(
+      writeFile(
         join(layered.path, "layers", name, "i18n/locales/ui-en-GB.json"),
         JSON.stringify({ title: `from ${name}` }),
       );
@@ -196,7 +186,7 @@ void describe("generated locale catalogs", () => {
   });
 
   void it("keeps every catalog out of the client entry, one file per locale", async () => {
-    write(
+    writeFile(
       join(workspace, "main.ts"),
       'import { loadLocaleMessages } from "./locales.generated";\n' +
         "void loadLocaleMessages(navigator.language).then(console.log);\n",

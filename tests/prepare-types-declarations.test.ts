@@ -12,15 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import {
-  basename,
-  dirname,
-  join,
-  parse,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { basename, join, parse, relative, resolve, sep } from "node:path";
 import { after, describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import { pathToFileURL } from "node:url";
@@ -33,6 +25,7 @@ import {
 import { ViteWarnings } from "../src/vite-output";
 import { toPosixPath } from "../src/common";
 import { listTree, readText } from "./helpers/files";
+import { writeFile } from "./helpers/layer-watch";
 
 const TEMPLATE = resolve("templates", "vue");
 const PRELOADS = [
@@ -385,17 +378,13 @@ async function preparedProject(
   const project = join(top, "ws", "proj");
   const out = workspace([], join(project, ".dms-types"));
   const source = join(project, "shop");
-  const write = (path: string, text: string) => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-  };
   symlinkSync(resolve("node_modules"), join(top, "node_modules"), "junction");
-  write(join(top, "ws", "shared", "ids.ts"), "export type Id = string;\n");
-  write(
+  writeFile(join(top, "ws", "shared", "ids.ts"), "export type Id = string;\n");
+  writeFile(
     join(top, "typings", "flags.d.ts"),
     'export type Flag = "on" | "off";\n',
   );
-  write(
+  writeFile(
     join(top, "ws", "shared-ui", "Badge.vue"),
     [
       '<script setup lang="ts">',
@@ -406,7 +395,7 @@ async function preparedProject(
       "",
     ].join("\n"),
   );
-  write(
+  writeFile(
     join(source, "app", "Cart.vue"),
     [
       '<script setup lang="ts">',
@@ -423,12 +412,12 @@ async function preparedProject(
       "",
     ].join("\n"),
   );
-  write(
+  writeFile(
     join(source, "app", "rows.ts"),
     'import type { Row } from "./Cart.vue";\nimport type { Tone } from "../../../shared-ui/Badge.vue";\nconst tone: Tone = "info";\nexport const rows: Row[] = [{ id: "a", tone, flag: "on" }];\n',
   );
   for (const [path, text] of Object.entries(files))
-    write(join(source, path), text);
+    writeFile(join(source, path), text);
   const layers = [{ path: source, packageName: "@test/shop" }];
   const table = layerTable(out, layers);
   const writeTsconfig = (rootDir: string) =>

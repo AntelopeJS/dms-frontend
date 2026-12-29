@@ -16,6 +16,7 @@ import {
 import { uiKbd } from "../templates/vue/ui-kbd.mjs";
 import * as runtimeModule from "../templates/vue/frontend-module.ts";
 import { readText } from "./helpers/files";
+import { nuxtUiTransform } from "./helpers/ui-transform";
 
 const USE_KBD =
   "/w/node_modules/.pnpm/@nuxt+ui@4.13.1/node_modules/@nuxt/ui/dist/runtime/composables/useKbd.js";
@@ -27,17 +28,7 @@ const NUXT_UI = readText(
   ),
 );
 
-function transform(code: string, id = USE_KBD) {
-  const plugin = uiKbd((file: string) =>
-    file.includes("/node_modules/@nuxt/ui/"),
-  );
-  const context = {
-    error(message: string): never {
-      throw new Error(message);
-    },
-  };
-  return plugin.transform.call(context, code, id);
-}
+const transform = nuxtUiTransform(uiKbd, USE_KBD);
 
 void describe("Nuxt UI's useKbd", () => {
   void it("is routed to the DMS runtime, the shared one kept for the platform", () => {

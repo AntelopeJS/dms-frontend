@@ -1,6 +1,7 @@
 import { renderToString } from "@vue/server-renderer";
-import { type Component, createRenderer, createSSRApp } from "vue";
+import { type Component, createSSRApp } from "vue";
 import * as runtimeModule from "../../templates/vue/frontend-module.ts";
+import { headlessRenderer } from "../helpers/headless-renderer";
 
 const { createDmsFrontendRuntime, provideDmsFrontendRuntime } = runtimeModule;
 
@@ -33,33 +34,8 @@ export function clientApp(runtime: Runtime = createDmsFrontendRuntime()) {
 
 /** Mounts components without a DOM, the way the browser runtime runs them. */
 export function mountRuntime(runtime: Runtime, root: Component) {
-  interface Node {
-    parent: Node | null;
-    children: Node[];
-  }
-  const node = (): Node => ({ parent: null, children: [] });
-  const renderer = createRenderer<Node, Node>({
-    createElement: node,
-    createText: node,
-    createComment: node,
-    setText() {},
-    setElementText() {},
-    patchProp() {},
-    parentNode: (child) => child.parent,
-    nextSibling: () => null,
-    insert(child, parent) {
-      child.parent = parent;
-      parent.children.push(child);
-    },
-    remove(child) {
-      if (!child.parent) return;
-      child.parent.children = child.parent.children.filter(
-        (other) => other !== child,
-      );
-    },
-  });
-  const app = renderer.createApp(root);
+  const app = headlessRenderer().createApp(root);
   provideDmsFrontendRuntime(app, runtime);
-  app.mount(node());
+  app.mount({ parent: null, children: [] });
   return app;
 }

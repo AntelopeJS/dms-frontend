@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { serverReads } from "../templates/vue/server/in-place-render.mjs";
+import { listen } from "./fixtures/server-modules";
 import { requestOf, responseOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
 
 /**
  * A path whose last percent-escape is cut short: Vite's HTML transform and
@@ -15,12 +15,6 @@ import { addressOf } from "./helpers/net";
 const MALFORMED_PATH = "/cloud/projects/%E0%A4%A";
 /** A request the server dropped would otherwise wait forever. */
 const REQUEST_TIMEOUT_MS = 10_000;
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return `http://127.0.0.1:${address.port}`;
-}
 
 type Runtime = typeof import("../templates/vue/server.mjs");
 

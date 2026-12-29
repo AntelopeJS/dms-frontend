@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { uiRequestState } from "../templates/vue/ui-request-state.mjs";
+import { nuxtUiTransform } from "./helpers/ui-transform";
 
 const STUB =
   "/w/node_modules/.pnpm/@nuxt+ui@4.10.0/node_modules/@nuxt/ui/dist/runtime/vue/stubs/base.js";
@@ -23,17 +24,7 @@ export const useState = (key, init) => {
 const hooks = createHooks();
 `;
 
-function transform(code: string, id = STUB) {
-  const plugin = uiRequestState((file: string) =>
-    file.includes("/node_modules/@nuxt/ui/"),
-  );
-  const context = {
-    error(message: string): never {
-      throw new Error(message);
-    },
-  };
-  return plugin.transform.call(context, code, id);
-}
+const transform = nuxtUiTransform(uiRequestState, STUB);
 
 void describe("Nuxt UI's useState", () => {
   void it("keeps its state in the DMS's per-application state", () => {

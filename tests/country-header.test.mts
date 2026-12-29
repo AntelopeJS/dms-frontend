@@ -4,20 +4,14 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { backend } from "../templates/vue/server/auth/backend.mjs";
 import { clientCountryHeader } from "../templates/vue/server/auth/client-ip.mjs";
 import "./fixtures/dms-backend-proxies.mts";
+import { listen } from "./fixtures/server-modules";
 import { requestOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
 
 const ENVIRONMENT = [
   "DMS_API_BASE_URL",
   "DMS_COUNTRY_HEADER",
   "DMS_TRUSTED_PROXY_HOPS",
 ] as const;
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return `http://127.0.0.1:${address.port}`;
-}
 
 function request(headers: Record<string, string>) {
   return requestOf({ headers, remoteAddress: "10.0.0.2" });

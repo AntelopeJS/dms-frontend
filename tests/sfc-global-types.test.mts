@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import ts from "typescript";
@@ -23,15 +16,10 @@ import {
   sfcGlobalTypesWatcher,
   writeSfcGlobalTypes,
 } from "../templates/vue/sfc-global-types.mjs";
+import { writeFixture } from "./fixtures/server-modules";
 import { readText } from "./helpers/files";
 
 registerTS(() => ts);
-
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
 
 const COMPONENT = `<script setup lang="ts">
 defineProps<{

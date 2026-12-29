@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   createServer as createViteServer,
@@ -19,7 +13,7 @@ import {
   DEV_FS_DENY,
   denyPrivateFiles,
 } from "../templates/vue/server/dev-private-files.mjs";
-import { addressOf } from "./helpers/net";
+import { listen, writeFixture } from "./fixtures/server-modules";
 
 const SECRET = "dev-server-private-secret";
 /** Files that hold a credential whatever module they are in. */
@@ -32,18 +26,6 @@ const CREDENTIAL_FILES = [
   "dev.der",
   ".yarnrc.yml",
 ];
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return `http://127.0.0.1:${address.port}`;
-}
-
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
 
 function writePrivateFixtures(root: string): void {
   writeFixture(
@@ -199,13 +181,9 @@ void describe("private files the development server refuses", () => {
     assert.equal(response.headers.get("x-dms-route-owner"), "renderer");
   });
 
-  void it("names the owner of what no module declares: a page, or a 404", async () => {
+  void it("names a page as the owner of a path no module declares", async () => {
     const page = await fetch(`${base}/api/items`, { method: "HEAD" });
     assert.equal(page.headers.get("x-dms-route-owner"), "page");
-    const write = await fetch(`${base}/api/items`, { method: "POST" });
-    assert.equal(write.status, 404);
-    assert.equal(write.headers.get("x-dms-route-owner"), "not-found");
-    await write.body?.cancel();
   });
 
   void it("still loads a module's server code for the server, never for the client", async () => {

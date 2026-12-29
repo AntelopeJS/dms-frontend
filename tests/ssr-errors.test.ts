@@ -4,11 +4,11 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { it } from "node:test";
 import { writeSession } from "../templates/vue/server/auth/session.mjs";
+import { listen } from "./fixtures/server-modules";
 import { writeSsrErrorsWorkspace } from "./fixtures/ssr-errors-workspace";
 import { isNumber, isText } from "./helpers/guards";
 import { responseOf } from "./helpers/http-doubles";
 import { jsonAt, responseJson } from "./helpers/json";
-import { addressOf } from "./helpers/net";
 import { requestHandlerOf } from "./helpers/workspace-server";
 
 async function checkRedirectsAndGuards(base: string): Promise<void> {
@@ -294,16 +294,10 @@ void it("renders setup errors as HTTP errors without corrupting simultaneous suc
   let frontend: ReturnType<typeof createServer> | undefined;
   try {
     writeSsrErrorsWorkspace(workspace, unreadCountPath);
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
+    process.env.DMS_API_BASE_URL = await listen(backend);
     const site = createServer(await requestHandlerOf(workspace));
     frontend = site;
-    await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
-    const address = addressOf(site);
-    const base = `http://127.0.0.1:${address.port}`;
+    const base = await listen(site);
     const [failed, healthy] = await Promise.all([
       fetch(`${base}/throws`, { headers: { accept: "text/html" } }),
       fetch(`${base}/healthy`, { headers: { accept: "text/html" } }),

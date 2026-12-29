@@ -3,14 +3,8 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "./fixtures/dms-backend-proxies.mts";
 import { requestOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return addressOf(server).port;
-}
-
-/** The `x-dms-ui-*` headers among `headers`. */
 function uiHeaders(headers: IncomingHttpHeaders): IncomingHttpHeaders {
   return Object.fromEntries(
     Object.entries(headers).filter(([name]) => name.startsWith("x-dms-ui-")),

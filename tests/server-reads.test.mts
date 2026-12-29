@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { join, resolve } from "node:path";
 import {
   after,
@@ -18,16 +18,11 @@ import {
   type ServerReads,
 } from "../templates/vue/server/in-place-render.mjs";
 import { requestOf, responseOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
+import { listenPort as listen } from "./helpers/net";
 import { templateModule } from "./helpers/template-copy";
 
 const BEARER = "Bearer access-token";
 const ENVIRONMENT = ["DMS_API_BASE_URL", "DMS_SESSION_SECRET"] as const;
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return addressOf(server).port;
-}
 
 /** A server that keeps the headers of each request, and answers JSON or the redirect its path names, but never `/held`. */
 function recorder() {

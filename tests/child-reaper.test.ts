@@ -43,12 +43,12 @@ interface Run {
   workspace: string;
 }
 
-/** Starts the fixture: a run with a reaper, a workspace and a process tree in it. */
-async function startRun(): Promise<Run> {
+/** Starts `fixture`: a run with a reaper, a workspace and a process tree in it. */
+async function startRun(fixture = FIXTURE): Promise<Run> {
   const files = temporaryDirectory("child-reaper-");
   const pidFile = join(files, "tree.pid");
   const workspaceFile = join(files, "workspace");
-  const run = spawn(process.execPath, ["--import", "tsx", FIXTURE], {
+  const run = spawn(process.execPath, ["--import", "tsx", fixture], {
     stdio: "ignore",
     env: {
       ...process.env,
@@ -66,10 +66,13 @@ async function startRun(): Promise<Run> {
     START_TIMEOUT_MS,
   );
   assert.ok(tree, "the child and grandchild started");
-  started.push(...tree);
-  const workspace = readText(workspaceFile);
+  const recorded = readText(workspaceFile).split(" ");
+  const workspace = recorded.at(-1) ?? "";
+  const extra = recorded.length > 1 ? [Number(recorded[0])] : [];
+  const processes = [...extra, ...tree];
+  started.push(...processes);
   workspaces.push(workspace);
-  return { pid: run.pid, tree, workspace };
+  return { pid: run.pid, tree: processes, workspace };
 }
 
 /** Kills `run` with SIGKILL and waits up to 5 s for its tree to end. */
@@ -129,47 +132,14 @@ void describe(
   { skip: process.platform === "win32" },
   () => {
     void it("loses its runner, the runner's children and its workspace within 5 s", async () => {
-      const files = temporaryDirectory("child-reaper-");
-      const pidFile = join(files, "tree.pid");
-      const workspaceFile = join(files, "workspace");
-      const cli = spawn(
-        process.execPath,
-        ["--import", "tsx", RUNNER_CLI_FIXTURE],
-        {
-          stdio: "ignore",
-          env: {
-            ...process.env,
-            DMS_TEST_PID_FILE: pidFile,
-            DMS_TEST_WORKSPACE_FILE: workspaceFile,
-          },
-        },
-      );
-      assert.ok(cli.pid !== undefined, "the CLI started");
-      started.push(cli.pid);
-      const tree = await poll(
-        () =>
-          existsSync(pidFile)
-            ? readText(pidFile).split(" ").map(Number)
-            : undefined,
-        START_TIMEOUT_MS,
-      );
-      assert.ok(tree, "the runner's child and grandchild started");
-      started.push(...tree);
-      const [runnerPid, workspace] = readText(workspaceFile).split(" ");
-      const runner = Number(runnerPid);
-      started.push(runner);
-      workspaces.push(workspace);
-      process.kill(cli.pid, "SIGKILL");
-      const processes = [runner, ...tree];
+      const run = await startRun(RUNNER_CLI_FIXTURE);
+      await killRun(run);
       await poll(
-        () =>
-          processes.some(isPidAlive) || existsSync(workspace)
-            ? undefined
-            : true,
+        () => (existsSync(run.workspace) ? undefined : true),
         REAP_TIMEOUT_MS,
       );
-      assert.deepEqual(processes.filter(isPidAlive), []);
-      assert.equal(existsSync(workspace), false);
+      assert.deepEqual(run.tree.filter(isPidAlive), []);
+      assert.equal(existsSync(run.workspace), false);
     });
   },
 );

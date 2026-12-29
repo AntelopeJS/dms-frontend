@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it, type TestContext } from "node:test";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 
 const SERVER = resolve("templates/vue/server.mjs");
 const READY = /Server ready on http:\/\/127\.0\.0\.1:(\d+)/;
 const BROKEN = "DMS_TEST_VITE_CONFIG_BROKEN";
 const STARTS = "DMS_TEST_VITE_STARTS";
-/** Counts each Vite start in `STARTS`, and fails while `BROKEN` is set. */
 const COUNTING_VITE_CONFIG = `process.env.${STARTS} = String(Number(process.env.${STARTS} ?? 0) + 1);
 if (process.env.${BROKEN}) throw new Error("broken Vite config");
 export default { logLevel: "silent", optimizeDeps: { noDiscovery: true }, server: { watch: null, ws: false } };
@@ -27,11 +26,6 @@ function projectRoot(viteConfig: string): string {
 function removeRoot(root: string): void {
   assert.equal(existsSync(join(root, ".vite")), false, "Vite wrote no cache");
   rmSync(root, { recursive: true, force: true, maxRetries: 5 });
-}
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((settle) => server.listen(0, "127.0.0.1", settle));
-  return `http://127.0.0.1:${addressOf(server).port}`;
 }
 
 /** Starts the server in `root`; the root is removed once the server has exited. */

@@ -52,3 +52,16 @@ export async function eventually(
   }
   assert.fail("the watcher did not apply the change in time");
 }
+
+/** Waits up to 15 s for `done` to hold, failing with `message` otherwise. */
+export async function waitUntil(
+  done: () => boolean | Promise<boolean>,
+  message: string,
+): Promise<void> {
+  const deadline = Date.now() + TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (await done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail(message);
+}

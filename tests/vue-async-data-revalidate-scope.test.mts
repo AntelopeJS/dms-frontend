@@ -5,11 +5,13 @@ import { defineComponent, h, nextTick, ref } from "vue";
 import * as runtimeModule from "../templates/vue/frontend-module.ts";
 import {
   clientApp,
-  deferred,
   mountRuntime,
-  serverRender,
   settle,
   sleep,
+} from "./fixtures/vue-async-data.mts";
+import {
+  deferred,
+  serverRender,
   toggled,
 } from "./helpers/vue-async-revalidate.mts";
 

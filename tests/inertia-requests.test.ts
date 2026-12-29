@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { serverReads } from "../templates/vue/server/in-place-render.mjs";
 import { requestOf, responseOf } from "./helpers/http-doubles";
 import { addressOf } from "./helpers/net";
-import { server } from "./fixtures/inertia";
+import { server, startInertiaServer } from "./fixtures/inertia";
 
 function registerClientLifecycleTests(): void {
   void it("does not write a second response after a client disconnect", async (context) => {
@@ -121,23 +121,11 @@ function registerRoutingTests(): void {
 
   void it("leaves the session, sign-in, e-mail render and tester paths to the modules and the backend", async () => {
     const reached: string[] = [];
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       reached.push(`${request.method} ${request.url}`);
       response.writeHead(404, { "content-type": "application/json" });
       response.end('{"message":"error.page_not_found"}');
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const backendAddress = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${backendAddress.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(frontend);
-    const base = `http://127.0.0.1:${address.port}`;
     try {
       for (const [method, path] of [
         ["POST", "/api/_auth/session"],
@@ -162,8 +150,7 @@ function registerRoutingTests(): void {
       await signIn.body?.cancel();
       assert.equal(reached.at(-1), "POST /api/_dms/tester");
     } finally {
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 }
@@ -181,7 +168,7 @@ void describe("Inertia HTTP protocol", () => {
         { fullSlug: "/privacy", hasAccess: false, publicAccess: true },
       ],
     ]);
-    const backend = createServer((request, response) => {
+    const { base, close } = await startInertiaServer((request, response) => {
       const path = new URL(
         request.url ?? "/",
         "http://backend.local",
@@ -193,18 +180,6 @@ void describe("Inertia HTTP protocol", () => {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ route, layout: {}, shared: {} }));
     });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
-    );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
-    const base = `http://127.0.0.1:${frontendAddress.port}`;
     try {
       const html = await fetch(`${base}/protected?tab=one`, {
         headers: { accept: "text/html" },
@@ -237,8 +212,7 @@ void describe("Inertia HTTP protocol", () => {
       assert.equal(publicDeniedRoute.status, 200);
       assert.equal(publicDeniedRoute.headers.get("x-inertia"), "true");
     } finally {
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 });

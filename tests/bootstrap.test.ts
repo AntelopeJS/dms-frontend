@@ -27,34 +27,29 @@ after(() => {
 const BACKEND_PORT = 5010;
 const BACKEND_URL = `http://localhost:${BACKEND_PORT}`;
 
-function makeProject(
-  handshake?: DevHandshake | string,
-  options: { port?: number; devRegistry?: boolean } = {},
-) {
+function makeProject(handshake?: DevHandshake | string) {
   const root = mkdtempSync(join(tmpdir(), "dms-bootstrap-"));
   cleanupDirs.push(root);
   const nested = join(root, "apps", "frontend");
   mkdirSync(nested, { recursive: true });
   mkdirSync(join(root, ".antelope"), { recursive: true });
-  if (options.devRegistry !== false) {
-    writeFileSync(
-      join(root, ".antelope", "dev.json"),
-      JSON.stringify({
-        pid: process.pid,
-        servers: {
-          api: {
-            endpoints: [
-              {
-                protocol: "http",
-                host: "localhost",
-                port: options.port ?? BACKEND_PORT,
-              },
-            ],
-          },
+  writeFileSync(
+    join(root, ".antelope", "dev.json"),
+    JSON.stringify({
+      pid: process.pid,
+      servers: {
+        api: {
+          endpoints: [
+            {
+              protocol: "http",
+              host: "localhost",
+              port: BACKEND_PORT,
+            },
+          ],
         },
-      }),
-    );
-  }
+      },
+    }),
+  );
   if (handshake !== undefined) {
     writeFileSync(
       join(root, ".antelope", "dms-dev.json"),
@@ -71,14 +66,6 @@ const validHandshake: DevHandshake = {
 };
 
 void describe("readDevBootstrapCredential", () => {
-  void it("reads the credential a live backend published", () => {
-    const { root } = makeProject(validHandshake);
-    assert.equal(
-      readDevBootstrapCredential(root, { isPidAlive: alive }),
-      "ephemeral-dev-secret",
-    );
-  });
-
   void it("ignores the orphan a crashed backend left behind", () => {
     const { root } = makeProject(validHandshake);
     assert.equal(

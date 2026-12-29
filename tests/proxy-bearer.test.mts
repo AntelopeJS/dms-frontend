@@ -33,7 +33,6 @@ const METADATA_PATHS = [
 
 type Received = { method: string; url: string; headers: IncomingHttpHeaders };
 
-/** What the backend double saw, and the event streams it holds open. */
 type BackendState = { received: Received[]; openStreams: ServerResponse[] };
 
 const backendState: BackendState = { received: [], openStreams: [] };

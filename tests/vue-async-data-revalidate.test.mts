@@ -5,13 +5,11 @@ import * as runtimeModule from "../templates/vue/frontend-module.ts";
 import { isNumber } from "../src/internal/guards";
 import {
   clientApp,
-  deferred,
   mountRuntime,
   settle,
   sleep,
-  toggled,
-  until,
-} from "./helpers/vue-async-revalidate.mts";
+} from "./fixtures/vue-async-data.mts";
+import { deferred, toggled, until } from "./helpers/vue-async-revalidate.mts";
 
 const { createDmsFrontendRuntime, useDmsAsyncData } = runtimeModule;
 

@@ -9,11 +9,8 @@ import { temporaryDirectory } from "../fixtures/temporary-directory.mts";
 import { isObjectLike } from "../../src/internal/guards";
 import { isNumber, isText } from "../helpers/guards";
 import { boundAddress } from "../helpers/net";
-export const repository = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../..",
-);
-export const builtEntry = join(repository, "dist/index.js");
+const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const builtEntry = join(repository, "dist/index.js");
 /**
  * The CLI the runs spawn. CI builds before testing and sets DMS_PREBUILT, so
  * the runs take the compiled CLI, which starts several times faster than the
@@ -29,7 +26,7 @@ export const cliCommand =
         join(repository, "src/index.ts"),
       ];
 
-export interface CliResult {
+interface CliResult {
   code: number;
   stdout: string;
   stderr: string;
@@ -37,7 +34,7 @@ export interface CliResult {
   sandbox: string;
 }
 
-export interface RunCliOptions {
+interface RunCliOptions {
   /** Files written into the sandbox (cwd and HOME) before the CLI starts. */
   files?: Record<string, string>;
   /** Variables layered onto the child environment; undefined removes one. */
@@ -46,7 +43,7 @@ export interface RunCliOptions {
   isTerminal?: boolean;
 }
 
-export const TERMINAL_STDERR = import.meta.resolve("./terminal-stderr.mjs");
+const TERMINAL_STDERR = import.meta.resolve("./terminal-stderr.mjs");
 
 interface ExecFailure {
   code?: number | string | null;
@@ -99,9 +96,6 @@ export async function runCli(
     ANTELOPEJS_QUIET: undefined,
     ...options.env,
   };
-  for (const [name, value] of Object.entries(env)) {
-    if (value === undefined) delete env[name];
-  }
   try {
     const { stdout, stderr } = await promisify(execFile)(
       process.execPath,

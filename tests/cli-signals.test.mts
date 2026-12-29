@@ -9,14 +9,17 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { readText } from "./helpers/files";
+import {
+  type Backend,
+  closeServer,
+  startBackend,
+} from "./helpers/manifest-backend";
 import { OWN_PACKAGE } from "./helpers/own-package";
-import { addressOf } from "./helpers/net";
 import { present } from "./helpers/present";
 
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -178,33 +181,26 @@ async function startServer(backendUrl: string, ownGroup = false) {
 }
 
 /** A backend serving a one-module manifest, for `dev` to set up from. */
-function serveManifest(): Promise<{ server: Server; url: string }> {
+function serveManifest(): Promise<Backend> {
   const layer = mkdtempSync(join(scratch, "layer-"));
   writeFileSync(
     join(layer, "package.json"),
     JSON.stringify({ name: "signals-layer" }),
   );
-  const manifest = {
-    version: 2,
-    modules: [
-      {
-        name: "signals-layer",
-        priority: 0,
-        renderer: { name: "vue", version: "3" },
-        path: layer,
-      },
-    ],
-  };
-  return new Promise((settle) => {
-    const server = createServer((_req, res) => {
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(manifest));
-    });
-    server.listen({ port: 0, host: "127.0.0.1" }, () => {
-      const address = addressOf(server);
-      settle({ server, url: `http://127.0.0.1:${address.port}` });
-    });
-  });
+  return startBackend(
+    200,
+    JSON.stringify({
+      version: 2,
+      modules: [
+        {
+          name: "signals-layer",
+          priority: 0,
+          renderer: { name: "vue", version: "3" },
+          path: layer,
+        },
+      ],
+    }),
+  );
 }
 
 /**
@@ -385,7 +381,7 @@ function registerQuietAndInstallTests(): void {
         args: [
           "dev",
           "-b",
-          backend.url,
+          backend.baseUrl,
           "-p",
           "0",
           "--project",
@@ -406,7 +402,7 @@ function registerQuietAndInstallTests(): void {
       assert.doesNotMatch(run.output(), /Setup failed/);
       await assertTreeGone(pids);
     } finally {
-      await new Promise((settle) => backend.server.close(settle));
+      await closeServer(backend.server);
     }
   });
 }
@@ -434,7 +430,7 @@ void describeSignals(
           args: [
             "dev",
             "-b",
-            backend.url,
+            backend.baseUrl,
             "-p",
             "0",
             "--project",
@@ -451,7 +447,7 @@ void describeSignals(
         assert.doesNotMatch(run.output(), /ajs dms dev|stopped|Stopped|[✔■–]/);
         await assertTreeGone(pids);
       } finally {
-        await new Promise((settle) => backend.server.close(settle));
+        await closeServer(backend.server);
       }
     });
 

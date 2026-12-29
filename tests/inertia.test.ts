@@ -1,9 +1,7 @@
 import * as assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { describe, it } from "node:test";
 import { requestOf, responseOf } from "./helpers/http-doubles";
-import { addressOf } from "./helpers/net";
-import { server } from "./fixtures/inertia";
+import { server, startInertiaServer } from "./fixtures/inertia";
 
 function registerPageTests(): void {
   void it("returns the required page object", async () => {
@@ -59,38 +57,26 @@ function registerPageTests(): void {
   });
 
   void it("keeps session-bearing responses out of shared caches", async () => {
-    const backend = createServer((_request, response) => {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end('{"route":{},"layout":{}}');
-    });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
+    const { base, runtime, close } = await startInertiaServer(
+      (_request, response) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end('{"route":{},"layout":{}}');
+      },
     );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
     try {
-      const response = await fetch(
-        `http://127.0.0.1:${frontendAddress.port}/articles`,
-        { headers: { "x-inertia": "true" } },
-      );
+      const response = await fetch(`${base}/articles`, {
+        headers: { "x-inertia": "true" },
+      });
       assert.equal(response.headers.get("cache-control"), "private, no-cache");
       await response.body?.cancel();
-      const html = await fetch(
-        `http://127.0.0.1:${frontendAddress.port}/articles`,
-        { headers: { accept: "text/html" } },
-      );
+      const html = await fetch(`${base}/articles`, {
+        headers: { accept: "text/html" },
+      });
       assert.equal(html.headers.get("cache-control"), "private, no-cache");
       assert.match(html.headers.get("content-type") ?? "", /^text\/html/);
       await html.body?.cancel();
     } finally {
-      frontend.close();
-      backend.close();
+      close();
     }
     assert.deepEqual(runtime.htmlHeaders(), {
       "cache-control": "private, no-cache",
@@ -159,33 +145,21 @@ void describe("Inertia HTTP protocol", () => {
 
   void it("forces a full visit when the deployed asset version changed", async () => {
     let backendRequests = 0;
-    const backend = createServer((_request, response) => {
-      backendRequests += 1;
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end('{"route":{},"layout":{}}');
-    });
-    await new Promise<void>((resolve) =>
-      backend.listen(0, "127.0.0.1", resolve),
+    const { base, runtime, close } = await startInertiaServer(
+      (_request, response) => {
+        backendRequests += 1;
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end('{"route":{},"layout":{}}');
+      },
     );
-    const address = addressOf(backend);
-    process.env.DMS_API_BASE_URL = `http://127.0.0.1:${address.port}`;
-    const runtime = await server;
-    const frontend = createServer(runtime.handleRequestSafely);
-    await new Promise<void>((resolve) =>
-      frontend.listen(0, "127.0.0.1", resolve),
-    );
-    const frontendAddress = addressOf(frontend);
     try {
-      const response = await fetch(
-        `http://127.0.0.1:${frontendAddress.port}/articles?tab=recent`,
-        {
-          headers: {
-            "x-inertia": "true",
-            "x-inertia-version": "stale-assets",
-          },
-          redirect: "manual",
+      const response = await fetch(`${base}/articles?tab=recent`, {
+        headers: {
+          "x-inertia": "true",
+          "x-inertia-version": "stale-assets",
         },
-      );
+        redirect: "manual",
+      });
       assert.equal(response.status, 409);
       assert.equal(
         response.headers.get("x-inertia-location"),
@@ -198,8 +172,7 @@ void describe("Inertia HTTP protocol", () => {
       assert.equal(response.headers.get("x-inertia"), null);
       assert.equal(backendRequests, 0);
     } finally {
-      frontend.close();
-      backend.close();
+      close();
     }
   });
 });

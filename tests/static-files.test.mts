@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 import { present } from "./helpers/present";
 
 const FONT = Buffer.from("wOF2 font bytes");
@@ -168,9 +168,7 @@ void describe("the files of the build", () => {
       response.end();
     });
     server = site;
-    await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
-    const address = addressOf(site);
-    base = `http://127.0.0.1:${address.port}`;
+    base = await listen(site);
   });
 
   after(async () => {

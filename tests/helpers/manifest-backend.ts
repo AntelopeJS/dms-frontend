@@ -1,4 +1,5 @@
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import type { Server as NetServer } from "node:net";
 import type { Manifest } from "../../src/common";
 import { addressOf } from "./net";
 
@@ -46,7 +47,7 @@ export function startBackend(status = 200, answer?: string): Promise<Backend> {
   });
 }
 
-export function closeServer(server: Server): Promise<void> {
+export function closeServer(server: NetServer): Promise<void> {
   return new Promise((resolve) => {
     server.close(() => resolve());
   });

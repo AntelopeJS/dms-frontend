@@ -4,16 +4,10 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { addressOf } from "./helpers/net";
+import { listen } from "./fixtures/server-modules";
 
 const UNREAD_COUNT_PATH = "/settings/user/notifications/unread-count";
 const MEDIA_PATH = "/media/asset-1/photo.webp";
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = addressOf(server);
-  return `http://127.0.0.1:${address.port}`;
-}
 
 void describe("files the development server serves", () => {
   const root = realpathSync.native(

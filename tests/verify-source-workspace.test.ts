@@ -1,36 +1,16 @@
 import * as assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { CliError } from "@antelopejs/core/cli";
 import type { ResolvedLayer } from "../src/common";
 import { materializeWorkspace } from "../src/verify-source-workspace";
 import { vitePluginContext } from "../templates/vue/frontend-build-loader";
+import { temporaryDirectory as directory } from "./fixtures/temporary-directory.mts";
 import { listTree } from "./helpers/files";
 import { jsonAt, readJson } from "./helpers/json";
 import { isText } from "./helpers/guards";
 import { isPlainObject } from "../src/internal/plain-object";
-
-const roots: string[] = [];
-after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-
-function directory(prefix: string): string {
-  const root = realpathSync(
-    realpathSync.native(mkdtempSync(join(tmpdir(), prefix))),
-  );
-  roots.push(root);
-  return root;
-}
 
 /** A pnpm lockfile whose `overrides:` section holds `lines`, as pnpm writes it. */
 function lockfile(...lines: string[]): string {

@@ -10,7 +10,6 @@ import {
   describeManifestVersion,
   fetchManifest,
   type Manifest,
-  type ManifestCacheUse,
   ManifestRefusedError,
   ManifestUnauthorizedError,
   resolveManifest,
@@ -383,11 +382,10 @@ void describe("resolveManifest with a cached manifest", () => {
   async function resolveAgainst(
     workspace: string,
     status = 200,
-    cacheUse: ManifestCacheUse = "fallback",
   ): Promise<ReturnType<typeof resolveManifest>> {
     const { server, baseUrl } = await startBackend(status);
     try {
-      return await resolveManifest(workspace, baseUrl, cacheUse);
+      return await resolveManifest(workspace, baseUrl, "fallback");
     } finally {
       await closeServer(server);
     }

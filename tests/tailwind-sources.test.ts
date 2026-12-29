@@ -1,16 +1,12 @@
 import * as assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { Scanner } from "@tailwindcss/oxide";
 import { copyStaticTemplates, writeDmsMainCss } from "../src/common";
 import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
-
-function write(file: string, content: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, content);
-}
+import { writeFile as write } from "./helpers/layer-watch";
 
 /**
  * The words a Tailwind entry stylesheet of the workspace finds by itself, as

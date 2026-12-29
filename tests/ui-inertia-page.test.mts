@@ -1,20 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { uiInertiaPage } from "../templates/vue/ui-inertia-page.mjs";
+import { nuxtUiTransform } from "./helpers/ui-transform";
 
 const NUXT_UI = "/w/node_modules/@nuxt/ui/dist/runtime/vue/stubs/inertia.js";
-
-function transform(code: string, id = NUXT_UI) {
-  const plugin = uiInertiaPage((file: string) =>
-    file.includes("/node_modules/@nuxt/ui/"),
-  );
-  const context = {
-    error(message: string): never {
-      throw new Error(message);
-    },
-  };
-  return plugin.transform.call(context, code, id);
-}
+const transform = nuxtUiTransform(uiInertiaPage, NUXT_UI);
 
 void describe("Nuxt UI's reads of Inertia's page", () => {
   void it("read the DMS's per-request page instead", () => {

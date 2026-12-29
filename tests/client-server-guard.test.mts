@@ -1,28 +1,17 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { build } from "vite";
 import {
   isServerSource,
   rejectServerSourcesInClient,
 } from "../templates/vue/client-server-guard.mjs";
+import { writeFixture } from "./fixtures/server-modules";
 import { readText, listTree } from "./helpers/files";
 
 const SECRET_MARKER = "server-only-secret-marker";
-
-function writeFixture(root: string, path: string, content: string): void {
-  const destination = join(root, path);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, content);
-}
 
 /** A workspace whose single module has a server/ directory and a dms.server.ts. */
 function createWorkspace() {

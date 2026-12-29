@@ -1,19 +1,13 @@
 import * as assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
   dependencyRoots,
   packagePaths,
   readManifest,
 } from "../src/prepare-types-packages";
+import { temporaryDirectory } from "./fixtures/temporary-directory.mts";
 
 const ROOT = "./node_modules/pkg";
 
@@ -154,18 +148,7 @@ void describe("dependencyRoots", () => {
   });
 });
 
-const roots: string[] = [];
-after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-
-function directory(): string {
-  const root = realpathSync.native(
-    mkdtempSync(join(tmpdir(), "dms-prepare-types-packages-")),
-  );
-  roots.push(root);
-  return root;
-}
+const directory = () => temporaryDirectory("dms-prepare-types-packages-");
 
 void describe("readManifest", () => {
   void it("reads typings as the top-level types, and the exports", () => {

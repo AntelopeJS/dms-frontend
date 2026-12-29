@@ -2,11 +2,8 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-/** Materializes the renderer template into `workspace` with the stubs and pages the SSR error scenarios render. */
-export function writeSsrErrorsWorkspace(
-  workspace: string,
-  unreadCountPath: string,
-): void {
+/** Copies the renderer template into `workspace` with default generated stubs. */
+export function writeSsrBaseWorkspace(workspace: string): void {
   cpSync("templates/vue", workspace, { recursive: true });
   writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
   writeFileSync(join(workspace, "frontend-paths.generated.json"), "{}");
@@ -26,6 +23,52 @@ export function writeSsrErrorsWorkspace(
     join(workspace, "ui-stub.ts"),
     `import {h} from 'vue'; export const useAppConfig=()=>({});export const useToast=()=>({add(){}});export const en={code:"en"};export const fr={code:"fr"};export default {install(){},setup(_,{slots}){return()=>h('div',null,slots.default?.())}};`,
   );
+}
+
+/** Runs Vite build in `workspace` with `config`. */
+export function runViteBuild(workspace: string, config: string): void {
+  execFileSync(
+    process.execPath,
+    [
+      resolve("node_modules/vite/bin/vite.js"),
+      "build",
+      "--config",
+      config,
+      "--logLevel",
+      "error",
+    ],
+    { cwd: workspace, stdio: "pipe" },
+  );
+}
+
+/** Builds the SSR renderer bundle in `workspace` with `@nuxt/ui/*` stubbed to `ui-stub.ts`. */
+export function buildSsrRendererFixture(workspace: string): void {
+  writeFileSync(
+    join(workspace, "vite.fixture.config.mjs"),
+    `
+import vue from '@vitejs/plugin-vue';
+export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nuxt/ui/'))return ${JSON.stringify(join(workspace, "ui-stub.ts"))}}},vue()],build:{ssr:'ssr-renderer.ts',outDir:'dist/ssr'}};`,
+  );
+  runViteBuild(workspace, "vite.fixture.config.mjs");
+}
+
+/** Builds the SSR renderer bundle and writes a minimal `dist/client` shell in `workspace`. */
+export function buildSsrFixtureWorkspace(workspace: string): void {
+  buildSsrRendererFixture(workspace);
+  mkdirSync(join(workspace, "dist/client/.vite"), { recursive: true });
+  writeFileSync(
+    join(workspace, "dist/client/index.html"),
+    "<html><head><title>Antelope DMS</title></head><body>__DMS_APP__</body></html>",
+  );
+  writeFileSync(join(workspace, "dist/client/.vite/manifest.json"), "{}");
+}
+
+/** Materializes the renderer template into `workspace` with the stubs and pages the SSR error scenarios render. */
+export function writeSsrErrorsWorkspace(
+  workspace: string,
+  unreadCountPath: string,
+): void {
+  writeSsrBaseWorkspace(workspace);
   writeFileSync(
     join(workspace, "frontend-modules.generated.ts"),
     `
@@ -68,30 +111,7 @@ export const frontendModules=[{options:{public:{}},module:{setup(sdk){
  sdk.registerErrorPage(defineComponent({props:['error'],setup(props){return()=>h('main',{id:'error'},props.error.statusCode+': '+(props.error.message??'no message')+' / '+(props.error.statusMessage??'no status message'))}}));
 }}}];`,
   );
-  writeFileSync(
-    join(workspace, "vite.fixture.config.mjs"),
-    `
-import vue from '@vitejs/plugin-vue';
-export default {plugins:[{name:'fixture-ui',resolveId(id){if(id.startsWith('@nuxt/ui/'))return ${JSON.stringify(join(workspace, "ui-stub.ts"))}}},vue()],build:{ssr:'ssr-renderer.ts',outDir:'dist/ssr'}};`,
-  );
-  execFileSync(
-    process.execPath,
-    [
-      resolve("node_modules/vite/bin/vite.js"),
-      "build",
-      "--config",
-      "vite.fixture.config.mjs",
-      "--logLevel",
-      "error",
-    ],
-    { cwd: workspace, stdio: "pipe" },
-  );
-  mkdirSync(join(workspace, "dist/client/.vite"), { recursive: true });
-  writeFileSync(
-    join(workspace, "dist/client/index.html"),
-    "<html><head><title>Antelope DMS</title></head><body>__DMS_APP__</body></html>",
-  );
-  writeFileSync(join(workspace, "dist/client/.vite/manifest.json"), "{}");
+  buildSsrFixtureWorkspace(workspace);
   mkdirSync(join(workspace, "dist/server-modules"), { recursive: true });
   writeFileSync(
     join(workspace, "dist/server-modules/server-modules.generated.js"),

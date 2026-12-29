@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 import { connect, createServer, Server } from "node:net";
 import { describe, it } from "node:test";
 import { reserveFreePort, reservePort } from "../src/ports";
+import { closeServer } from "./helpers/manifest-backend";
 import { boundAddress } from "./helpers/net";
 
 function occupyPort(port = 0): Promise<{ server: Server; port: number }> {
@@ -16,12 +17,6 @@ function occupyPort(port = 0): Promise<{ server: Server; port: number }> {
       }
       resolve({ server, port: address.port });
     });
-  });
-}
-
-function closeServer(server: Server): Promise<void> {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
   });
 }
 
