@@ -23,6 +23,7 @@ import {
   vitePluginContext,
   vitePlugins,
 } from "./frontend-build-loader.ts";
+import { oneAutoImportRescanAtATime } from "./auto-import-rescans.mjs";
 import { autoImportSources } from "./auto-imports.mjs";
 import { frontendBuilds } from "./frontend-builds.generated.ts";
 import { orderHeadForFirstPaint } from "./head-order.mjs";
@@ -285,29 +286,32 @@ export default defineConfig({
       import.meta.dirname,
       sfcGlobalTypesFile,
     ),
-    ui({
-      router: "inertia",
-      icon: {
-        clientBundle: {
-          scan: {
-            globInclude: iconScanGlobs(
-              import.meta.dirname,
-              frontendSourceRoots,
-            ),
+    oneAutoImportRescanAtATime(
+      ui({
+        router: "inertia",
+        icon: {
+          clientBundle: {
+            scan: {
+              globInclude: iconScanGlobs(
+                import.meta.dirname,
+                frontendSourceRoots,
+              ),
+            },
           },
         },
-      },
-      components: { dirs: [] },
-      autoImport: {
-        dirs: importDirectories,
-        dirsScanOptions: { types: true },
-        imports: autoImportSources(
-          normalizePath(resolve(import.meta.dirname, "frontend-module.ts")),
-        ),
-        dts: "auto-imports.d.ts",
-        vueTemplate: true,
-      },
-    }),
+        components: { dirs: [] },
+        autoImport: {
+          dirs: importDirectories,
+          dirsScanOptions: { types: true },
+          imports: autoImportSources(
+            normalizePath(resolve(import.meta.dirname, "frontend-module.ts")),
+          ),
+          dts: "auto-imports.d.ts",
+          vueTemplate: true,
+        },
+      }),
+      importDirectories,
+    ),
     paintBeforeHydrate(),
     bundleServerDependencies(),
     ...vitePlugins(registry.modules, frontendBuilds, pluginContext),

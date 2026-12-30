@@ -130,6 +130,7 @@ export const TEMPLATE_FILES: ReadonlyArray<readonly [string, string]> = [
   ["trim-slashes.mjs", "trim-slashes.mjs"],
   ["icon-scan.mjs", "icon-scan.mjs"],
   ["auto-imports.mjs", "auto-imports.mjs"],
+  ["auto-import-rescans.mjs", "auto-import-rescans.mjs"],
   ["ui-kbd.mjs", "ui-kbd.mjs"],
   ["ui-lazy-icons.mjs", "ui-lazy-icons.mjs"],
   ["email-renderer.ts", "email-renderer.ts"],
