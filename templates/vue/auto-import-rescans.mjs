@@ -24,6 +24,8 @@ import { isFunction } from "./server/type-guards.mjs";
  * starts a rescan, and only such a change. One rescan runs at a time; changes
  * that arrive during it start one more rescan after it, which reads the files
  * as they are then. Each change's update waits for the rescan that reads it.
+ * Plugins without the auto-import plugin, as with `autoImport: false`, are
+ * returned as they are.
  *
  * @template {import("vite").Plugin | import("vite").Plugin[]} Plugins
  * @param {Plugins} plugins what `@nuxt/ui`'s `ui()` returns
@@ -35,10 +37,7 @@ export function oneAutoImportRescanAtATime(plugins, dirs) {
     .flat()
     .find(({ name }) => name === "unplugin-auto-import");
   const rescan = plugin?.handleHotUpdate;
-  if (!plugin || !isFunction(rescan))
-    throw new Error(
-      "@nuxt/ui returned no unplugin-auto-import hot update hook",
-    );
+  if (!plugin || !isFunction(rescan)) return plugins;
   const globs = dirs.map(({ glob }) => glob);
   const scanned = createFilter(
     globs.filter((glob) => !glob.startsWith("!")),
