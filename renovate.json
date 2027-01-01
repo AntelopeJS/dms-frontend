@@ -8,6 +8,12 @@
       "matchPackageNames": ["oxc-parser", "@oxc-parser/*"],
       "matchUpdateTypes": ["minor"],
       "groupName": "oxc-parser"
+    },
+    {
+      "description": "@nuxt/ui carries a pnpm patch named after its exact version, and a bump that needs the patch moved gets no lockfile, so it gets its own pull request, out of the grouped non-major one",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@nuxt/ui"],
+      "groupName": "Nuxt UI"
     }
   ]
 }
