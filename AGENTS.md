@@ -17,7 +17,7 @@ knip skips `templates/**`, which resolves against the consumer's dependencies. o
 
 - `@antelopejs/core` is a peer dependency (`~1.27.0`).
 - `@vueuse/core` stays pinned at `14.4.0`: `templates/vue/patches/@vueuse__core@14.4.0.patch` is applied to that exact version.
-- `@nuxt/ui` stays pinned at `4.13.1` in `templates/vue/package.json`: `templates/vue/pnpm-workspace.yaml` applies `patches/@nuxt__ui@4.13.1.patch` to that exact version.
+- `@nuxt/ui` stays pinned at `4.13.3` in `templates/vue/package.json`: `templates/vue/pnpm-workspace.yaml` applies `patches/@nuxt__ui@4.13.3.patch` to that exact version.
 - `pnpm lint` runs `docs:reference:check`, which fails when the environment table in `docs/3.configuration.md` differs from `ajs dms help environment`.
 
 ## Tests

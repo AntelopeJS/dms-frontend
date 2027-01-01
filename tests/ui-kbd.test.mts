@@ -19,7 +19,7 @@ import { readText } from "./helpers/files";
 import { nuxtUiTransform } from "./helpers/ui-transform";
 
 const USE_KBD =
-  "/w/node_modules/.pnpm/@nuxt+ui@4.13.1/node_modules/@nuxt/ui/dist/runtime/composables/useKbd.js";
+  "/w/node_modules/.pnpm/@nuxt+ui@4.13.3/node_modules/@nuxt/ui/dist/runtime/composables/useKbd.js";
 
 /** The useKbd.js of the installed Nuxt UI, the release the template pins. */
 const NUXT_UI = readText(
