@@ -17,7 +17,7 @@ knip skips `templates/**`, which resolves against the consumer's dependencies. o
 
 - `@antelopejs/core` is a peer dependency (`~1.27.0`).
 - `@vueuse/core` stays pinned at `14.4.0`: `templates/vue/patches/@vueuse__core@14.4.0.patch` is applied to that exact version.
-- `@nuxt/ui` stays pinned at `4.13.1` in `templates/vue/package.json`: `templates/vue/pnpm-workspace.yaml` applies `patches/@nuxt__ui@4.13.1.patch` to that exact version.
+- `@nuxt/ui` stays pinned at `4.13.3` in `templates/vue/package.json`: `templates/vue/pnpm-workspace.yaml` applies `patches/@nuxt__ui@4.13.3.patch` to that exact version.
 - `pnpm lint` runs `docs:reference:check`, which fails when the environment table in `docs/3.configuration.md` differs from `ajs dms help environment`.
 
 ## Tests
@@ -56,12 +56,12 @@ No tool checks these:
 - A no-upward import rule rejects same-tier peers; probe it with an import.
 - A finding only an evasion or a patched internal can trigger goes under Attention and never blocks.
 
+### Public surface
+
+Never remove a public option, export, prop, route or feature that works because none of our repos uses it. Only a true duplicate or something with no effect may go, at a breaking version with an upgrade note.
+
 ### Suppressions
 
 `guardrails.suppressions.json` caps lint directives, `@ts-expect-error`, `SAFETY:` comments and rules a lint config turns off. Over a cap, fix the code or remove another suppression of that kind; only the operator raises a number. After removing suppressions, run `pnpm run suppressions:update` and commit the file.
-
-### Budgets
-
-`guardrails.budgets.json` holds performance budgets, every number a ceiling the tests read. Bring a measurement back under its budget; a pull request that raises one fails `checks` unless a commit message or the pull request body has a `Budget-Raise: <reason>` line.
 
 <!-- antelopejs-guardrails:end -->
