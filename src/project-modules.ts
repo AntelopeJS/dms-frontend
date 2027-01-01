@@ -290,7 +290,7 @@ export async function loadProjectConfig(
       id,
       {
         ...module,
-        folder: moduleFolder(projectDir, loaded.cacheFolder, module.source),
+        folder: moduleFolder(projectDir, loaded.cacheFolder, id, module.source),
       },
     ]),
   );

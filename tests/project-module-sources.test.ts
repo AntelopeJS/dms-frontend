@@ -7,6 +7,11 @@ import { readProjectFrontendModules } from "../src/project-modules";
 
 const CACHE_FOLDER = ".antelope/cache";
 const GIT_REMOTE = "git@github.com:Fixture/Git-Module.git";
+const OLD_GIT_REMOTE = "https://github.com/Fixture/Old-Git-Module.git";
+/** Where core 1.27.2 clones the `git` module: the 12 first hex digits of sha256('["git@github.com:Fixture/Git-Module.git","git"]') end it. */
+const GIT_CLONE = "git_github_com_Fixture_Git_Module_git_66378b054452";
+/** Where core 1.27.1 cloned the `old-git` module, named after its remote alone. */
+const OLD_GIT_CLONE = "https___github_com_Fixture_Old_Git_Module_git";
 
 function writeModule(folder: string, layerName: string): void {
   mkdirSync(join(folder, "frontend-vue"), { recursive: true });
@@ -58,10 +63,8 @@ function writeProject(project: string): void {
     join(project, CACHE_FOLDER, "@fixture", "cached-module@1.0.0"),
     "@fixture/cached",
   );
-  writeModule(
-    join(project, CACHE_FOLDER, "git_github_com_Fixture_Git_Module_git"),
-    "@fixture/git",
-  );
+  writeModule(join(project, CACHE_FOLDER, GIT_CLONE), "@fixture/git");
+  writeModule(join(project, CACHE_FOLDER, OLD_GIT_CLONE), "@fixture/old-git");
   writeModule(
     join(project, CACHE_FOLDER, "@fixture", "legacy-module"),
     "@fixture/legacy",
@@ -77,7 +80,8 @@ function writeProject(project: string): void {
     installed: { source: { type: "package", package: "@fixture/installed-module", version: "1.0.0" } },
     cached: { source: { type: "package", package: "@fixture/cached-module", version: "1.0.0" } },
     legacy: { source: { type: "package", package: "@fixture/legacy-module", version: "1.0.0" } },
-    git: { source: { type: "git", remote: "${GIT_REMOTE}" } },`,
+    git: { source: { type: "git", remote: "${GIT_REMOTE}" } },
+    "old-git": { source: { type: "git", remote: "${OLD_GIT_REMOTE}" } },`,
   );
 }
 
@@ -122,7 +126,7 @@ void describe("a module's frontend is found wherever AntelopeJS installs its sou
   const root = mkdtempSync(join(tmpdir(), "dms-module-sources-"));
   after(() => rmSync(root, { recursive: true, force: true }));
 
-  void it("loads the frontend of a local, an installed, a cached and a git module, and none from an unversioned cache folder", async () => {
+  void it("loads the frontend of a local, an installed, a cached and a git module cloned by core 1.27.2 or 1.27.1, and none from an unversioned cache folder", async () => {
     const project = join(root, "sources");
     writeProject(project);
 
@@ -133,6 +137,7 @@ void describe("a module's frontend is found wherever AntelopeJS installs its sou
         "@fixture/git",
         "@fixture/installed",
         "@fixture/local",
+        "@fixture/old-git",
       ]),
     );
   });

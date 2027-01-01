@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import semver from "semver";
@@ -7,6 +8,8 @@ import { isObjectLike, isText } from "./internal/guards";
 const CACHE_MANIFEST_FILE = "manifest.json";
 /** Where AntelopeJS records the lockfile of each package version a project runs. */
 const LOCK_FOLDER = "antelope-lock";
+/** The hex digits of the hash that AntelopeJS's git downloader puts at the end of a clone's folder name. */
+const GIT_CLONE_HASH_LENGTH = 12;
 
 /** A module's source in the project's configuration, as AntelopeJS's config loader returns it. */
 export interface ModuleSource {
@@ -17,9 +20,30 @@ export interface ModuleSource {
   remote?: string;
 }
 
-/** The folder AntelopeJS's git downloader clones a remote into, in its module cache. */
-function gitCloneName(remote: string): string {
-  return remote.replace(/[^a-zA-Z0-9_]/g, "_");
+/**
+ * The folders AntelopeJS's git downloader may have cloned a module's remote
+ * into, in its module cache. Core 1.27.2 ends the name with `_` and 12 hex
+ * digits of the SHA-256 of `[remote, module id]`, after the remote with its
+ * credentials redacted, so the clone is found by that suffix. Core 1.27.0 and
+ * 1.27.1 name it after the remote alone.
+ */
+function gitCloneFolders(cache: string, remote: string, id: string): string[] {
+  const suffix = `_${createHash("sha256")
+    .update(JSON.stringify([remote, id]))
+    .digest("hex")
+    .slice(0, GIT_CLONE_HASH_LENGTH)}`;
+  let entries: string[];
+  try {
+    entries = readdirSync(cache);
+  } catch {
+    entries = [];
+  }
+  return [
+    ...entries
+      .filter((entry) => entry.endsWith(suffix))
+      .map((entry) => join(cache, entry)),
+    join(cache, remote.replace(/[^a-zA-Z0-9_]/g, "_")),
+  ];
 }
 
 /** The folder AntelopeJS's package downloader installs a version into, in its module cache. */
@@ -95,13 +119,14 @@ function resolvedVersion(
 function moduleFolderCandidates(
   projectDir: string,
   cacheFolder: string,
+  id: string,
   source: ModuleSource,
 ): string[] {
   const cache = resolve(projectDir, cacheFolder);
   if (source.type === "local" && source.path)
     return [resolve(projectDir, source.path)];
   if (source.type === "git" && source.remote)
-    return [join(cache, gitCloneName(source.remote))];
+    return gitCloneFolders(cache, source.remote, id);
   if (!source.package) return [];
   const version = resolvedVersion(
     projectDir,
@@ -121,14 +146,15 @@ function moduleFolderCandidates(
  * Where a module's package is: a local source's path, a git source's clone in
  * AntelopeJS's module cache, or the version of a package that cache holds for
  * the source's version spec, else the package installed in the project's
- * node_modules.
+ * node_modules. `id` is the module's key in the project's configuration.
  */
 export function moduleFolder(
   projectDir: string,
   cacheFolder: string,
+  id: string,
   source: ModuleSource,
 ): string | undefined {
-  return moduleFolderCandidates(projectDir, cacheFolder, source).find(
+  return moduleFolderCandidates(projectDir, cacheFolder, id, source).find(
     (folder) => existsSync(join(folder, "package.json")),
   );
 }
